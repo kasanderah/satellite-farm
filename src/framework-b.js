@@ -519,7 +519,7 @@ function queued(farm, fieldId) {
 }
 
 function fieldLocked(farm, field) {
-  return !!field.lock || queued(farm, field.id);
+  return !!field.defer || !!field.lock || queued(farm, field.id);
 }
 
 function clearCrop(farm, field) {
@@ -542,6 +542,7 @@ export function requestPrep(farm, fieldId, recipeId = 'clear_general') {
   const field = farm.fields.get(fieldId);
   const recipe = PREP_RECIPES[recipeId];
   if (!field || !recipe) return { ok: false, reason: 'field' };
+  if (field.defer) return { ok: false, reason: 'lock' };
   const clearing = !!field.plant;
   if (!clearing && field.ground === recipe.target) return { ok: true, skipped: true, ground: field.ground };
   const job = JOBS[recipe.steps[0]];
@@ -601,6 +602,7 @@ function applyPlans(farm) {
 export function setNextCrop(farm, fieldId, cropId) {
   const field = farm.fields.get(fieldId);
   if (!field) return { ok: false, reason: 'field' };
+  if (field.defer) return { ok: false, reason: 'lock' };
   if (cropId == null || cropId === '') {
     field.nextCrop = null;
     return { ok: true, cleared: true };
@@ -709,6 +711,30 @@ function rechargeIdle(farm) {
   }
 }
 
+// 到最晚派机还剩多少模拟秒。已经派到收割机的单元不再占用预留名额。
+export function harvestDue(field) {
+  if (!field.plant?.clock || field.lock) return Infinity;
+  const window = harvestWindow(cropOfPlant(field));
+  return window ? Math.max(0, (window.to - growthAge(field)) * DAY_SECONDS) : Infinity;
+}
+
+// 预留能收割的机器。优先用剩余时间内能完成的工单，软作业只会占用到窗口结束。
+function wouldMissHarvest(farm, item, field, best, env) {
+  if (item.jobId === 'harvest' || !coveredBy(farm, best.machine, JOBS.harvest.caps)) return false;
+  const windows = [...farm.fields.values()].map(harvestDue).filter(Number.isFinite).sort((a, b) => a - b);
+  if (!windows.length) return false;
+  const others = farm.machines.filter(m => m !== best.machine && !m.busy && !m.hold && !m.standby && !m.recall
+    && coveredBy(farm, m, JOBS.harvest.caps)).length;
+  const deadline = windows[others];
+  if (deadline == null) return false;
+  const passes = Math.ceil(field.width / best.width);
+  const travel = env?.travel?.(farm, field.id, best.id) || 0;
+  let cost = passes * field.length / best.machine.workSpeed + (passes - 1) * TURN_SECONDS + travel;
+  const row = item.lane === 'soft' && field.plant?.soft?.[item.jobId];
+  if (row && !row.full && Number.isFinite(row.to)) cost = Math.min(cost, (row.to - growthAge(field)) * DAY_SECONDS);
+  return cost + 45 >= deadline;
+}
+
 function dispatch(farm, env = null) {
   rechargeIdle(farm);
   // 调度只派队列里已有的工单，不决定下一种什么。下一轮作物由种植计划写成播种工单后再进这里。
@@ -722,6 +748,11 @@ function dispatch(farm, env = null) {
     else live.push(item);
   }
   live.sort((a, b) => {
+    if (a.jobId === 'harvest' || b.jobId === 'harvest') {
+      if (a.jobId !== b.jobId) return a.jobId === 'harvest' ? -1 : 1;
+      const delta = harvestDue(farm.fields.get(a.fieldId)) - harvestDue(farm.fields.get(b.fieldId));
+      if (delta) return delta;
+    }
     const diff = capableCount(farm, a.caps) - capableCount(farm, b.caps);
     if (diff) return diff;
     return a.id - b.id;
@@ -738,6 +769,11 @@ function dispatch(farm, env = null) {
       return Number.isFinite(value) ? value : 0;
     });
     if (!best) {
+      waiting.push(item);
+      continue;
+    }
+    if (wouldMissHarvest(farm, item, field, best, env)) {
+      item.reserved = true;
       waiting.push(item);
       continue;
     }
@@ -1023,6 +1059,7 @@ function enterStage(farm, field, stageId, how) {
   if (!stage) return;
   const fromG = how === 'natural' ? (stageShadeG(field) ?? lookG(field.look, 0)) : null;
   for (const [jobId, row] of Object.entries(field.plant.soft || {})) expireSoft(farm, field, jobId, row);
+  if (stage.role === 'rot') field.lastSeason = { crop: crop.id, liters: 0, outcome: 'rot' };
   field.plant.stageId = stage.id;
   field.plant.soft = null;
   field.plant.clock = false;
@@ -1133,6 +1170,7 @@ function storePlantHarvest(farm, field, crop) {
     quality,
     fieldId: field.id,
   };
+  field.lastSeason = { crop: crop.id, liters, quality, outcome: 'stored' };
   pushEvent(farm, { type: 'harvest-store', fieldId: field.id, crop: crop.id, liters, quality });
   if (harvestSink) harvestSink(spec);
 }
@@ -1469,7 +1507,7 @@ export function requestManual(farm, fieldId, jobId = 'irrigate') {
   const field = farm.fields.get(fieldId);
   const job = JOBS[jobId];
   if (!field || !job) return { ok: false, reason: 'field' };
-  if (field.lock || farm.orders.some(item => item.fieldId === fieldId)) return { ok: false, reason: 'lock' };
+  if (field.defer || field.lock || farm.orders.some(item => item.fieldId === fieldId)) return { ok: false, reason: 'lock' };
   if (!field.manual) field.manual = [];
   if (field.manual.includes(jobId) || farm.queue.some(item => item.fieldId === fieldId && item.jobId === jobId)) {
     return { ok: true, queued: true, jobId };
@@ -1507,6 +1545,12 @@ function openHard(farm) {
       return windowOpen(item, age);
     });
     if (!spec) continue;
+    if (spec.job === 'harvest') {
+      // 尚未出发的手动喷灌回到待办，不挤掉收割工单。
+      const delayed = farm.queue.filter(item => item.fieldId === field.id && item.lane === 'manual');
+      for (const item of delayed) field.manual = [...new Set([...(field.manual || []), item.jobId])];
+      farm.queue = farm.queue.filter(item => item.fieldId !== field.id || (item.lane !== 'manual' && item.lane !== 'soft'));
+    }
     if (farm.queue.some(item => item.fieldId === field.id)) continue;
     queueJob(farm, field, spec.job, 'plant');
   }

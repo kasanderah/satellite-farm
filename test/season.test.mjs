@@ -6,6 +6,7 @@ import { bootFieldStageSource } from '../src/field-stage-live.js';
 import { validSeason, SAVE_KEY } from '../src/season.js';
 import { sessionClock } from '../src/session-clock.js';
 import { buyTruss, slotKey, listRigs, TRUSS_POWER } from '../src/truss.js';
+import { submitPlot, plotReports, cancelPlotUnit, prepField } from '../src/b-bind.js';
 import { stepSoil, freshSoil } from '../src/soil.js';
 
 bootFieldStageSource(null, 'repo');
@@ -101,6 +102,55 @@ test('平行版独立存储，拒绝未来版本和缺失农机的工单', () =>
   assert.equal(validSeason({ ...data, version: 2 }), false);
   assert.equal(validSeason({ ...data, vehicles: [] }), false);
   assert.equal(validSeason({ ...data, fields: [] }), false);
+});
+
+const row = () => fields.filter(m => m.owned && !m.equip && m.j === focus.j).sort((a, b) => a.i - b.i);
+
+test('一台万能农机能为两块相邻单元先后抢收，清理和培土不能抢占收割窗口', () => {
+  opening();
+  const pair = row().slice(0, 2);
+  assert.ok(submitPlot(pair, false));
+  run(11600);
+  reload();
+  run(10000);
+  assert.equal(warehouse.length, 2);
+  assert.ok(plotReports(pair).every(r => r.ready && r.record.liters > 0));
+  for (const lot of [...warehouse]) sellLot(lot.id);
+  reload();
+  assert.equal(warehouse.length, 0);
+  assert.ok(plotReports(pair).every(r => r.record.outcome === 'stored'));
+});
+
+test('并行排种四个单元：四份独立收成，不丢单、不重收', () => {
+  opening();
+  const line = row();
+  assert.equal(line.length, 4);
+  assert.ok(submitPlot(line, false));
+  run(32000);
+  assert.equal(new Set(warehouse.map(lot => lot.fieldId)).size, 4);
+  assert.equal(warehouse.length, 4);
+  assert.ok(plotReports(line).every(r => r.ready && r.record?.liters > 0));
+});
+
+test('错峰排种按次序开工，等待时禁止重复安排，撤回单元保持原状', () => {
+  opening();
+  const line = row().reverse();
+  assert.equal(submitPlot([line[0], line[0]], true), false);
+  assert.ok(submitPlot(line, true));
+  assert.ok(!submitPlot(line, false));
+  run(1000);
+  const farm = reload();
+  assert.deepEqual(line.slice(1).map(m => farm.fields.get(fieldKey(m)).defer.seconds), [9800, 20600, 31400]);
+  assert.equal(prepField(line[1]).ok, false);
+  assert.equal(scheduleSeason(line[1]).ok, false);
+  assert.equal(requestIrrigate(line[1]).ok, false);
+  assert.equal(cancelPlotUnit(line[0]), false);
+  assert.equal(cancelPlotUnit(line[3]), true);
+  run(40000);
+  const results = plotReports(line);
+  assert.equal(warehouse.length, 3);
+  assert.equal(results[3].record, undefined);
+  assert.ok(results.every(r => r.ready));
 });
 
 test('后台间隔按实际时间补算，暂停期间和重开前的离线时间不计入', () => {

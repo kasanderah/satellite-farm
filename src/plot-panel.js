@@ -1,0 +1,134 @@
+import { GAP_DAYS } from './plot-plan.js';
+import { plotReports, submitPlot, cancelPlotUnit } from './b-bind.js';
+import { DAY_SECONDS } from './world-clock.js';
+
+const $ = id => document.getElementById(id);
+const number = n => String(n).padStart(2, '0');
+const fmt = n => Math.round(n).toLocaleString('en-US');
+
+export function installPlotPanel({ group, current, visit, save, notify, canShow, speed, setSpeed }) {
+  const panel = $('plot-map');
+  const opener = $('plot-toggle');
+  const draft = new Set();
+  let meshes = [], rows = [], spaced = false, layer = 'work', last = -Infinity;
+  const buttons = Array.from({ length: 16 }, (_, i) => {
+    const button = document.createElement('button');
+    button.innerHTML = '<small></small><span></span><i></i>';
+    button.onclick = () => {
+      const unit = meshes[i];
+      if (!unit) return;
+      visit(unit);
+      if (rows[i].ready) {
+        if (draft.has(unit)) draft.delete(unit);
+        else draft.add(unit);
+      }
+      paint();
+    };
+    $('plot-grid').appendChild(button);
+    return button;
+  });
+  function toggle(open = panel.hidden) {
+    if (open && !canShow()) return;
+    panel.hidden = !open;
+    document.body.classList.toggle('charting', open);
+    opener.setAttribute('aria-expanded', String(open));
+    if (!open) draft.clear();
+    else paint();
+  }
+  function paint(now) {
+    opener.hidden = !canShow();
+    if (panel.hidden) return;
+    if (opener.hidden) { toggle(false); return; }
+    if (now != null && now - last < 160) return;
+    last = now ?? -Infinity;
+    const next = group();
+    if (!next.length) { toggle(false); return; }
+    if (next[0] !== meshes[0]) draft.clear();
+    meshes = next;
+    rows = plotReports(meshes);
+    const selected = current();
+    let active = 0, completed = 0, liters = 0, losses = 0, urgent = 0;
+    rows.forEach((r, i) => {
+      const button = buttons[i];
+      if (!r.ready) draft.delete(meshes[i]);
+      const rank = [...draft].indexOf(meshes[i]);
+      const picked = selected === meshes[i];
+      if (r.running) active++;
+      if (r.record?.outcome === 'stored') { completed++; liters += r.record.liters; }
+      if (r.record?.outcome === 'rot') losses++;
+      if (r.due <= DAY_SECONDS) urgent++;
+      const water = layer === 'water';
+      const result = layer === 'yield';
+      const text = water ? (r.moisture == null ? '—' : Math.round(r.moisture) + '%')
+        : result ? (r.record ? r.record.outcome === 'rot' ? '失收' : fmt(r.record.liters) + ' L' : '—') : r.text;
+      const value = water ? r.moisture / 100 : result ? r.record?.liters / 200 : r.level;
+      button.dataset.tone = water ? 'water' : result ? (r.record?.liters ? 'done' : r.record ? 'loss' : 'idle') : r.tone;
+      button.classList.toggle('picked', picked);
+      button.setAttribute('aria-pressed', String(rank >= 0));
+      button.disabled = r.tone === 'off';
+      button.children[0].textContent = number(i + 1) + (rank >= 0 ? '  /  +' + (rank + 1) : '');
+      button.children[1].textContent = text;
+      button.children[2].style.width = Math.round(100 * Math.max(0, Math.min(1, value || 0))) + '%';
+      button.title = '单元 ' + number(i + 1) + ' · ' + (meshes[i].unitName || r.text) + (r.ready ? ' · 点击切换排种' : ' · 点击定位');
+    });
+    const idx = meshes.indexOf(selected);
+    const detail = rows[idx];
+    $('plot-id').textContent = idx < 0 ? '地表' : number(idx + 1) + ' · F-' + selected.i + String(selected.j).padStart(2, '0');
+    const timing = speed();
+    $('plot-pause').textContent = timing.paused ? '继续' : '暂停';
+    panel.querySelectorAll('[data-speed]').forEach(b => b.setAttribute('aria-pressed', String(+b.dataset.speed === timing.rate)));
+    $('plot-tally').textContent = '生产中 ' + active + '  ·  临收 ' + urgent;
+    $('plot-result').textContent = '各单元最近一季   /   已收 ' + completed + '   ·   失收 ' + losses + '   ·   ' + fmt(liters) + ' L';
+    $('plot-drop').hidden = !detail?.deferred;
+    const report = detail?.record;
+    $('plot-note').textContent = detail?.deferred ? number(idx + 1) + ' 号 · 尚未开工'
+      : layer === 'yield' && report ? number(idx + 1) + ' 号 · ' + (report.outcome === 'rot' ? '曾错过收获窗口' : fmt(report.liters) + ' L · 品质 ' + report.quality)
+      : '点空闲格加入排种，再点移除。点作业格定位。';
+    $('plot-submit').disabled = !draft.size;
+    $('plot-submit').textContent = '排种拉斯提卡  /  ' + draft.size;
+    $('plot-hint').textContent = spaced
+      ? '按点选顺序，每隔 ' + GAP_DAYS + ' 世界日开工，留出养护时间。'
+      : '同时派单，较早完成。机具紧张时优先收割。';
+    panel.querySelectorAll('[data-layer-key]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.layerKey === layer)));
+    $('plot-now').setAttribute('aria-pressed', String(!spaced));
+    $('plot-gap').setAttribute('aria-pressed', String(spaced));
+  }
+  panel.querySelectorAll('[data-speed]').forEach(b => b.onclick = () => { setSpeed(+b.dataset.speed); paint(); });
+  $('plot-pause').onclick = () => { setSpeed(null); paint(); };
+  opener.onclick = () => toggle();
+  $('plot-close').onclick = () => toggle(false);
+  $('plot-now').onclick = () => { spaced = false; paint(); };
+  $('plot-gap').onclick = () => { spaced = true; paint(); };
+  $('plot-clear').onclick = () => { draft.clear(); paint(); };
+  $('plot-row').onclick = () => {
+    const row = current()?.j ?? meshes[0].j;
+    meshes.forEach((m, i) => { if (m.j === row && rows[i].ready) draft.add(m); });
+    paint();
+  };
+  $('plot-drop').onclick = () => {
+    if (current() && cancelPlotUnit(current())) { save(); notify('已撤回这个单元的开工安排'); }
+    paint();
+  };
+  $('plot-submit').onclick = () => {
+    const batch = [...draft];
+    if (!batch.length) return;
+    if (submitPlot(batch, spaced)) {
+      draft.clear();
+      layer = 'work';
+      visit(batch[0]);
+      save();
+      notify((spaced ? '错峰' : '并行') + '排种 · ' + batch.length + ' 个单元');
+    } else notify('单元状态已变化，请重新选择');
+    paint();
+  };
+  panel.querySelectorAll('[data-layer-key]').forEach(b => b.onclick = () => { layer = b.dataset.layerKey; paint(); });
+  function label(mesh) {
+    const i = meshes.indexOf(mesh);
+    if (i < 0) return null;
+    const r = rows[i];
+    const rank = [...draft].indexOf(mesh);
+    return { number: number(i + 1), text: rank >= 0 ? '排种 ' + (rank + 1) : buttons[i].children[1].textContent,
+      marked: rank >= 0 || r.running, tone: r.tone };
+  }
+  return { toggle, paint, label, get open() { return !panel.hidden; } };
+}

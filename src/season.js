@@ -1,11 +1,12 @@
 // 农场的一次连续作业。持久化数据不引用场景、DOM、回调或已经发过的事件。
 import { JOBS, PLANT_CROPS, PREP_RECIPES, requestPrep, setNextCrop } from './framework-b.js';
 
-export const SAVE_KEY = 'ringsheaf.gpt.parallel.farm.v1';
+export const SAVE_KEY = 'ringsheaf.gpt.parallel.farm.v2';
+export const PREVIOUS_SAVE = 'ringsheaf.gpt.parallel.farm.v1';
 
 export function startSeason(farm, id) {
   const field = farm.fields.get(id);
-  if (!field || field.plant || field.prep || field.lock || field.nextCrop) return { ok: false };
+  if (!field || field.defer || field.plant || field.prep || field.lock || field.nextCrop) return { ok: false };
   const crop = PLANT_CROPS.lastika;
   if (!crop?.grounds.includes('general') && !crop?.grounds.includes(field.ground)) return { ok: false };
   if (!crop.grounds.includes(field.ground)) {
@@ -42,6 +43,7 @@ export function validSeason(s) {
   if (ids.size !== s.fields.length || machines.size !== s.machines.length) return false;
   for (const f of s.fields) {
     if (!Number.isFinite(f.soil?.moisture) || !Number.isFinite(f.soil.day)) return false;
+    if (f.defer && (!Number.isFinite(f.defer.seconds) || f.defer.seconds < 0)) return false;
     if (f.lock && !s.orders.some(o => o.id === f.lock && o.fieldId === f.id)) return false;
     if (f.prep && !PREP_RECIPES[f.prep.recipeId]) return false;
     if (f.plant) {

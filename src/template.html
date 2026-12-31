@@ -302,10 +302,68 @@ body.underground #dock{display:none}
 .toast b{color:var(--sig);font-weight:500;margin-right:8px}
 @keyframes cred{from{color:#fff}to{color:var(--sig)}}
 #kpi b.tick{animation:cred .7s ease}
+/* 田间图与地表共用选中单元。信号色只标记选择、作业和风险。 */
+#plot-toggle,#plot-map button{cursor:pointer;color:var(--fg);font:inherit;border:1px solid rgba(212,214,203,.26);letter-spacing:.06em}
+#plot-toggle{left:156px;top:18px;height:52px;padding:0 14px;font-size:13px}
+#plot-toggle em{font:11px var(--font);color:var(--data);padding-left:12px}
+#plot-toggle:hover,#plot-toggle[aria-expanded=true]{border-color:var(--data)}
+.charting .lbl.fld{padding:3px 6px;background:rgba(14,18,23,.8);border-left:2px solid var(--line)}
+.charting .lbl.fld.act{border-color:var(--data)}
+.charting .lbl.fld.act span{color:var(--data)}
+.charting .lbl.fld span{color:var(--fg)}
+.charting .lbl.fld.harvest span,.charting .lbl.fld.loss span{color:#ffab79}
+.charting #toasts .toast:nth-last-child(n+3){display:none}
+#plot-map .plot-time{border-top:1px solid var(--line);padding-top:9px;margin-top:10px}
+#plot-map .plot-time span{color:var(--mut);font-size:11px}
+.charting #layers,.charting #hint,.charting #suspend{display:none}
+.charting #dock{width:min(400px,calc(100vw - 415px))}
+.charting #toasts{right:375px;top:102px}
+#plot-map[hidden],#plot-toggle[hidden]{display:none}
+#plot-map{top:101px;right:20px;width:302px;padding:14px;background:rgba(16,19,25,.93);font-size:12px;max-height:calc(100vh - 200px);overflow:auto;scrollbar-width:thin;z-index:4}
+#plot-map button{padding:6px 8px;background:#ffffff04}
+#plot-map button:disabled{color:#827e75;cursor:default}
+#plot-map button:not(:disabled):hover,#plot-map button[aria-pressed=true]{color:var(--data);border-color:var(--data);background:#85eed910}
+#plot-map header,#plot-map .plot-line{display:flex;align-items:center;gap:6px}
+#plot-map header{justify-content:space-between;margin-bottom:10px}
+#plot-map header b{font-size:15px;letter-spacing:.13em;font-weight:500}
+#plot-map #plot-close{border:0;font-size:19px;line-height:1;padding:3px}
+#plot-map .plot-line>*{flex:1}
+#plot-map .plot-legend{margin:10px 0 6px;color:#bcb6a9;font-size:11px;letter-spacing:.09em}
+#plot-map #plot-tally{float:right;color:var(--fg)}
+#plot-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:4px}
+#plot-map #plot-grid button{--ink:#99978b;position:relative;text-align:left;height:clamp(41px,6.4vh,57px);padding:4px 6px;display:flex;flex-direction:column;justify-content:space-between;overflow:hidden;letter-spacing:.03em;background:linear-gradient(100deg,#ffffff05,transparent),repeating-linear-gradient(115deg,#ffffff05 0 1px,transparent 1px 5px)}
+#plot-grid small{font-size:10px;letter-spacing:.12em;color:var(--ink)}
+#plot-grid span{padding-bottom:3px;font-size:12px;white-space:nowrap}
+#plot-grid i{position:absolute;bottom:0;left:0;height:3px;background:var(--ink)}
+#plot-map #plot-grid [data-tone=water]{--ink:#91cde2}
+#plot-map #plot-grid [data-tone=crop],#plot-map #plot-grid [data-tone=done]{--ink:#cbca8a;background-color:#74784535}
+#plot-map #plot-grid [data-tone=work]{--ink:var(--data);background-color:#4f88842e}
+#plot-map #plot-grid [data-tone=later]{--ink:#f5c78d}
+#plot-map #plot-grid [data-tone=loss],#plot-map #plot-grid [data-tone=harvest]{--ink:#ffab79;background-color:#d8693c38}
+#plot-map #plot-grid [aria-pressed=true]{--ink:var(--data);background-color:#85eed91a;border-color:var(--data)}
+#plot-map #plot-grid button.picked:after{content:"";position:absolute;right:0;top:0;border-top:8px solid var(--fg);border-left:8px solid transparent}
+#plot-result{padding:10px 0;border-bottom:1px solid var(--line);font-variant-numeric:tabular-nums;color:#d6d0bb}
+#plot-note,#plot-hint{display:block;font-size:11px;line-height:1.6;color:#c6bcaf;margin:8px 0}
+#plot-map #plot-drop{width:100%;margin-bottom:8px;color:#ffba90}
+#plot-map #plot-submit{width:100%;padding:9px}
+#plot-map #plot-submit:enabled{color:#10191a;background:var(--data)}
+@media(max-height:740px){#plot-map{top:92px;max-height:calc(100vh - 165px);padding:10px}#plot-map header{margin-bottom:4px}#plot-note,#plot-hint{margin:5px 0}}
 </style></head><body>
 <div id="app"></div>
 <div id="labels"></div>
 <div class="hud panel" id="brand"><div class="mk"></div><div><b>环穗</b><small>Ringsheaf</small></div></div>
+<button class="hud panel hit" id="plot-toggle" aria-controls="plot-map" aria-expanded="false">田间图<em>G</em></button>
+<aside class="hud panel hit" id="plot-map" hidden aria-label="田间图">
+  <header><b>田间图</b><span class="cap">PLOT / <span id="plot-id"></span></span><button id="plot-close" aria-label="关闭田间图">×</button></header>
+  <div class="plot-line"><button data-layer-key="work">作业</button><button data-layer-key="water">含水率</button><button data-layer-key="yield">上季收成</button></div>
+  <div class="plot-legend">沿环方向 → <span id="plot-tally"></span></div>
+  <div id="plot-grid"></div>
+  <div id="plot-result"></div>
+  <span id="plot-note"></span><button id="plot-drop" hidden>撤回此单元</button>
+  <div class="plot-line"><button id="plot-row">选本行</button><button id="plot-clear">清空选择</button><button id="plot-now">并行</button><button id="plot-gap">错峰</button></div>
+  <span id="plot-hint"></span><button id="plot-submit" disabled>排种拉斯提卡</button>
+  <div class="plot-line plot-time"><span>全场</span><button id="plot-pause">暂停</button><button data-speed="1">1×</button><button data-speed="120">120×</button><button data-speed="480">480×</button></div>
+</aside>
 <div class="hud panel" id="kpi"></div>
 <div class="hud panel" id="rigread"></div>
 <div class="hud" id="clock"></div>
@@ -331,7 +389,7 @@ body.underground #dock{display:none}
 <div class="hud panel hit" id="planmenu"></div>
 <div id="viewer"><div class="bar"><div><h2>资产</h2><div class="sub">当前的薯田阶段、机器和田块。每张卡片是名字加上现在的样子。点一张就能指着它改。这是查看，不能上传。</div></div><button type="button" id="viewer-close">关闭</button></div><div class="sec">商品薯阶段</div><div class="grid" id="view-stages"></div><div class="sec">机器</div><div class="grid" id="view-machines"></div><div class="sec">田块</div><div class="grid" id="view-tiles"></div></div>
 <div class="hud" id="scale"><span id="scaletxt"></span><div id="scalebar"></div></div>
-<div class="hud" id="buildrev">环穗 v6.37-gpt.1</div>
+<div class="hud" id="buildrev">环穗 v6.38-gpt.2</div>
 <div class="hud" id="modread"></div>
 <div id="tip"></div>
 <script>__BUNDLE__</script>

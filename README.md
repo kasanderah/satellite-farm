@@ -2,6 +2,15 @@
 
 环穗 (Ringsheaf) is a browser farm on the inner surface of a colony ring. This slice is one person's plot on the test satellite 农神VIII: about 3.9 km along the ring by the full width of the band. 农神VIII is the satellite, not the title of the game. The rest of the ring is a frozen neighbor backdrop, so the curl, the walls, and the parent planet still read the way the v3.1 art sample does. Nothing here is multiplayer. Your farm is one JSON document that can later be saved or handed over as a neighbor snapshot.
 
+## 平行版 v6.38-gpt.2 · 田间图
+
+按 G 进入当前 4×4 地块的田间图。点格子定位，空地同时加入或移出草案。选本行后可并行或错峰排种。错峰按选择顺序每隔 15 世界日发起下一单元，未开工前可撤回。全场 480× 适合观察多单元排种。右侧小图与场景标签同步显示作业、含水率或最近一季收成。最近一季的记录按单元覆盖，不是仓库余量。
+
+- 初次进入会尝试从同一浏览器同一来源的上一平行版读取，写入独立键 `ringsheaf.gpt.parallel.farm.v2`，v1 只读。田间图草案不保存，正式安排随单元保存。
+- 收割按剩余窗口优先，派机时估计行驶、往返、转弯与养护窗口，必要时为收割留机。这是局部启发式，不能保证重负荷下所有单元均能收获。
+- 运行 `npm test`、`npm run build`，再运行 `node tools/plot-check.mjs` 和 `node tools/season-check.mjs`。浏览器测试使用临时用户目录。Windows 发行包将 tools/Start-Ringsheaf.cmd 放在网页同级。
+- 复测开局焦点所在行，沿环方向依次对四个空闲单元排种，默认机队、无桁架、无手动干预。每步 6 / 24 / 30 模拟秒，三轮均为并行 436 L，错峰 545 L。不同单元、机队和操作下结果会变化。默认测试 64 项通过，全部 144 项中 18 项旧失败与 v6.36 相同。后续可检查多地块容量、道路阻塞和高负荷时的预计等待时间。
+
 ## 平行版 v6.37-gpt.1
 
 从 `cursor/playable-ring-farm-489b@83cca27` 分出。入口是 `index.html`。解压 Windows 可玩包后双击 `Start-Ringsheaf.cmd`，在同一浏览器中使用工坊和主游戏。端口固定为 18637，只监听本机。也可直接打开主游戏，文件模式存档独立。

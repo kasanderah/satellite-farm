@@ -8,6 +8,7 @@ import {
 import { roadRoute, L, stores, economy } from './_shared.js';
 import { NAV_RETRY_S } from './build/nav.js';
 import { resumeTrusses, slotKey, claimJob, tickTrusses, syncSlots, trussSlots, tipOnce, listRigs, decideTrussClaim, SPRAY_NEED, FERT_NEED, TRUSS_POWER, TRUSS_SPEED } from './truss.js';
+import { cellReport, planBatch, cancelStart, runBatch } from './plot-plan.js';
 import { captureSeason, restoreSeason, startSeason } from './season.js';
 import { DAY_SECONDS } from './world-clock.js';
 
@@ -247,6 +248,28 @@ export function adoptBought(rig) {
   return linked;
 }
 
+export function plotReports(meshes) {
+  const active = listRigs().filter(r => r.job);
+  return meshes.map(mesh => {
+    const id = fieldKey(mesh);
+    const unit = farm.fields.get(id);
+    if (!unit) return { id, text: mesh.equip ? '设备' : '不可用', tone: 'off' };
+    const order = farm.orders.find(o => o.fieldId === id);
+    return cellReport(farm, unit, active.find(r => r.job.fieldId === id), order && rigFor(order.machineId)?.navFail);
+  });
+}
+export function submitPlot(meshes, spaced) {
+  if (plotReports(meshes).some(r => !r.ready)) return false;
+  const ok = planBatch(farm, meshes.map(fieldKey), spaced);
+  syncFields();
+  return ok;
+}
+export function cancelPlotUnit(mesh) {
+  const ok = cancelStart(farm.fields.get(fieldKey(mesh)));
+  syncFields();
+  return ok;
+}
+
 export function snapshotSlice() {
   return captureSeason(farm, ctx.rigs, listRigs());
 }
@@ -380,7 +403,7 @@ function syncFields() {
     const shown = paintGroundOf(unit);
     const shownRow = FIELD_BLOCKS[shown]?.row || FIELD_BLOCKS[shown]?.ridgeWidth || FIELD_BLOCKS[unit.ground]?.row || FIELD_BLOCKS[unit.ground]?.ridgeWidth || 0;
     f.bUnit = {
-      reserved: !!(unit.prep || unit.plant || unit.lock || unit.manual?.length || unit.nextCrop ||
+      reserved: !!(unit.defer || unit.prep || unit.plant || unit.lock || unit.manual?.length || unit.nextCrop ||
         farm.orders.some(o => o.fieldId === id) || farm.queue.some(o => o.fieldId === id) ||
         listRigs().some(r => r.job?.fieldId === id)),
       look: unit.look,
@@ -456,6 +479,11 @@ function claimSoft(_farm, field, job) {
   });
   if (!decision.ok) {
     if (manual) return false;
+    // 没有桁架也能用地面机具，不能在刚派出万能农机时弹出“派不出去”。
+    if (_farm.machines.some(m => job.caps.every(cap => m.caps.includes(cap)))) {
+      note('');
+      return false;
+    }
     if (decision.tip) tipOnce(`${key}:${decision.reason}:${job.id}`, decision.tip);
     note(decision.reason === 'none' && job.id === 'topdress' ? '' : decision.tip);
     return false;
@@ -571,6 +599,7 @@ export function tickSlice(dt) {
       unit.navRetryDue = true;
     }
   }
+  runBatch(farm, dt);
   releaseUnlinkedCruise();
   stepFarm(farm, dt, {
     eta(_farm, order) {
@@ -677,15 +706,18 @@ export function dockOf(f) {
   const vehicle = active && rigFor(active.machineId);
   const wet = listRigs().find(r => r.job?.fieldId === id);
   const planned = desc.nextName ? ' · 接着播种' + desc.nextName : '';
-  desc.canSchedule = !!sim && !sim.plant && !sim.prep && !sim.nextCrop && !active && !waiting && !pending && !wet
+  desc.canSchedule = !!sim && !sim.defer && !sim.plant && !sim.prep && !sim.nextCrop && !active && !waiting && !pending && !wet
     && (sim.ground === 'raw' || PLANT_CROPS.lastika.grounds.includes(sim.ground));
-  if (active) {
+  if (sim.defer) {
+    desc.advice = sim.defer.seconds > 0 ? '错峰开工 · ' + formatWallEta(sim.defer.seconds) : '等待整地机具';
+    desc.actions.forEach(a => { a.enabled = false; });
+  } else if (active) {
     const phase = active.phase === 'cruise' ? '赶往田间' : active.phase === 'turn' ? '地头转弯' : JOBS[active.jobId]?.name;
     desc.advice = vehicle?.navFail || [vehicle?.label, phase, Math.floor(active.progress * 100) + '%'].filter(Boolean).join(' · ') + planned;
   } else if (wet) desc.advice = '桁架 · ' + JOBS[wet.job.jobId].name + ' ' + Math.floor((wet.progress || 0) * 100) + '%';
   else if (waiting || pending || desc.nextName) {
     const job = JOBS[waiting?.jobId || (pending ? 'irrigate' : 'sow')];
-    desc.advice = (job?.name || desc.nextName) + ' · 等待可用农机' + planned;
+    desc.advice = waiting?.reserved ? '为即将成熟的单元留机 · 暂缓' + job.name : (job?.name || desc.nextName) + ' · 等待可用农机' + planned;
   } else if (sim.plant?.clock) {
     const left = (sim.plant.need - sim.plant.grow) * DAY_SECONDS;
     desc.advice = desc.stageName + ' · 本阶段' + formatWallEta(Math.max(0, left));

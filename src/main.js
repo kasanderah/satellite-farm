@@ -24,7 +24,8 @@ import { surfaceKits, hitchOffset } from './surface-kits.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { CULT_EMPTY } from './lab-catalog.js';
 import { makeColony } from './colony-art.js';
-import { SAVE_KEY, validSeason } from './season.js';
+import { installPlotPanel } from './plot-panel.js';
+import { SAVE_KEY, PREVIOUS_SAVE, validSeason } from './season.js';
 import { sessionClock } from './session-clock.js';
 import { snapshotSlice, scheduleSeason, bootSlice, tickSlice, prepField, plantCrop, requestIrrigate, dockOf, dropDrive, adoptBought, recallRig, resumeRig, rigStandby, dispatchBoard, syncOwnedFields, trussWallEta } from './b-bind.js';
 import { PLANT_CROPS, PREP_RECIPES, FIELD_BLOCKS, JOBS, stageDisplayStops } from './framework-b.js';
@@ -3409,6 +3410,8 @@ addEventListener('keydown', e => {
     return;
   }
   keys[e.key.toLowerCase()] = true;
+  if (e.code === 'KeyG' && !e.repeat && !e.ctrlKey && !e.altKey && !e.metaKey) { plotPanel.toggle(); return; }
+  if (e.key === 'Escape' && plotPanel.open) { plotPanel.toggle(false); return; }
   if (e.key === 'p' || e.key === 'P') { setPaused(!paused); paintPause(); }
   if (e.key === '[' || e.key === '【' || (e.code === 'BracketLeft' && e.key !== '{')) stepRate(-1);
   if (e.key === ']' || e.key === '】' || (e.code === 'BracketRight' && e.key !== '}')) stepRate(1);
@@ -4274,6 +4277,9 @@ loadSoilCurves();
 bootManualJobs(typeof localStorage !== 'undefined' ? localStorage : null);
 addEventListener('focus', () => bootManualJobs(localStorage));
 addEventListener('focus', loadSoilCurves);
+function escapeHtmlLabel(s) {
+  return String(s).replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;');
+}
 function updateLabels(d) {
   const want = [];
   if (camS.deck) { fillDeckLabels(want, d); }
@@ -4287,6 +4293,13 @@ function updateLabels(d) {
   }
   if ((labelMode === 0 || labelMode === 1) && aField > 0) for (const f of fields) {
     if (f.crop < 0) continue; const x = f.x0 + 64, z = f.z0 + 64; if (Math.hypot(x - camS.x, z - camS.z) > Math.min(d * 1.15, 720) || inCut(x, z, 40)) continue;
+    if (plotPanel.open) {
+      const badge = plotPanel.label(f);
+      if (badge) want.push({ x, z, pr: f === selected ? 0 : 2, a: aField,
+        html: '<b>' + badge.number + '</b><span>' + escapeHtmlLabel(badge.text) + '</span>',
+        cls: 'fld ' + badge.tone + (f === selected || badge.marked ? ' act' : '') });
+      continue;
+    }
     const watch = cropWatch(f);
     const st = f.bUnit?.label || (watch ? `${watch.label} · 第 ${Math.floor(watch.day)} 日` : (f.state === 3 ? '作业' : '定格冠层'));
     const sw = watch ? PALETTE.olive : PALETTE.rego;
@@ -4415,7 +4428,8 @@ function saveNow() {
 function saveSoon() { clearTimeout(saveSoon.t); saveSoon.t = setTimeout(saveNow, 400); }
 function loadNow() {
   try {
-    const text = localStorage.getItem(SAVE_KEY);
+    // 首次在同一来源打开时，复制前一平行版进度，后续不再写回旧档。
+    const text = localStorage.getItem(SAVE_KEY) ?? localStorage.getItem(PREVIOUS_SAVE);
     if (!text) return;
     const migrated = migrateSave(JSON.parse(text));
     const data = migrated.data;
@@ -5093,6 +5107,7 @@ $('reset-yes').addEventListener('click', () => {
   askReset(false);
   $('reset-ask').textContent = RESET_ASK;
   holdSave = false;
+  plotPanel.toggle(false);
   millPlace = false;
   planCycle = false;
   planBuy = false;
@@ -5268,6 +5283,36 @@ rebuildWorks();
   if (opening?.owned) selectField(opening, '');
 }
 loaded = null;
+const plotPanel = installPlotPanel({
+  canShow: () => viewLayer === 'surface' && (mode === 'look' || mode === 'plan') && !cut.on,
+  current: () => selected?.owned ? selected : null,
+  group() {
+    const home = selected?.owned ? selected : fieldAt(focus.i, focus.j);
+    if (!home?.owned) return [];
+    const i0 = Math.floor(home.i / L.PER) * L.PER;
+    const j0 = Math.floor(home.j / L.PER) * L.PER;
+    return Array.from({length: L.PER * L.PER}, (_, k) => fieldAt(i0 + k % L.PER, j0 + Math.floor(k / L.PER)));
+  },
+  visit(mesh) {
+    holdCamera();
+    camLock = false;
+    lockFocus = null;
+    closeSubTool();
+    selectOnlyField(mesh);
+    camT.x = mesh.x0 + L.FIELD / 2;
+    camT.z = mesh.z0 + L.FIELD / 2;
+    camT.d = Math.min(780, Math.max(220, camT.d));
+  },
+  speed: () => ({ paused, rate: economy.timeScale }),
+  setSpeed(rate) {
+    runClock();
+    if (rate === null) setPaused(!paused);
+    else { setTimeScale(rate); setPaused(false); }
+    paintPause(); paintRates(); saveSoon();
+  },
+  save: saveNow,
+  notify: toast,
+});
 paintPause();
 paintRates();
 paintWorldClock();
@@ -5556,6 +5601,7 @@ function frame(now) {
   $('scalebar').style.width = px.toFixed(0) + 'px'; $('scaletxt').textContent = m >= 1000 ? (m / 1000) + ' km' : m + ' m';
   tickFieldSoil();
   paintLandOverlay();
+  plotPanel.paint(now);
   updateLabels(d);
   paintKpi();
   updateDock();
