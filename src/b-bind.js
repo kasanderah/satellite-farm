@@ -7,7 +7,7 @@ import {
 } from './framework-b.js';
 import { roadRoute, L, stores, economy } from './_shared.js';
 import { NAV_RETRY_S } from './build/nav.js';
-import { resumeTrusses, slotKey, claimJob, tickTrusses, syncSlots, trussSlots, tipOnce, listRigs, decideTrussClaim, SPRAY_NEED, FERT_NEED, TRUSS_POWER, TRUSS_SPEED } from './truss.js';
+import { exportTruss, resumeTrusses, slotKey, claimJob, tickTrusses, syncSlots, trussSlots, tipOnce, listRigs, decideTrussClaim, SPRAY_NEED, FERT_NEED, TRUSS_POWER, TRUSS_SPEED } from './truss.js';
 import { cellReport, planBatch, cancelStart, runBatch } from './plot-plan.js';
 import { captureSeason, restoreSeason, startSeason } from './season.js';
 import { DAY_SECONDS } from './world-clock.js';
@@ -159,11 +159,11 @@ function turnArc(a, b, t) {
   return { x, z, ang: Math.atan2(dz, dx) };
 }
 
-function paintRig(order, unit) {
+function paintRig(order, unit, preview = false) {
   if (!unit) return;
   unit.bWidth = order?.width || unit.bWidth;
   unit.busy = !!order;
-  unit.bRead = readout(order, unit);
+  if (!preview) unit.bRead = readout(order, unit);
   const f = order ? meshOf(order.fieldId) : null;
   if (order?.phase === 'turn' && f && order.turnFrom && order.turnTo) {
     const a = worldPose(f, order.turnFrom);
@@ -258,9 +258,14 @@ export function plotReports(meshes) {
     return cellReport(farm, unit, active.find(r => r.job.fieldId === id), order && rigFor(order.machineId)?.navFail);
   });
 }
-export function submitPlot(meshes, spaced) {
+export function submitPlot(meshes, spaced, expected) {
   if (plotReports(meshes).some(r => !r.ready)) return false;
   const ok = planBatch(farm, meshes.map(fieldKey), spaced);
+  if (ok) meshes.forEach((mesh, i) => {
+    const unit = farm.fields.get(fieldKey(mesh));
+    if (Number.isFinite(expected?.[i])) unit.estimate = expected[i];
+    else delete unit.estimate;
+  });
   syncFields();
   return ok;
 }
@@ -438,21 +443,16 @@ function syncFields() {
   }
 }
 
-function stockFor(jobId) {
+function stockFor(jobId, inventory = stores) {
   if (jobId === 'spray') {
-    if (stores.spray < SPRAY_NEED) return { ok: false, tip: '药不够，桁架不能撒药' };
-    return { ok: true, take() { stores.spray -= SPRAY_NEED; } };
+    if (inventory.spray < SPRAY_NEED) return { ok: false, tip: '药不够，桁架不能撒药' };
+    return { ok: true, take() { inventory.spray -= SPRAY_NEED; } };
   }
-  if (stores.fertilizer < FERT_NEED) return { ok: false, tip: '肥料不够，桁架不能追肥' };
-  return { ok: true, take() { stores.fertilizer -= FERT_NEED; } };
+  if (inventory.fertilizer < FERT_NEED) return { ok: false, tip: '肥料不够，桁架不能追肥' };
+  return { ok: true, take() { inventory.fertilizer -= FERT_NEED; } };
 }
 
-function grantIrrigate(fieldId) {
-  const field = farm.fields.get(fieldId);
-  if (field) irrigate(field);
-}
-
-function claimSoft(_farm, field, job) {
+function claimSoft(_farm, field, job, trial = null) {
   if (job.id !== 'spray' && job.id !== 'topdress' && job.id !== 'irrigate') return false;
   const manual = job.id === 'irrigate';
   const book = field.plant?.soft?.[job.id];
@@ -464,21 +464,24 @@ function claimSoft(_farm, field, job) {
     return false;
   }
   const key = slotKey(mesh.i, mesh.j, L.PER);
-  const slots = trussSlots(ctx.fields, Math.floor(mesh.i / L.PER), Math.floor(mesh.j / L.PER), L.PER, ctx.length);
-  syncSlots(slots);
-  const slot = slots.find(item => item.key === key);
-  const rig = listRigs().find(item => item.key === key);
-  const stock = manual ? { ok: true, tip: '', take() {} } : stockFor(job.id);
+  let rig;
+  if (trial) rig = trial.trusses.get(key);
+  else {
+    syncSlots(trussSlots(ctx.fields, Math.floor(mesh.i / L.PER), Math.floor(mesh.j / L.PER), L.PER, ctx.length));
+    rig = listRigs().find(item => item.key === key);
+  }
+  const wallet = trial?.wallet || economy;
+  const stock = manual ? { ok: true, tip: '', take() {} } : stockFor(job.id, trial?.inventory);
   const decision = decideTrussClaim({
-    bought: !!slot?.bought,
-    stockOk: !slot?.bought || stock.ok,
+    bought: !!rig,
+    stockOk: !rig || stock.ok,
     stockTip: stock.tip,
-    powerOk: economy.revenue >= TRUSS_POWER,
+    powerOk: wallet.revenue >= TRUSS_POWER,
     parked: !!(rig && rig.phase === 'park' && !rig.job),
     jobId: job.id,
   });
   if (!decision.ok) {
-    if (manual) return false;
+    if (manual || trial) return false;
     // 没有桁架也能用地面机具，不能在刚派出万能农机时弹出“派不出去”。
     if (_farm.machines.some(m => job.caps.every(cap => m.caps.includes(cap)))) {
       note('');
@@ -488,9 +491,10 @@ function claimSoft(_farm, field, job) {
     note(decision.reason === 'none' && job.id === 'topdress' ? '' : decision.tip);
     return false;
   }
-  const head = ctx.fields.find(item => item.i === Math.floor(mesh.i / L.PER) * L.PER && item.j === mesh.j);
-  const goalU = head ? (mesh.x0 - head.x0) : 0;
-  if (!claimJob(key, { fieldId: field.id, jobId: job.id, goalU, len: ctx.length })) {
+  const goalU = mesh.x0 - rig.x0;
+  const task = { fieldId: field.id, jobId: job.id, goalU, len: ctx.length };
+  if (trial) Object.assign(rig, { job: task, progress: 0, phase: 'go' });
+  else if (!claimJob(key, task)) {
     if (!manual) {
       note('这行桁架还在干活');
       tipOnce(`${key}:busy:${job.id}`, '这行桁架还在干活');
@@ -498,7 +502,7 @@ function claimSoft(_farm, field, job) {
     return false;
   }
   if (!manual) stock.take();
-  economy.revenue -= TRUSS_POWER;
+  wallet.revenue -= TRUSS_POWER;
   note('');
   if (!manual) settleSoft(_farm, field.id, job.id, 0);
   return true;
@@ -589,9 +593,11 @@ function releaseUnlinkedCruise() {
   }
 }
 
-export function tickSlice(dt) {
-  if (!farm || !ctx || !(dt > 0)) return;
-  for (const unit of driveRigs()) {
+// 实际机队和推演机队共用寻路、到达判定与调度。推演只写副本。
+function driveJobs(dt, farm, fleet, soft, preview) {
+  const rigFor = id => fleet.find(unit => unit.machineId === id);
+  const machineOf = id => farm.machines.find(m => m.id === id);
+  for (const unit of fleet) {
     if (!unit.navFail) continue;
     unit.navRetry = (unit.navRetry || 0) + dt;
     if (unit.navRetry >= NAV_RETRY_S) {
@@ -600,7 +606,7 @@ export function tickSlice(dt) {
     }
   }
   runBatch(farm, dt);
-  releaseUnlinkedCruise();
+  if (!preview) releaseUnlinkedCruise();
   stepFarm(farm, dt, {
     eta(_farm, order) {
       const f = meshOf(order.fieldId);
@@ -620,7 +626,7 @@ export function tickSlice(dt) {
       const at = worldPose(f, order.pose);
       followRoad(unit, at.x, at.z, at.ang, machine.cruiseSpeed, slice);
     },
-    claimSoft,
+    claimSoft: soft,
     travel(_farm, fieldId, machineId) {
       const f = meshOf(fieldId);
       const unit = rigFor(machineId);
@@ -630,17 +636,22 @@ export function tickSlice(dt) {
       return dist / machine.cruiseSpeed;
     },
   });
-  syncFields();
-  for (const unit of driveRigs()) {
+  if (!preview) syncFields();
+  for (const unit of fleet) {
     const order = farm.orders.find(item => item.machineId === unit.machineId) || null;
     const machine = machineOf(unit.machineId);
     if (!order) {
       followRoad(unit, unit.parkX, unit.parkZ, -Math.PI / 2, machine?.cruiseSpeed || 20, dt);
-      paintRig(null, unit);
+      paintRig(null, unit, preview);
       continue;
     }
-    paintRig(order, unit);
+    paintRig(order, unit, preview);
   }
+}
+
+export function tickSlice(dt) {
+  if (!farm || !ctx || !(dt > 0)) return;
+  driveJobs(dt, farm, driveRigs(), claimSoft, false);
   const plots = new Set();
   for (const rig of listRigs()) {
     const [bi, bj] = rig.key.split(':');
@@ -651,12 +662,19 @@ export function tickSlice(dt) {
     const [bi, bj] = id.split(':').map(Number);
     syncSlots(trussSlots(ctx.fields, bi, bj, L.PER, ctx.length));
   }
-  const finished = tickTrusses(dt);
-  for (const rig of listRigs()) {
+  finishTrusses(farm, listRigs(), dt);
+}
+
+function finishTrusses(farm, rails, dt) {
+  const finished = tickTrusses(dt, rails);
+  for (const rig of rails) {
     if (rig.phase === 'sweep' && rig.job && rig.job.jobId !== 'irrigate') settleSoft(farm, rig.job.fieldId, rig.job.jobId, rig.progress || 0);
   }
   for (const item of finished) {
-    if (item.jobId === 'irrigate') grantIrrigate(item.fieldId);
+    if (item.jobId === 'irrigate') {
+      const unit = farm.fields.get(item.fieldId);
+      if (unit) irrigate(unit);
+    }
     else settleSoft(farm, item.fieldId, item.jobId, 1);
   }
   for (const field of farm.fields.values()) {
@@ -664,10 +682,37 @@ export function tickSlice(dt) {
     if (!book) continue;
     for (const [jobId, row] of Object.entries(book)) {
       if (row.status !== '执行中' || row.progress >= 1) continue;
-      const live = listRigs().some(rig => rig.job && rig.job.fieldId === field.id && rig.job.jobId === jobId);
+      const live = rails.some(rig => rig.job && rig.job.fieldId === field.id && rig.job.jobId === jobId);
       if (!live) row.status = '未执行';
     }
   }
+}
+
+// 同一份起点可以反复调时间，不读写实际库存、订单、车辆或仓库。
+export function trialSource() {
+  const fleet = driveRigs().map(({ machineId, x, z, ang, parkX, parkZ, route, routeKey, ri, navFail }) =>
+    ({ machineId, x, z, ang, parkX, parkZ, route, routeKey, ri, navFail }));
+  const trusses = new Map(listRigs().map(r => [r.key, r]));
+  for (const key of exportTruss()) {
+    if (trusses.has(key)) continue;
+    const [bi, bj] = key.split(':').map(Number);
+    const slot = trussSlots(ctx.fields, bi, bj, L.PER, ctx.length).find(s => s.key === key);
+    if (slot) trusses.set(key, { ...slot, job: null, phase: 'park', parkU: -8, u: -8 });
+  }
+  const seed = structuredClone({ farm: { ...farm, preview: true, events: [] }, fleet, trusses,
+    inventory: stores, wallet: { revenue: economy.revenue } });
+  return () => {
+    const trial = structuredClone(seed);
+    const rails = [...trial.trusses.values()];
+    const soft = (sim, field, job) => claimSoft(sim, field, job, trial);
+    return {
+      farm: trial.farm,
+      step(dt) {
+        driveJobs(dt, trial.farm, trial.fleet, soft, true);
+        finishTrusses(trial.farm, rails, dt);
+      },
+    };
+  };
 }
 
 export function prepField(f, recipeId = 'clear_general') {

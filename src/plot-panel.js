@@ -1,3 +1,4 @@
+import { openForecast } from './forecast-panel.js';
 import { GAP_DAYS } from './plot-plan.js';
 import { plotReports, submitPlot, cancelPlotUnit } from './b-bind.js';
 import { DAY_SECONDS } from './world-clock.js';
@@ -6,7 +7,7 @@ const $ = id => document.getElementById(id);
 const number = n => String(n).padStart(2, '0');
 const fmt = n => Math.round(n).toLocaleString('en-US');
 
-export function installPlotPanel({ group, current, visit, save, notify, canShow, speed, setSpeed }) {
+export function installPlotPanel({ group, current, visit, save, notify, canShow, speed, setSpeed, clock }) {
   const panel = $('plot-map');
   const opener = $('plot-toggle');
   const draft = new Set();
@@ -18,7 +19,7 @@ export function installPlotPanel({ group, current, visit, save, notify, canShow,
       const unit = meshes[i];
       if (!unit) return;
       visit(unit);
-      if (rows[i].ready) {
+      if (rows[i].ready && layer === 'work') {
         if (draft.has(unit)) draft.delete(unit);
         else draft.add(unit);
       }
@@ -69,7 +70,7 @@ export function installPlotPanel({ group, current, visit, save, notify, canShow,
       button.children[0].textContent = number(i + 1) + (rank >= 0 ? '  /  +' + (rank + 1) : '');
       button.children[1].textContent = text;
       button.children[2].style.width = Math.round(100 * Math.max(0, Math.min(1, value || 0))) + '%';
-      button.title = '单元 ' + number(i + 1) + ' · ' + (meshes[i].unitName || r.text) + (r.ready ? ' · 点击切换排种' : ' · 点击定位');
+      button.title = '单元 ' + number(i + 1) + ' · ' + (meshes[i].unitName || r.text) + (r.ready && layer === 'work' ? ' · 点击切换排种' : ' · 点击定位');
     });
     const idx = meshes.indexOf(selected);
     const detail = rows[idx];
@@ -81,10 +82,15 @@ export function installPlotPanel({ group, current, visit, save, notify, canShow,
     $('plot-result').textContent = '各单元最近一季   /   已收 ' + completed + '   ·   失收 ' + losses + '   ·   ' + fmt(liters) + ' L';
     $('plot-drop').hidden = !detail?.deferred;
     const report = detail?.record;
+    const delta = report?.liters - report?.estimate;
+    const comparison = Number.isFinite(delta) ? ' · 推演 ' + fmt(report.estimate) + ' L · 差 ' +
+      (delta > 0 ? '+' : '') + fmt(delta) + ' L' : '';
     $('plot-note').textContent = detail?.deferred ? number(idx + 1) + ' 号 · 尚未开工'
-      : layer === 'yield' && report ? number(idx + 1) + ' 号 · ' + (report.outcome === 'rot' ? '曾错过收获窗口' : fmt(report.liters) + ' L · 品质 ' + report.quality)
+      : layer === 'yield' && report ? number(idx + 1) + ' 号 · ' + (report.outcome === 'rot' ? '曾错过收获窗口' : fmt(report.liters) + ' L · 品质 ' + report.quality) + comparison
+      : layer !== 'work' ? '点格查看单元，切回作业图可选择排种。'
       : '点空闲格加入排种，再点移除。点作业格定位。';
     $('plot-submit').disabled = !draft.size;
+    $('plot-forecast').disabled = !draft.size;
     $('plot-submit').textContent = '排种拉斯提卡  /  ' + draft.size;
     $('plot-hint').textContent = spaced
       ? '按点选顺序，每隔 ' + GAP_DAYS + ' 世界日开工，留出养护时间。'
@@ -109,17 +115,22 @@ export function installPlotPanel({ group, current, visit, save, notify, canShow,
     if (current() && cancelPlotUnit(current())) { save(); notify('已撤回这个单元的开工安排'); }
     paint();
   };
-  $('plot-submit').onclick = () => {
-    const batch = [...draft];
+  function submit(batch, plan, expected) {
     if (!batch.length) return;
-    if (submitPlot(batch, spaced)) {
+    if (submitPlot(batch, plan, expected)) {
       draft.clear();
       layer = 'work';
       visit(batch[0]);
       save();
-      notify((spaced ? '错峰' : '并行') + '排种 · ' + batch.length + ' 个单元');
+      notify((Array.isArray(plan) ? '按推演方案' : spaced ? '错峰' : '并行') + '排种 · ' + batch.length + ' 个单元');
     } else notify('单元状态已变化，请重新选择');
     paint();
+  }
+  $('plot-submit').onclick = () => submit([...draft], spaced);
+  $('plot-forecast').onclick = () => {
+    const batch = [...draft];
+    openForecast(batch, batch.map(m => number(meshes.indexOf(m) + 1)), spaced ? GAP_DAYS : 0,
+      speed(), (offsets, expected) => submit(batch, offsets, expected), clock);
   };
   panel.querySelectorAll('[data-layer-key]').forEach(b => b.onclick = () => { layer = b.dataset.layerKey; paint(); });
   function label(mesh) {

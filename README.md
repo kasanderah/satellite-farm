@@ -2,6 +2,14 @@
 
 环穗 (Ringsheaf) is a browser farm on the inner surface of a colony ring. This slice is one person's plot on the test satellite 农神VIII: about 3.9 km along the ring by the full width of the band. 农神VIII is the satellite, not the title of the game. The rest of the ring is a frozen neighbor backdrop, so the curl, the walls, and the parent planet still read the way the v3.1 art sample does. Nothing here is multiplayer. Your farm is one JSON document that can later be saved or handed over as a neighbor snapshot.
 
+## 平行版 v6.39-gpt.3 · 排种推演
+
+按 G，选本行，打开排种推演。白色标记可拖动或用方向键逐日调整。可以比较同时开工和间隔 2、5、10、12、15 个世界日这六组候选，同产量时优先较早收拾完的方案。仅按本批产量比较，不代表净收益或全农场最优。也可按自己改过的日期下单。完成后在「上季收成」点单元核对实际与预计数量。
+
+推演冻结场景内的农场时钟，对现有机队、工单、库存、桁架建立副本。按 24 模拟秒步长复用调度、到达、作业窗口和收获规则。沿用当前通路，不推测未来施工、买卖、手动操作或工坊规则调整。到期日和产量是估计值。推演关闭即丢弃副本，仅确认后保存开工日期及预计升数。沿用 v6.38 平行版的 v2 存档，旧记录无预计值也可读取。
+
+验证命令为 `npm test`、`npm run build` 和 `node tools/forecast-check.mjs`。浏览器测试需本机 Chrome，或设置 CHROME。还应回归 plot-check 与 season-check。完整测试基线保留旧版 sim.test.mjs 的 18 项失败。
+
 ## 平行版 v6.38-gpt.2 · 田间图
 
 按 G 进入当前 4×4 地块的田间图。点格子定位，空地同时加入或移出草案。选本行后可并行或错峰排种。错峰按选择顺序每隔 15 世界日发起下一单元，未开工前可撤回。全场 480× 适合观察多单元排种。右侧小图与场景标签同步显示作业、含水率或最近一季收成。最近一季的记录按单元覆盖，不是仓库余量。

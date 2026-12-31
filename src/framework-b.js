@@ -523,6 +523,7 @@ function fieldLocked(farm, field) {
 }
 
 function clearCrop(farm, field) {
+  delete field.estimate;
   const fullAt = PLANT_CROPS[field.plant?.cropId]?.maturity?.fullAt || 10;
   field.heldFrac = field.plant
     ? Math.min(0.999, Math.max(0, growthAge(field) / fullAt))
@@ -1059,7 +1060,7 @@ function enterStage(farm, field, stageId, how) {
   if (!stage) return;
   const fromG = how === 'natural' ? (stageShadeG(field) ?? lookG(field.look, 0)) : null;
   for (const [jobId, row] of Object.entries(field.plant.soft || {})) expireSoft(farm, field, jobId, row);
-  if (stage.role === 'rot') field.lastSeason = { crop: crop.id, liters: 0, outcome: 'rot' };
+  if (stage.role === 'rot') recordSeason(field, { crop: crop.id, liters: 0, outcome: 'rot' });
   field.plant.stageId = stage.id;
   field.plant.soft = null;
   field.plant.clock = false;
@@ -1152,6 +1153,12 @@ export function groundYieldMul(field, crop) {
 // 硬收获做完、田面已是收获后，才入仓一次。升数等于信息框产量值 round(yieldBase × 作业倍数 × 田块倍数)。
 // 旧薯田是 FIELD_HA × yieldL × yieldFactor，因为 yieldL 按公顷计。这里的 yieldBase 已是一整块田的产量，不再乘面积。
 // 品质用解耦后的田块品质，不写成熟度。烂地走自然边，不经过这里。
+function recordSeason(field, result) {
+  if (Number.isFinite(field.estimate)) result.estimate = field.estimate;
+  field.lastSeason = result;
+  delete field.estimate;
+}
+
 function storePlantHarvest(farm, field, crop) {
   const plant = field?.plant;
   if (!plant || plant.stored || !crop) return;
@@ -1170,9 +1177,10 @@ function storePlantHarvest(farm, field, crop) {
     quality,
     fieldId: field.id,
   };
-  field.lastSeason = { crop: crop.id, liters, quality, outcome: 'stored' };
+  recordSeason(field, { crop: crop.id, liters, quality, outcome: 'stored' });
   pushEvent(farm, { type: 'harvest-store', fieldId: field.id, crop: crop.id, liters, quality });
-  if (harvestSink) harvestSink(spec);
+  // 推演农场只记录自身收成，不能触发主场的仓库与销售事件。
+  if (!farm.preview && harvestSink) harvestSink(spec);
 }
 
 function abandonOrder(farm, order) {

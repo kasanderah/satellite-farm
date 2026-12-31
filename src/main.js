@@ -3400,6 +3400,7 @@ R.domElement.addEventListener('wheel', e => {
 }, { passive: false });
 const keys = {};
 addEventListener('keydown', e => {
+  if ($('forecast').open) return;
   if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA')) {
     if (e.key === 'Escape') e.target.blur();
     return;
@@ -5303,6 +5304,7 @@ const plotPanel = installPlotPanel({
     camT.z = mesh.z0 + L.FIELD / 2;
     camT.d = Math.min(780, Math.max(220, camT.d));
   },
+  clock: runClock,
   speed: () => ({ paused, rate: economy.timeScale }),
   setSpeed(rate) {
     runClock();
@@ -5316,7 +5318,7 @@ const plotPanel = installPlotPanel({
 paintPause();
 paintRates();
 paintWorldClock();
-function runClock() { clock.tick(performance.now(), economy.timeScale, paused); }
+function runClock() { clock.tick(performance.now(), economy.timeScale, paused || $('forecast').open); }
 document.addEventListener('visibilitychange', () => {
   runClock();
   if (document.hidden) saveNow();

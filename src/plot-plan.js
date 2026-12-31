@@ -11,22 +11,29 @@ export function readyToPlant(farm, field) {
 }
 
 export function planBatch(farm, ids, spaced) {
+  const offsets = Array.isArray(spaced) ? spaced : ids.map((_, i) => spaced ? i * GAP_DAYS : 0);
+  if (offsets.length !== ids.length || offsets.some(day => !Number.isInteger(day) || day < 0 || day > 360)) return false;
   if (!ids.length || new Set(ids).size !== ids.length || ids.some(id => !readyToPlant(farm, farm.fields.get(id)))) return false;
   const batch = farm.seq++;
   ids.forEach((id, index) => {
     const unit = farm.fields.get(id);
-    unit.defer = { batch, index, seconds: spaced ? index * GAP_DAYS * DAY_SECONDS : 0 };
+    unit.defer = { batch, index, seconds: offsets[index] * DAY_SECONDS };
   });
   runBatch(farm, 0);
   return true;
 }
 
 export function runBatch(farm, dt) {
+  const ready = [];
   for (const unit of farm.fields.values()) {
     if (!unit.defer) continue;
+    unit.defer.seconds = Math.max(0, unit.defer.seconds - dt);
+    if (unit.defer.seconds === 0) ready.push(unit);
+  }
+  // 同时到期时保留点选顺序，避免存档中单元的排列改变先后。
+  ready.sort((a,b) => a.defer.batch - b.defer.batch || a.defer.index - b.defer.index);
+  for (const unit of ready) {
     const ticket = unit.defer;
-    ticket.seconds = Math.max(0, ticket.seconds - dt);
-    if (ticket.seconds > 0) continue;
     delete unit.defer;
     const result = startSeason(farm, unit.id);
     if (!result.ok) unit.defer = ticket;
@@ -36,6 +43,7 @@ export function runBatch(farm, dt) {
 export function cancelStart(unit) {
   if (!unit?.defer) return false;
   delete unit.defer;
+  delete unit.estimate;
   return true;
 }
 

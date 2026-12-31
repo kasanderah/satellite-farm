@@ -348,7 +348,66 @@ body.underground #dock{display:none}
 #plot-map #plot-submit{width:100%;padding:9px}
 #plot-map #plot-submit:enabled{color:#10191a;background:var(--data)}
 @media(max-height:740px){#plot-map{top:92px;max-height:calc(100vh - 165px);padding:10px}#plot-map header{margin-bottom:4px}#plot-note,#plot-hint{margin:5px 0}}
+#plot-map #plot-forecast{color:var(--data);padding:8px 4px;flex:0 0 102px}
+#plot-map #plot-forecast:disabled{color:var(--mut)}
+#forecast{--fc-olive:#b9be83;--fc-dim:#a7a9a6;--fc-warn:#ffac78;box-sizing:border-box;width:min(890px,94vw);max-height:92vh;overflow:auto;color:var(--fg);background:#161b21;border:1px solid #646960;padding:22px 26px;font-size:13px;letter-spacing:.045em;font-variant-numeric:tabular-nums;box-shadow:0 24px 80px #03060788;scrollbar-width:thin}
+#forecast::backdrop{background:#090e17a8}
+#forecast button{font:inherit;color:inherit;background:#ffffff03;border:1px solid #555c60;letter-spacing:.055em;padding:7px 12px;cursor:pointer}
+#forecast button:hover,#forecast button[aria-pressed=true]{color:var(--data);border-color:var(--data)}
+#forecast button:disabled{opacity:.4;cursor:default}
+#forecast #fc-start{color:#122224;background:var(--data);border-color:var(--data);padding:9px 19px}
+#forecast header,#forecast footer,.fc-tools,.fc-key,.fc-stats{display:flex;align-items:center;flex-wrap:wrap;gap:8px}
+#forecast header{padding-bottom:14px;border-bottom:1px solid #52585b}
+#forecast header b{font-weight:500;font-size:20px;letter-spacing:.16em}
+#forecast header small{color:var(--fc-dim);letter-spacing:.17em}
+#forecast #fc-close{font-size:19px;border:none;margin-left:auto;padding:3px 6px}
+.fc-tools{margin:15px 0}
+#fc-best{margin-left:auto}
+#fc-label{color:var(--fc-olive);margin-left:5px}
+.fc-stats{padding:13px 0;background:#20272e}
+.fc-stats div{display:grid;gap:5px;padding:0 16px;border-left:1px solid #50575c;min-width:100px}
+.fc-stats div:first-child{border:none}
+.fc-stats small,.fc-key,.fc-axis,.fc-copy{font-size:12px;color:var(--fc-dim)}
+.fc-stats b{font-size:20px;letter-spacing:.03em;font-weight:400}
+#fc-yield,#fc-delta{color:var(--data)}
+#fc-delta{padding:0 14px 0 4px;margin-left:auto}
+.fc-key{gap:14px;margin:15px 0}
+.fc-key i:before{content:"";display:inline-block;width:10px;height:7px;margin-right:5px;background:var(--t)}
+.fc-key i{font-style:normal}
+.fc-key span{margin-left:auto}
+.fc-row,.fc-axis{display:grid;grid-template-columns:40px 1fr 72px 66px;align-items:center;gap:10px}
+.fc-axis{padding-right:6px}
+#fc-axis{display:flex;justify-content:space-between}
+#fc-rows{max-height:36vh;overflow-y:auto;scrollbar-width:thin;margin:7px 0;padding-right:6px}
+.fc-row{height:39px;border-top:1px solid #343a40}
+.fc-row span,.fc-row strong,.fc-axis>span{text-align:right;font-weight:400}
+.fc-row b{color:var(--fc-dim);font-weight:400}
+.fc-rail{background:linear-gradient(90deg,#ffffff16 1px,transparent 1px) 0 0/20% 100%;height:100%;position:relative}
+.fc-bars i{display:block;position:absolute;top:13px;height:11px;background:var(--t);min-width:2px}
+.fc-bars .fc-window{height:5px;top:5px;min-width:3px}
+.fc-ground{--t:#887462}.fc-grow{--t:var(--fc-olive)}.fc-window{--t:var(--fc-warn)}.fc-cut{--t:var(--data)}.fc-finish{--t:#626976}
+.fc-rail input{display:block;position:absolute;top:0;bottom:0;margin:0;padding:0;width:100%;height:100%;background:transparent;appearance:none;cursor:ew-resize}
+.fc-rail input::-webkit-slider-thumb{appearance:none;width:6px;height:23px;border:1px solid #fcf4df;background:#ede0c9;box-shadow:0 0 0 1px #191f24}
+.fc-rail input::-moz-range-thumb{width:6px;height:23px;background:#ede0c9;border:none;border-radius:0}
+#fc-rows.pending .fc-bars,#fc-rows.pending strong{opacity:.22}
+#fc-status{margin:10px 0 6px;color:var(--data)}
+#forecast .risk,#forecast .risk b{color:var(--fc-warn)}
+.fc-copy{line-height:1.6}
+#forecast footer{border-top:1px solid #454c51;margin-top:14px;padding-top:14px}
+#fc-back{margin-left:auto}
+@media(max-width:830px){#forecast{padding:14px}.fc-stats div{padding:0 8px;min-width:70px}.fc-row,.fc-axis{grid-template-columns:24px 1fr 56px 56px}.fc-key span{margin-left:0}}
 </style></head><body>
+<dialog id="forecast" aria-labelledby="fc-title">
+  <header><b id="fc-title">排种推演</b><small>SEASON PLAN　/　<span id="fc-count"></span></small><button id="fc-close" aria-label="关闭推演">×</button></header>
+  <div class="fc-tools"><button data-gap="0">并行</button><button data-gap="5">隔 5 日</button><button data-gap="10">隔 10 日</button><button data-gap="15">隔 15 日</button><span id="fc-label"></span><button id="fc-best" title="比较并行和间隔 2、5、10、12、15 日，选取本批预计总产量最高的方案">比较 6 组 · 选高产</button></div>
+  <div class="fc-stats"><div><small>本批预计入仓</small><b id="fc-yield"></b></div><div><small>全部收拾完</small><b id="fc-time"></b></div><div><small id="fc-rate"></small><b id="fc-wall"></b></div><span id="fc-delta"></span></div>
+  <div class="fc-key"><i class="fc-ground">整地至播完</i><i class="fc-grow">生长</i><i class="fc-window">收割窗口</i><i class="fc-cut">收割</i><i class="fc-finish">收拾</i><span>拖动白色标记调整开工日</span></div>
+  <div class="fc-axis"><div>单元</div><div id="fc-axis"></div><span>开工</span><span>收成</span></div>
+  <div id="fc-rows"></div>
+  <div id="fc-status" role="status"></div>
+  <div class="fc-copy">从现在起算，单位为世界日。按现有机队、库存、道路和在途任务估算。后续手动操作和施工可能改变结果。</div>
+  <footer><span class="fc-copy">推演时农场暂停，退出后恢复原状态</span><button id="fc-back">返回田间图</button><button id="fc-start" disabled>按此方案排种</button></footer>
+</dialog>
 <div id="app"></div>
 <div id="labels"></div>
 <div class="hud panel" id="brand"><div class="mk"></div><div><b>环穗</b><small>Ringsheaf</small></div></div>
@@ -361,7 +420,7 @@ body.underground #dock{display:none}
   <div id="plot-result"></div>
   <span id="plot-note"></span><button id="plot-drop" hidden>撤回此单元</button>
   <div class="plot-line"><button id="plot-row">选本行</button><button id="plot-clear">清空选择</button><button id="plot-now">并行</button><button id="plot-gap">错峰</button></div>
-  <span id="plot-hint"></span><button id="plot-submit" disabled>排种拉斯提卡</button>
+  <span id="plot-hint"></span><div class="plot-line"><button id="plot-forecast" disabled>排种推演 ›</button><button id="plot-submit" disabled>排种拉斯提卡</button></div>
   <div class="plot-line plot-time"><span>全场</span><button id="plot-pause">暂停</button><button data-speed="1">1×</button><button data-speed="120">120×</button><button data-speed="480">480×</button></div>
 </aside>
 <div class="hud panel" id="kpi"></div>
@@ -389,7 +448,7 @@ body.underground #dock{display:none}
 <div class="hud panel hit" id="planmenu"></div>
 <div id="viewer"><div class="bar"><div><h2>资产</h2><div class="sub">当前的薯田阶段、机器和田块。每张卡片是名字加上现在的样子。点一张就能指着它改。这是查看，不能上传。</div></div><button type="button" id="viewer-close">关闭</button></div><div class="sec">商品薯阶段</div><div class="grid" id="view-stages"></div><div class="sec">机器</div><div class="grid" id="view-machines"></div><div class="sec">田块</div><div class="grid" id="view-tiles"></div></div>
 <div class="hud" id="scale"><span id="scaletxt"></span><div id="scalebar"></div></div>
-<div class="hud" id="buildrev">环穗 v6.38-gpt.2</div>
+<div class="hud" id="buildrev">环穗 v6.39-gpt.3</div>
 <div class="hud" id="modread"></div>
 <div id="tip"></div>
 <script>__BUNDLE__</script>

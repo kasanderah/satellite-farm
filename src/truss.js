@@ -145,10 +145,10 @@ export function claimJob(key, job) {
   return true;
 }
 
-export function tickTrusses(dt) {
+export function tickTrusses(dt, fleet = rigs.values()) {
   const done = [];
   const speed = TRUSS_SPEED * Math.max(0, dt);
-  for (const rig of rigs.values()) {
+  for (const rig of fleet) {
     if (rig.phase === 'park' || (!rig.job && rig.phase !== 'return')) {
       rig.phase = 'park';
       rig.job = null;

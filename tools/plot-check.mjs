@@ -55,6 +55,7 @@ try {
   await page.keyboard.press('Escape');
   await page.setViewport({width: 1024, height: 700});
   await click('#plot-toggle');
+  await click('[data-layer-key="work"]');
   await click('#plot-grid button:nth-child(1)');
   await click('#plot-grid button:nth-child(2)');
   await click('#plot-now');
