@@ -1,0 +1,73 @@
+// 农场的一次连续作业。持久化数据不引用场景、DOM、回调或已经发过的事件。
+import { JOBS, PLANT_CROPS, PREP_RECIPES, requestPrep, setNextCrop } from './framework-b.js';
+
+export const SAVE_KEY = 'ringsheaf.gpt.parallel.farm.v1';
+
+export function startSeason(farm, id) {
+  const field = farm.fields.get(id);
+  if (!field || field.plant || field.prep || field.lock || field.nextCrop) return { ok: false };
+  const crop = PLANT_CROPS.lastika;
+  if (!crop?.grounds.includes('general') && !crop?.grounds.includes(field.ground)) return { ok: false };
+  if (!crop.grounds.includes(field.ground)) {
+    if (field.ground !== 'raw') return { ok: false };
+    const prep = requestPrep(farm, id, 'clear_general');
+    if (!prep.ok) return prep;
+  }
+  return setNextCrop(farm, id, 'lastika');
+}
+
+export function captureSeason(farm, rigs, trusses) {
+  return {
+    version: 1,
+    seq: farm.seq,
+    fields: [...farm.fields.values()].map(({ moisture, ...unit }) => unit),
+    queue: farm.queue,
+    orders: farm.orders,
+    machines: farm.machines,
+    vehicles: rigs.filter(r => r.bDrive || r.kind === 'plow').map(r => ({
+      id: r.id, machineId: r.machineId, x: r.x, z: r.z, ang: r.ang,
+      kind: r.kind, bWidth: r.bWidth, role: r.role, caps: r.caps,
+    })),
+    trusses: trusses.filter(r => r.phase !== 'park'),
+  };
+}
+
+// 先检查关联，再恢复。未知版本、工坊已删的阶段等情况保留原档，不能当作新开局覆盖。
+export function validSeason(s) {
+  if (s?.version !== 1 || !Number.isSafeInteger(s.seq) || s.seq < 1) return false;
+  if (![s.fields, s.queue, s.orders, s.machines, s.vehicles, s.trusses].every(Array.isArray)) return false;
+  const ids = new Set(s.fields.map(f => f.id));
+  const machines = new Set(s.machines.map(m => m.id));
+  const drives = new Set(s.vehicles.map(r => r.machineId));
+  if (ids.size !== s.fields.length || machines.size !== s.machines.length) return false;
+  for (const f of s.fields) {
+    if (!Number.isFinite(f.soil?.moisture) || !Number.isFinite(f.soil.day)) return false;
+    if (f.lock && !s.orders.some(o => o.id === f.lock && o.fieldId === f.id)) return false;
+    if (f.prep && !PREP_RECIPES[f.prep.recipeId]) return false;
+    if (f.plant) {
+      const crop = PLANT_CROPS[f.plant.cropId];
+      if (!crop || (crop.graph.entry.job !== f.plant.stageId && !crop.stages.some(t => t.id === f.plant.stageId))) return false;
+    }
+  }
+  const known = item => ids.has(item.fieldId) && !!JOBS[item.jobId];
+  return s.queue.every(known)
+    && s.vehicles.every(r => machines.has(r.machineId) && [r.x, r.z, r.ang].every(Number.isFinite))
+    && s.orders.every(o => known(o) && drives.has(o.machineId) && o.progress >= 0 && o.progress <= 1
+      && ['work', 'cruise', 'turn'].includes(o.phase) && o.pose && (!o.hitchId || machines.has(o.hitchId)))
+    && s.trusses.every(r => Number.isFinite(r.u) && (r.phase === 'return' || (r.job && known(r.job))));
+}
+
+export function restoreSeason(farm, rigs, s) {
+  if (!validSeason(s) || s.fields.length !== farm.fields.size || s.fields.some(f => !farm.fields.has(f.id))) return false;
+  if (s.vehicles.length !== rigs.length || s.vehicles.some(v => !rigs.some(r => r.id === v.id && r.kind === v.kind))) return false;
+  for (const row of s.fields) Object.assign(farm.fields.get(row.id), row);
+  farm.seq = s.seq;
+  farm.queue = s.queue;
+  farm.orders = s.orders;
+  farm.machines = s.machines;
+  for (const row of s.vehicles) {
+    const rig = rigs.find(r => r.id === row.id);
+    Object.assign(rig, row, { bDrive: row.kind !== 'plow', route: null, routeKey: '', ri: 0, navFail: '' });
+  }
+  return true;
+}

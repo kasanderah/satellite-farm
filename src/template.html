@@ -88,7 +88,7 @@ body.nohud .hud,body.nohud #labels{opacity:0!important}
 #sheet .rowbtn b{display:block;font-weight:500;font-size:13px;letter-spacing:.12em}
 #sheet .rowbtn small{display:block;color:var(--mut);font-size:10px;letter-spacing:.04em;margin-top:2px}
 #scale{bottom:30px;right:24px;display:flex;align-items:center;gap:10px;font-size:11px;letter-spacing:.16em}
-#buildrev{bottom:8px;right:24px;font-size:10px;letter-spacing:.18em;color:var(--mut);text-align:right}
+#buildrev{background:rgba(10,12,20,.7);padding:3px 6px;bottom:6px;right:24px;font-size:10px;letter-spacing:.18em;color:var(--mut);text-align:right}
 #modread{left:18px;bottom:18px;font-size:11px;letter-spacing:.14em;color:var(--fg)}
 #scalebar{height:5px;border:1px solid var(--fg);border-top:0}
 /* 阶段图例并进底栏信息框。这块不再单独占一角。 */
@@ -187,8 +187,18 @@ body.underground #dock{display:none}
 #viewer canvas{width:100%;height:132px;display:block;background:#12141c}
 #viewer .card.on{border-color:var(--sig)}
 #viewer .bar button{padding:4px 12px}
-#dock{left:20px;bottom:22px;padding:10px 12px 12px;width:min(560px,calc(100vw - 280px));display:none}
-#dock.on{display:block}
+#dock{left:20px;bottom:84px;padding:10px 12px 12px;width:min(560px,calc(100vw - 280px));display:none}
+#dock.on{display:block;max-height:calc(100vh - 182px);overflow-y:auto;scrollbar-width:thin}
+#dock .drow[hidden]{display:none}
+#season:not([hidden]){display:flex;gap:7px;align-items:center;padding:8px 0;border-top:1px solid var(--line);margin-top:7px;flex-wrap:wrap}
+#season #advice{flex:1 1 180px;color:var(--fg);font-size:12px;letter-spacing:.04em;line-height:1.55}
+#season #advice:before{content:"";display:inline-block;background:var(--data);width:5px;height:5px;margin:0 7px 2px 0}
+#dock #season button{font-size:12px;padding:6px 9px}
+#dock #season #season-run{border-color:var(--data);color:var(--data)}
+#dock #season button:hover{background:rgba(133,238,217,.12)}
+#season [hidden]{display:none}
+#save-state{margin-right:12px;color:var(--data);letter-spacing:.06em}
+#save-state.warn{color:#ffae7f}
 #dock .legend{display:flex;flex-wrap:wrap;gap:4px 12px;margin-top:8px}
 #dock .legend[hidden],#bar[hidden],#dock .jobs[hidden]{display:none}
 #dock .jobs{display:flex;flex-direction:column;gap:3px;margin-top:8px}
@@ -321,7 +331,7 @@ body.underground #dock{display:none}
 <div class="hud panel hit" id="planmenu"></div>
 <div id="viewer"><div class="bar"><div><h2>资产</h2><div class="sub">当前的薯田阶段、机器和田块。每张卡片是名字加上现在的样子。点一张就能指着它改。这是查看，不能上传。</div></div><button type="button" id="viewer-close">关闭</button></div><div class="sec">商品薯阶段</div><div class="grid" id="view-stages"></div><div class="sec">机器</div><div class="grid" id="view-machines"></div><div class="sec">田块</div><div class="grid" id="view-tiles"></div></div>
 <div class="hud" id="scale"><span id="scaletxt"></span><div id="scalebar"></div></div>
-<div class="hud" id="buildrev">环穗 v6.36</div>
+<div class="hud" id="buildrev">环穗 v6.37-gpt.1</div>
 <div class="hud" id="modread"></div>
 <div id="tip"></div>
 <script>__BUNDLE__</script>

@@ -2,9 +2,15 @@
 
 环穗 (Ringsheaf) is a browser farm on the inner surface of a colony ring. This slice is one person's plot on the test satellite 农神VIII: about 3.9 km along the ring by the full width of the band. 农神VIII is the satellite, not the title of the game. The rest of the ring is a frozen neighbor backdrop, so the curl, the walls, and the parent planet still read the way the v3.1 art sample does. Nothing here is multiplayer. Your farm is one JSON document that can later be saved or handed over as a neighbor snapshot.
 
-## Friend test
+## 平行版 v6.37-gpt.1
 
-Play `index.html` on this branch. The asset workshop is not required. The game keeps one save in this browser, `ringsheaf.nongshen8.v1`, stamped `saveVersion: 1`. What that file stores, and how a later build migrates it, is `docs/save-contract-v1.md`. Leave off `?fresh=1` if the save should stay.
+从 `cursor/playable-ring-farm-489b@83cca27` 分出。入口是 `index.html`。解压 Windows 可玩包后双击 `Start-Ringsheaf.cmd`，在同一浏览器中使用工坊和主游戏。端口固定为 18637，只监听本机。也可直接打开主游戏，文件模式存档独立。
+
+点击「试种一季」，再点「全场 120×」。自动完成整地、拉斯提卡种植与收拾。喷灌手动发起。入仓后按本单元的入仓按钮打开全场仓库，出售比例作用于整组同类库存。试行牌价为拉斯提卡标准产量每批 12,000。暂未加入投入品全成本和离线收益。
+
+- 独立本地键 `ringsheaf.gpt.parallel.farm.v1`。保留外层 schema 2，在 season v1 记录单元、计划、工单、机队和在途桁架。快照一次写入。读取失败会保留原档。预览参数 view、fresh 不写入。切勿同时打开多个游戏标签页操作同一份档。
+- `npm ci && npm test && npm run build`，然后运行 `node tools/season-check.mjs`。使用临时 Chrome 配置，可通过 CHROME 指定浏览器路径。脚本会反复刷新并核对单元、库存、现金。
+- 首轮完成后建议检查多人调度前的多单元拥塞、建筑绕行与工坊规则变更兼容性。旧 sim.test.mjs 基线已有 18 项失败，未移除这些测试。下方为 v6.36 及更早的历史说明。
 
 ## Run
 

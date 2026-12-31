@@ -80,7 +80,7 @@ export function stepSoil(soil, curves, drivers = { crop: 0, work: 0 }) {
     let delta = sampleCurve(curve.points, t);
     delta += (drivers.crop || 0) * (curve.crop || 0);
     delta += (drivers.work || 0) * (curve.work || 0);
-    soil[prop.id] = clamp((Number(soil[prop.id]) || prop.base) + delta, prop.min, prop.max);
+    soil[prop.id] = clamp((Number.isFinite(soil[prop.id]) ? soil[prop.id] : prop.base) + delta, prop.min, prop.max);
   }
   soil.day = day + 1;
   return soil;

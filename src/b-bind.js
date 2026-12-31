@@ -3,13 +3,13 @@ import {
   OMNI, TRACTOR, PLOW, JOBS, TURN_SECONDS, createFarm, addField, addMachine, mountHitch,
   requestPrep, requestPlant, requestManual, setNextCrop, stepFarm, describeField, plotAddress, growthAge, workSweepLook, paintGroundOf, PLANT_CROPS, FIELD_BLOCKS,
   cycleDays, installPlayerMachine, removePlayerMachine, recallMachine, releaseStandby, standbyClock,
-  settleSoft,
+  settleSoft, irrigate,
 } from './framework-b.js';
 import { roadRoute, L, stores, economy } from './_shared.js';
 import { NAV_RETRY_S } from './build/nav.js';
-import { slotKey, claimJob, tickTrusses, syncSlots, trussSlots, tipOnce, listRigs, decideTrussClaim, SPRAY_NEED, FERT_NEED, TRUSS_POWER, TRUSS_SPEED } from './truss.js';
-import { moistureDelta } from './manual-jobs.js';
-import { freshSoil } from './soil.js';
+import { resumeTrusses, slotKey, claimJob, tickTrusses, syncSlots, trussSlots, tipOnce, listRigs, decideTrussClaim, SPRAY_NEED, FERT_NEED, TRUSS_POWER, TRUSS_SPEED } from './truss.js';
+import { captureSeason, restoreSeason, startSeason } from './season.js';
+import { DAY_SECONDS } from './world-clock.js';
 
 let farm = null;
 let ctx = null;
@@ -247,13 +247,28 @@ export function adoptBought(rig) {
   return linked;
 }
 
-export function bootSlice(next) {
+export function snapshotSlice() {
+  return captureSeason(farm, ctx.rigs, listRigs());
+}
+
+export function scheduleSeason(f) {
+  const result = startSeason(farm, fieldKey(f));
+  syncFields();
+  return result;
+}
+
+export function bootSlice(next, saved = null) {
   ctx = next;
   farm = createFarm();
   byKey.clear();
-  const keep = ctx.rigs.filter(r => r.bDrive || r.kind === 'plow');
+  const keep = ctx.rigs.filter(r => r.bDrive || r.kind === 'plow' || r.bought);
   ctx.rigs.length = 0;
   for (const unit of keep) {
+    if (unit.bought) {
+      ctx.rigs.push(unit);
+      if (!saved) adoptBought(unit);
+      continue;
+    }
     if (!unit.bDrive) {
       ctx.rigs.push(unit);
       continue;
@@ -305,8 +320,13 @@ export function bootSlice(next) {
     delete f.jobS;
     delete f.laneW;
   }
+  if (saved) {
+    if (!restoreSeason(farm, ctx.rigs, saved)) return null;
+    resumeTrusses(saved.trusses);
+    refreshHitches();
+  }
   syncFields();
-  for (const unit of driveRigs()) paintRig(null, unit);
+  for (const unit of driveRigs()) paintRig(farm.orders.find(o => o.machineId === unit.machineId), unit);
   return farm;
 }
 
@@ -346,6 +366,7 @@ function syncFields() {
   for (const [id, f] of byKey) {
     const unit = farm.fields.get(id);
     if (!unit) continue;
+    f.soil = unit.soil;
     const desc = describeField(farm, id);
     const crop = PLANT_CROPS[unit.plant?.cropId];
     const stage = crop?.stages.find(item => item.id === unit.plant?.stageId);
@@ -359,6 +380,9 @@ function syncFields() {
     const shown = paintGroundOf(unit);
     const shownRow = FIELD_BLOCKS[shown]?.row || FIELD_BLOCKS[shown]?.ridgeWidth || FIELD_BLOCKS[unit.ground]?.row || FIELD_BLOCKS[unit.ground]?.ridgeWidth || 0;
     f.bUnit = {
+      reserved: !!(unit.prep || unit.plant || unit.lock || unit.manual?.length || unit.nextCrop ||
+        farm.orders.some(o => o.fieldId === id) || farm.queue.some(o => o.fieldId === id) ||
+        listRigs().some(r => r.job?.fieldId === id)),
       look: unit.look,
       growFrac: unit.look === 'sown' ? frac : 0,
       timed,
@@ -401,13 +425,8 @@ function stockFor(jobId) {
 }
 
 function grantIrrigate(fieldId) {
-  const delta = moistureDelta('irrigate');
-  const sim = farm.fields.get(fieldId);
-  if (sim) sim.moisture = Math.max(0, Math.min(100, (Number(sim.moisture) || 36) + delta));
-  const mesh = meshOf(fieldId);
-  if (!mesh) return;
-  if (!mesh.soil) mesh.soil = freshSoil();
-  mesh.soil.moisture = sim?.moisture ?? mesh.soil.moisture;
+  const field = farm.fields.get(fieldId);
+  if (field) irrigate(field);
 }
 
 function claimSoft(_farm, field, job) {
@@ -611,15 +630,6 @@ export function tickSlice(dt) {
     if (item.jobId === 'irrigate') grantIrrigate(item.fieldId);
     else settleSoft(farm, item.fieldId, item.jobId, 1);
   }
-  for (const ev of farm.events) {
-    if (ev.type !== 'job-complete' || ev.jobId !== 'irrigate' || ev._copied) continue;
-    ev._copied = true;
-    const mesh = meshOf(ev.fieldId);
-    const sim = farm.fields.get(ev.fieldId);
-    if (!mesh || sim?.moisture == null) continue;
-    if (!mesh.soil) mesh.soil = freshSoil();
-    mesh.soil.moisture = sim.moisture;
-  }
   for (const field of farm.fields.values()) {
     const book = field.plant?.soft;
     if (!book) continue;
@@ -643,6 +653,7 @@ export function plantCrop(f, cropId = 'lastika') {
 
 export function requestIrrigate(f) {
   if (!farm || !f) return { ok: false, reason: 'field' };
+  if (listRigs().some(r => r.job?.fieldId === fieldKey(f) && r.job.jobId === 'irrigate')) return { ok: false, reason: 'lock' };
   return requestManual(farm, fieldKey(f), 'irrigate');
 }
 
@@ -658,10 +669,31 @@ export function dockOf(f) {
   desc.jobs = desc.jobs.map(job => ({ ...job, eta: etaForFieldJob(f, job) }));
   const id = fieldKey(f);
   const sim = farm.fields.get(id);
-  const pending = (sim?.manual || []).includes('irrigate');
+  const pending = (sim?.manual || []).includes('irrigate') || farm.queue.some(q => q.fieldId === id && q.jobId === 'irrigate');
   const order = farm.orders.find(item => item.fieldId === id && item.jobId === 'irrigate');
   const truss = listRigs().find(rig => rig.job && rig.job.fieldId === id && rig.job.jobId === 'irrigate');
+  const active = farm.orders.find(o => o.fieldId === id);
+  const waiting = farm.queue.find(o => o.fieldId === id);
+  const vehicle = active && rigFor(active.machineId);
+  const wet = listRigs().find(r => r.job?.fieldId === id);
+  const planned = desc.nextName ? ' · 接着播种' + desc.nextName : '';
+  desc.canSchedule = !!sim && !sim.plant && !sim.prep && !sim.nextCrop && !active && !waiting && !pending && !wet
+    && (sim.ground === 'raw' || PLANT_CROPS.lastika.grounds.includes(sim.ground));
+  if (active) {
+    const phase = active.phase === 'cruise' ? '赶往田间' : active.phase === 'turn' ? '地头转弯' : JOBS[active.jobId]?.name;
+    desc.advice = vehicle?.navFail || [vehicle?.label, phase, Math.floor(active.progress * 100) + '%'].filter(Boolean).join(' · ') + planned;
+  } else if (wet) desc.advice = '桁架 · ' + JOBS[wet.job.jobId].name + ' ' + Math.floor((wet.progress || 0) * 100) + '%';
+  else if (waiting || pending || desc.nextName) {
+    const job = JOBS[waiting?.jobId || (pending ? 'irrigate' : 'sow')];
+    desc.advice = (job?.name || desc.nextName) + ' · 等待可用农机' + planned;
+  } else if (sim.plant?.clock) {
+    const left = (sim.plant.need - sim.plant.grow) * DAY_SECONDS;
+    desc.advice = desc.stageName + ' · 本阶段' + formatWallEta(Math.max(0, left));
+  } else if (sim.plant?.stored) desc.advice = '已收获入仓 · 等待收拾';
+  else if (sim.plant) desc.advice = desc.stat;
+  else desc.advice = sim.ground === 'raw' ? '试种一季会自动整地、播种拉斯提卡' : '田面就绪 · 可直接种下一季';
   if (pending || order || truss) {
+    desc.actions.find(a => a.id === 'irrigate').enabled = false;
     const running = order || truss;
     desc.jobs.push({
       id: 'irrigate',

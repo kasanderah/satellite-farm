@@ -713,7 +713,7 @@ test('硬收获入仓一次，追肥改数量，培土改品质，烂地不入�
   assert.equal(plainLot.quality, 1);
   assert.equal(plainLot.grade, true);
   assert.equal(plainLot.unit, 'L');
-  assert.equal(plainLot.listPrice, 0);
+  assert.equal(plainLot.listPrice, 12000);
   assert.equal(plainLot.i, 8);
   assert.equal(plainLot.j, 1);
   let stack = warehouseStacks().find(s => s.key === 'lastika|L');
@@ -729,6 +729,7 @@ test('硬收获入仓一次，追肥改数量，培土改品质，烂地不入�
   assert.equal(describeField(fed.farm, '8:2').quality, 1);
   const fedLot = warehouse.find(lot => lot.fieldId === '8:2');
   assert.equal(fedLot.liters, 200);
+  assert.equal(fedLot.listPrice, 2 * plainLot.listPrice);
   assert.equal(fedLot.quality, 1);
   stack = warehouseStacks().find(s => s.key === 'lastika|L');
   assert.equal(stack.liters, 200);
@@ -981,7 +982,7 @@ test('窗内追肥能派时，先于手动喷灌', () => {
 });
 
 test('拉斯提卡阶段和版本戳来自同一份定义', () => {
-  assert.equal(HUD_VERSION, '环穗 v6.36');
+  assert.equal(HUD_VERSION, '环穗 v6.37-gpt.1');
   const doc = parseFieldStageDoc(structuredClone(lastikaRaw));
   const windows = jobWindows(doc, alignFieldCalendar(doc)).filter(item => item.op.kind === 'optional');
   assert.deepEqual(windows.map(item => item.op.id), ['topdress', 'spray', 'hill']);

@@ -142,6 +142,8 @@ export const HUB_SITES = (() => {
 })();
 export function quote(crop) {
   const c = CROPS[crop];
+  // 平行版试行牌价，按标准一季计价。拉斯提卡由新种植系统管理。
+  if (c?.id === 'lastika') return 12000;
   if (!c?.plantable) return 0;
   const listed = productById(c.id)?.sellPrice;
   if (listed != null) return listed;
@@ -2010,6 +2012,7 @@ export function rigReadout(r) {
   }
 }
 // 开局田块和中枢上的三栋功能房。重开时回到这里，田上的仓棚不留下来。
+const starterRigs = rigs.map(r => ({ ...r }));
 const starterBuildings = buildings.filter(b => b.starter).map(b => ({ kind: b.kind, name: b.name, x: b.x, z: b.z, ang: b.ang || 0 }));
 const openingFields = fields.filter(f => f.owned).map(f => ({
   idx: f.idx, crop: f.crop, state: f.state, g: f.g, s: f.s, timer: f.timer || 0,
@@ -2387,6 +2390,7 @@ export function resetGame() {
   const by = new Map(openingFields.map(s => [s.idx, s]));
   for (const f of fields) {
     const s = by.get(f.idx);
+    delete f.soil;
     if (s) restoreDecor(f, s, true);
     else if (parcelDecor.has(f.idx)) restoreDecor(f, parcelDecor.get(f.idx), false);
     stampLand(f);
@@ -2456,12 +2460,19 @@ function addRig(kind, opt = {}) {
   rigs.push(r);
   return r;
 }
-function restoreFleet(list) {
-  while (rigs.length > STARTER_FLEET) rigs.pop();
-  nextRigId = Math.max(nextRigId, STARTER_FLEET);
-  if (!Array.isArray(list)) return;
-  for (const item of list) {
-    if (item && MACHINE_SHOP.some(m => m.id === item.kind)) addRig(item.kind, { legacy: true, garageId: item.garageId, stall: item.stall });
+function restoreFleet(list, starterIds) {
+  rigs.length = 0;
+  for (const rig of starterRigs) {
+    if (!Array.isArray(starterIds) || starterIds.includes(rig.id)) rigs.push({ ...rig });
+  }
+  nextRigId = STARTER_FLEET;
+  for (const item of list || []) {
+    if (!item || !MACHINE_SHOP.some(m => m.id === item.kind)) continue;
+    const rig = addRig(item.kind, { legacy: true, garageId: item.garageId, stall: item.stall });
+    if (rig && Number.isInteger(item.id) && item.id >= STARTER_FLEET) {
+      rig.id = item.id;
+      nextRigId = Math.max(nextRigId, item.id + 1);
+    }
   }
 }
 export function sendRigHome(id, x, z) {
@@ -2604,7 +2615,7 @@ export function sellStack(cropId, fraction = 1) {
 }
 export function toggleEquip(f) {
   if (!f?.owned || f.crop < 0 || f.landZone === 'hub') return { ok: false, reason: 'plot' };
-  if (f.live || (f.bUnit && f.bUnit.look && f.bUnit.look !== 'hold' && f.bUnit.look !== 'raw')) return { ok: false, reason: 'busy' };
+  if (f.live || f.bUnit?.reserved || (f.bUnit && f.bUnit.look && f.bUnit.look !== 'hold' && f.bUnit.look !== 'raw')) return { ok: false, reason: 'busy' };
   f.equip = !f.equip;
   if (f.equip) {
     f.live = false;
@@ -2688,7 +2699,8 @@ export function exportSnapshot() {
       jobs: f.jobS ? Object.fromEntries(Object.entries(f.jobS).map(([k, v]) => [k, +v || 0])) : undefined,
       laneW: f.laneW ? Object.fromEntries(Object.entries(f.laneW).map(([k, v]) => [k, +v || 0])) : undefined,
     })),
-    fleet: rigs.filter(r => r.bought).map(r => ({ kind: r.kind, garageId: r.garageId ?? null, stall: r.stall ?? null })),
+    starterIds: rigs.filter(r => !r.bought).map(r => r.id),
+    fleet: rigs.filter(r => r.bought).map(r => ({ id: r.id, kind: r.kind, garageId: r.garageId ?? null, stall: r.stall ?? null })),
     workDrones: workDrones.map(d => ({ kind: d.kind })),
     harvesters: harvesters.map(h => ({
       id: h.id, mode: h.mode, lane: h.lane, u: +h.u.toFixed(2),
@@ -2742,7 +2754,7 @@ export function sellLandAt(i, j) {
   const info = inspectLand(i, j);
   if (!canSellLand(info.dx, info.dz)) return { ok: false, reason: 'keep' };
   const plots = blockFields(info.dx, info.dz);
-  if (plots.some(f => f.live || (f.bUnit && f.bUnit.look && f.bUnit.look !== 'hold' && f.bUnit.look !== 'raw'))) {
+  if (plots.some(f => f.live || f.bUnit?.reserved || (f.bUnit && f.bUnit.look && f.bUnit.look !== 'hold' && f.bUnit.look !== 'raw'))) {
     return { ok: false, reason: 'busy' };
   }
   const gate = commitLandSell(info.dx, info.dz);
@@ -2856,7 +2868,7 @@ export function applySnapshot(data) {
   worldDay = +(data.worldDay ?? data.simTime) || 0;
   simTime = worldDay;
   rebuildDemo();
-  restoreFleet(data.fleet);
+  restoreFleet(data.fleet, data.starterIds);
   restoreWorkDrones(data.workDrones);
   for (const r of rigs) { r.bin = 0; r.cargo = 0; r.job = null; parkRig(r, true); }
   syncPotatoLive();

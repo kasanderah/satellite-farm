@@ -24,7 +24,9 @@ import { surfaceKits, hitchOffset } from './surface-kits.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { CULT_EMPTY } from './lab-catalog.js';
 import { makeColony } from './colony-art.js';
-import { bootSlice, tickSlice, prepField, plantCrop, requestIrrigate, dockOf, dropDrive, adoptBought, recallRig, resumeRig, rigStandby, dispatchBoard, syncOwnedFields, trussWallEta } from './b-bind.js';
+import { SAVE_KEY, validSeason } from './season.js';
+import { sessionClock } from './session-clock.js';
+import { snapshotSlice, scheduleSeason, bootSlice, tickSlice, prepField, plantCrop, requestIrrigate, dockOf, dropDrive, adoptBought, recallRig, resumeRig, rigStandby, dispatchBoard, syncOwnedFields, trussWallEta } from './b-bind.js';
 import { PLANT_CROPS, PREP_RECIPES, FIELD_BLOCKS, JOBS, stageDisplayStops } from './framework-b.js';
 import { HUD_VERSION } from './version.js';
 import {
@@ -3117,6 +3119,7 @@ function doPrep(recipeId = 'clear_general') {
   const r = prepField(selected, recipe.id);
   if (!r.ok) { toast(prepWhy(r.reason)); return r; }
   closeToolMenus();
+  saveSoon();
   const jobName = JOBS[recipe.steps[0]]?.name || '犁地';
   toast(r.skipped ? `已经是${recipe.targetName}，不用再整` : `${recipe.name} · ${jobName}`);
   updateDock();
@@ -3128,6 +3131,7 @@ function doPlant(cropId = 'lastika') {
   if (!r.ok) { toast(plantWhy(r.reason)); return r; }
   closeToolMenus();
   plantWin = { x: 1e9, z: 1e9, w: 0 };
+  saveSoon();
   const name = PLANT_CROPS[cropId]?.name || cropId;
   toast(`${name} · 播种`);
   updateDock();
@@ -4365,7 +4369,15 @@ if (Q.get('po')) camS.pOff = camT.pOff = +Q.get('po') * DEG;
 if (Q.get('lu')) camS.lookUp = camT.lookUp = +Q.get('lu');
 if (Q.has('cut') || VIEW === 'cut') setCut(true, camS.x, camS.z);
 
-const SAVE_KEY = 'ringsheaf.nongshen8.v1';
+const previewOnly = !!VIEW || Q.has('fresh');
+let loaded = null;
+let clock;
+const saveLabel = document.createElement('span');
+saveLabel.id = 'save-state';
+function saveState(text, warn = false) {
+  saveLabel.textContent = text;
+  saveLabel.classList.toggle('warn', warn);
+}
 const fmt = n => Math.round(n).toLocaleString('en-US');
 function stockText(n) {
   const r = Math.round((+n || 0) * 10) / 10;
@@ -4385,20 +4397,34 @@ function millStatusText() {
 const RESET_ASK = '清空本机存档，回到开局？仓棚和仓库都会去掉。';
 const UNREADABLE_ASK = '这份存档的版本比现在的游戏新，或者读不了。清空本机存档，回到开局？仓棚和仓库都会去掉。留下则不改浏览器里的那份。';
 let holdSave = false;
+function fullSnapshot() {
+  return {
+    ...exportSnapshot(), season: snapshotSlice(), paused, soilStamp, due: clock?.due || 0,
+    selection: selected?.owned ? [selected.i, selected.j] : null,
+  };
+}
 function saveNow() {
-  if (holdSave) return;
-  try { localStorage.setItem(SAVE_KEY, JSON.stringify(exportSnapshot())); } catch (e) { /* private mode */ }
+  if (holdSave || previewOnly) return;
+  try {
+    const data = fullSnapshot();
+    if (!validSeason(data.season)) throw new Error('无法保存当前作业');
+    localStorage.setItem(SAVE_KEY, JSON.stringify(data));
+    saveState('本机已存 · ' + new Date().toTimeString().slice(0, 8));
+  } catch (e) { saveState('存档失败 · 请检查浏览器存储', true); }
 }
 function saveSoon() { clearTimeout(saveSoon.t); saveSoon.t = setTimeout(saveNow, 400); }
 function loadNow() {
-  let text = null;
-  try { text = localStorage.getItem(SAVE_KEY); } catch (e) { return false; }
-  if (!text) return false;
-  let raw;
-  try { raw = JSON.parse(text); } catch (e) { holdSave = true; return false; }
-  const migrated = migrateSave(raw);
-  if (!migrated.ok || !applySnapshot(migrated.data)) { holdSave = true; return false; }
-  return true;
+  try {
+    const text = localStorage.getItem(SAVE_KEY);
+    if (!text) return;
+    const migrated = migrateSave(JSON.parse(text));
+    const data = migrated.data;
+    if (!migrated.ok || !validSeason(data.season) || !Number.isFinite(data.due) ||
+        data.due < 0 || !applySnapshot(data)) throw new Error('农场存档无法恢复');
+    loaded = data;
+    soilStamp = data.soilStamp;
+    setPaused(!!data.paused);
+  } catch (e) { holdSave = true; }
 }
 function offerUnreadableSave() {
   const ask = $('reset-ask');
@@ -4545,6 +4571,9 @@ function plateNeed(spec) {
   return (spec?.materials || []).reduce((sum, row) => sum + (row.id === 'plate' ? row.n : 0), 0);
 }
 function paintWorkDock(piece) {
+  $('season').hidden = true;
+  for (const id of ['stagebar','dock-jobs','crop-sum']) $(id).parentElement.hidden = false;
+  dockOpsSig = null;
   const el = $('dock');
   const spec = workSpec(piece.kind);
   if (!el || !spec) return;
@@ -4614,6 +4643,19 @@ function updateDock() {
   const addr = desc?.plot || '';
   const coord = addr ? `C0 · ${addr}` : (f ? `F-${String(f.i).padStart(3, '0')}${String(f.j).padStart(2, '0')}` : '');
   const fieldOne = !rigOnly && !many && f?.owned;
+  const season = $('season');
+  $('stagebar').parentElement.hidden = !desc?.barStages?.length;
+  $('dock-jobs').parentElement.hidden = !desc?.jobs?.length && !dockHover;
+  $('crop-sum').parentElement.hidden = fieldOne && !f.equip && !desc?.crop && !desc?.nextName;
+  season.hidden = !fieldOne || !desc || f.equip;
+  if (!season.hidden) {
+    const stock = warehouse.filter(lot => lot.fieldId === f.i + ':' + f.j && lot.crop === 'lastika');
+    $('advice').textContent = (paused ? '已暂停 · ' : '') + desc.advice;
+    $('season-run').hidden = !desc.canSchedule;
+    $('season-rate').textContent = economy.timeScale >= 120 ? '全场 1×' : '全场 120×';
+    $('season-stock').hidden = !stock.length;
+    if (stock.length) $('season-stock').textContent = '入仓 ' + fmt(stock.reduce((n, s) => n + s.liters, 0)) + ' L ›';
+  }
   const editing = fieldOne && unitEdit === f.idx;
   const title = rigOnly
     ? (pickedRigs.size > 1 ? `已选 ${pickedRigs.size} 台农机` : rigTitle(selectedRig))
@@ -4646,7 +4688,7 @@ function updateDock() {
     else if (many) sum.textContent = '操作取这些田都能做的';
     else if (f?.equip) sum.textContent = `建造区 · 建筑格 ${CELL} m。不整地、不播种。再按 F4 转回田面。`;
     else if (!f?.owned) sum.textContent = selNote || '邻区快照 · 只读';
-    else if (!desc?.crop) sum.textContent = '还没有作物';
+    else if (!desc?.crop) sum.textContent = desc?.nextName ? '已排种 · ' + desc.nextName : '还没有作物';
     else {
       const quality = desc.quality == null ? '—' : desc.quality;
       sum.innerHTML = `<b>${desc.crop}</b> · ${desc.stageName || '播种'} · ${(desc.age || 0).toFixed(1)} / ${desc.cycle || 0} 世界日<br><span>成熟度 ${Math.round(desc.maturity || 0)}% · 产量值 ${desc.yieldValue ?? '—'} · 品质值 ${quality}</span>`;
@@ -4763,7 +4805,7 @@ function bootStagesSync() {
 }
 const bootStageNote = bootStagesSync();
 $('kpi').innerHTML = `<div class="k-rev"><small>营收</small><b class="hv" id="kpi-rev">0</b></div><div class="k-day"><small>世界日</small><b id="kpi-day">0</b></div><div class="k-time"><small>时刻</small><span class="clk"><i class="face" id="kpi-face" aria-hidden="true"><i id="kpi-hh"></i><i id="kpi-mh"></i></i><b id="kpi-hm">00:00</b><b id="kpi-rate">1×</b></span></div><div class="k-act"><small>作业</small><b class="hv" id="kpi-act">0</b><em>/ ${rigs.length}</em></div>`;
-$('dock').innerHTML = `<div class="drow"><div class="dlab">单元信息</div><div class="who"><div class="name"><b id="selid"></b><input id="unit-name" hidden maxlength="16" aria-label="单元名称" autocomplete="off"><button type="button" id="unit-rename">改名</button><em id="selwork" hidden></em></div><div id="unit-meta" hidden></div></div></div><div class="drow"><div class="dlab">作物概况</div><div class="sum" id="crop-sum"></div></div><div class="drow"><div class="dlab" id="dock-jobs-lab">当前阶段作业监控</div><div id="dock-jobs" class="jobs"></div></div><div class="drow"><div class="dlab">生长阶段监控</div><div id="stagebar"></div></div><div class="drow"><div class="dlab">操作按钮</div><div id="dock-sub" class="strip"></div><div class="ops" id="dock-ops"></div></div>`;
+$('dock').innerHTML = `<div class="drow"><div class="dlab">单元信息</div><div class="who"><div class="name"><b id="selid"></b><input id="unit-name" hidden maxlength="16" aria-label="单元名称" autocomplete="off"><button type="button" id="unit-rename">改名</button><em id="selwork" hidden></em></div><div id="unit-meta" hidden></div></div></div><div id="season" hidden><span id="advice"></span><button id="season-stock" hidden></button><button id="season-run" hidden>试种一季</button><button id="season-rate" title="切换整个农场的时间倍率"></button></div><div class="drow"><div class="dlab">作物概况</div><div class="sum" id="crop-sum"></div></div><div class="drow"><div class="dlab" id="dock-jobs-lab">当前阶段作业监控</div><div id="dock-jobs" class="jobs"></div></div><div class="drow"><div class="dlab">生长阶段监控</div><div id="stagebar"></div></div><div class="drow"><div class="dlab">操作按钮</div><div id="dock-sub" class="strip"></div><div class="ops" id="dock-ops"></div></div>`;
 $('unit-rename').addEventListener('click', () => {
   const list = ownedFields();
   const f = list.length === 1 ? list[0] : (selected?.owned ? selected : null);
@@ -4803,6 +4845,21 @@ document.addEventListener('pointerout', (e) => {
 });
 document.addEventListener('click', () => requestAnimationFrame(syncTip), true);
 document.addEventListener('keydown', (e) => { if (e.key === 'Escape') requestAnimationFrame(syncTip); }, true);
+$('season-run').onclick = () => {
+  const unit = ownedFields()[0];
+  if (!unit || !dockOf(unit)?.canSchedule) return;
+  const result = scheduleSeason(unit);
+  if (!result.ok) { toast('暂时无法排种，请检查农机和田地类型'); return; }
+  closeSubTool();
+  toast('拉斯提卡 · 已安排一季，收获后不自动复种');
+  saveNow();
+};
+$('season-rate').onclick = () => {
+  runClock();
+  setTimeScale(economy.timeScale >= 120 ? 1 : 120);
+  paintRates(); paintWorldClock(); updateDock(); saveSoon();
+};
+$('season-stock').onclick = () => { pickedStack = 'lastika|L'; setMode('store'); };
 $('dock').addEventListener('pointerdown', (e) => {
   const recipe = e.target.closest('[data-recipe]');
   const cropBtn = e.target.closest('[data-crop]');
@@ -4832,17 +4889,24 @@ $('dock').addEventListener('pointerdown', (e) => {
   else if (btn.dataset.act === 'irrigate') {
     const r = requestIrrigate(selected);
     if (!r.ok) toast(r.reason === 'lock' ? '这块还在作业' : '不能喷灌');
-    else toast('喷灌已记下。窗内能派走的撒药、追肥先走');
+    else { toast('喷灌已记下。窗内能派走的撒药、追肥先走'); saveSoon(); }
     updateDock();
   } else if (btn.dataset.act === 'buy-omni' || btn.dataset.act === 'buy-tractor') {
     const kind = btn.dataset.act === 'buy-omni' ? 'omni' : 'tractor';
     const bought = buyMachine(kind, selectedWork?.id);
     if (!bought.ok) toast(bought.reason === 'stall' ? '这座车库没有空位，或还没完工' : bought.reason === 'money' ? '营收不够' : '买不了');
-    else toast(`−${fmt(bought.cost)} ${bought.name}`);
+    else {
+      adoptBought(rigs.find(r => r.id === bought.id));
+      toast(`−${fmt(bought.cost)} ${bought.name}`);
+      saveSoon();
+    }
     updateDock();
     paintKpi();
   } else if (btn.dataset.act === 'sell-rig') {
-    const sold = sellRig(+btn.dataset.rig);
+    const rig = rigs.find(r => r.id === +btn.dataset.rig);
+    if (!rig || rigIsWorking(rig) || !dropDrive(rig.machineId).ok) { toast('这台正在作业'); return; }
+    const sold = sellRig(rig.id);
+    saveSoon();
     if (!sold.ok) toast(sold.reason === 'busy' ? '这台正在作业' : '卖不了');
     else toast(`出售 ${sold.name} · +${fmt(sold.pay)}`);
     updateDock();
@@ -5033,6 +5097,7 @@ $('reset-yes').addEventListener('click', () => {
   planCycle = false;
   planBuy = false;
   resetGame();
+  soilStamp = -1;
   bindSlice();
   rebuildWorks();
   dropRigSelection();
@@ -5172,13 +5237,11 @@ function toggleViewer() {
   if (open) buildViewer();
 }
 $('viewer-close').addEventListener('click', () => $('viewer').classList.remove('on'));
-if (!VIEW && !Q.has('fresh')) {
-  loadNow();
-  if (holdSave) offerUnreadableSave();
-}
-function bindSlice() {
-  onAfterStep((dt) => { tickSlice(dt); tickWorks(dt); poseWorks(); });
-  bootSlice({
+if (!previewOnly) loadNow();
+function bindSlice(data = null) {
+  onAfterStep((dt) => { tickSlice(dt); tickWorks(dt); tickFieldSoil(); });
+  clock = sessionClock((slice, rate) => step(slice / rate, t, rate), data?.due || 0);
+  const farm = bootSlice({
     fields, rigs, focus,
     length: L.FIELD, width: L.FIELD,
     originI: L.HUBX * L.PER + Math.floor(L.PER / 2),
@@ -5186,16 +5249,36 @@ function bindSlice() {
     toWorld,
     timeScale: () => economy.timeScale,
     paused: () => paused,
-  });
+  }, data?.season);
+  return !!farm;
 }
-bindSlice();
+if (!bindSlice(loaded)) {
+  holdSave = true;
+  loaded = null;
+  resetGame();
+  soilStamp = -1;
+  bindSlice();
+}
+if (holdSave) { offerUnreadableSave(); saveState('原档受保护 · 本局不写入', true); }
+else if (previewOnly) saveState('预览 · 不写入');
+else saveState(loaded ? '已接续本机进度' : '独立新档');
 rebuildWorks();
 {
-  const opening = fieldAt(focus.i, focus.j);
+  const opening = loaded?.selection ? fieldAt(...loaded.selection) : fieldAt(focus.i, focus.j);
   if (opening?.owned) selectField(opening, '');
 }
+loaded = null;
+paintPause();
 paintRates();
 paintWorldClock();
+function runClock() { clock.tick(performance.now(), economy.timeScale, paused); }
+document.addEventListener('visibilitychange', () => {
+  runClock();
+  if (document.hidden) saveNow();
+});
+setInterval(() => { if (document.hidden) runClock(); }, 1000);
+setInterval(saveNow, 10000);
+addEventListener('pagehide', saveNow);
 addEventListener('beforeunload', saveNow);
 writeFields();
 function frame(now) {
@@ -5203,7 +5286,7 @@ function frame(now) {
   R.info.autoReset = false; R.info.reset();   // 统计整帧（含全部后期 pass）的 draw call 与三角形
   frames++; fpsAcc += raw; if (fpsAcc > 0.5) { fpsShow = frames / fpsAcc; frames = 0; fpsAcc = 0; }
   const dt = Math.min(rdt, 0.1); t += dt; U.uTime.value = t;
-  step(dt, t, economy.timeScale); writeFields();
+  runClock(); poseWorks(); writeFields();
   // 镜头
   const ks = camT.d * 0.6 * dt; const s = Math.sin(camT.yaw), c = Math.cos(camT.yaw);
   const pad = keys.w || keys.a || keys.s || keys.d || keys.arrowup || keys.arrowdown || keys.arrowleft || keys.arrowright;
@@ -5483,7 +5566,7 @@ function frame(now) {
   requestAnimationFrame(frame);
 }
 if (SHOWFPS) document.body.classList.add('showfps');
-{ const rev = document.getElementById('buildrev'); if (rev) rev.textContent = HUD_VERSION; }
+{ const rev = document.getElementById('buildrev'); if (rev) rev.replaceChildren(saveLabel, HUD_VERSION); }
 { const mod = document.getElementById('modread'); if (mod) mod.textContent = `单元 ${UNIT} m · 地块 ${PLOT_M} m · 区段 ${SECTOR} m`; }
 window.__scene = scene;
 if (Q.has('nohud')) document.body.classList.add('nohud');
@@ -5497,7 +5580,7 @@ window.__farm = {
   devices, potatoStock, fertPlan, cultureFeedPlan, millWatch, startMill, removeMill, orderProcess, products: productById,
   deck(on) { visitDeck(on == null ? !camS.deck : !!on); },
   get onDeck() { return !!camS.deck; },
-  snapshot: exportSnapshot, plant: () => doPlant(), prep: (id) => doPrep(id), select: (i, j) => selectField(fieldAt(i, j)),
+  snapshot: fullSnapshot, plant: () => doPlant(), prep: (id) => doPrep(id), select: (i, j) => selectField(fieldAt(i, j)),
   buyLand: (i, j) => { const r = buyLandAt(i, j); if (r.ok) { syncOwnedFields(); paintLandOverlay(true); } return r; },
   toggleEquip: () => { convertEquip(); return !!selected?.equip; },
   build(kind) { armBuild(kind); },

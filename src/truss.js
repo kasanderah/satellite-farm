@@ -33,6 +33,12 @@ export function loadTruss(raw) {
   for (const key of raw) if (typeof key === 'string') bought.add(key);
 }
 
+export function resumeTrusses(rows) {
+  for (const row of rows) {
+    if (bought.has(row.key)) rigs.set(row.key, { ...row });
+  }
+}
+
 export function drainTips() {
   return tips.splice(0);
 }
@@ -134,6 +140,7 @@ export function claimJob(key, job) {
   const rig = rigs.get(key);
   if (!rig || rig.phase !== 'park' || rig.job) return false;
   rig.job = job;
+  rig.progress = 0;
   rig.phase = 'go';
   return true;
 }
