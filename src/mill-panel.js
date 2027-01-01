@@ -67,7 +67,7 @@ export function millPanel(watch, lots, cash, peel, address) {
     ${grainPanel(watch, lots, cash)}
     <div class="mill-material">拉斯提卡　每批 ${MILL_BATCH_L} L　·　先到先用　·　${stock}</div>
     <div class="mill-options">${actions}</div>
-    <p class="note">三条工艺共用一座厂。差价已扣水电，未摊建厂费。饲料自用，薯粉和口粮可出售。</p>
+    <p class="note">各工艺共用一个工位。差价已扣水电，未摊建厂费。按 K 榨油，按 B 调入豆粕。</p>
   </section>`;
 }
 

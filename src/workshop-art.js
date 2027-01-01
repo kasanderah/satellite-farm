@@ -12,7 +12,7 @@ export function makeWorkshop(canvas) {
   const metal=0x789095, white=0xe1e6df, orange=0xe46d35, cream=0xdcb771;
   const coal=0x273840, dark=0x14242e, steel=0x47616d, silver=0xb0c1c0, teal=0x327e83;
   const mats=new Map(), bins=new Map();
-  const work=new T.Group(), rotor=new T.Group(), belt=new T.Group();
+  const work=new T.Group(), rotor=new T.Group(), belt=new T.Group(), press=new T.Group();
   rotor.position.set(-.63,2.12,.28);
   const dial=new T.MeshBasicMaterial({color:0x617978}), stripe=new T.MeshBasicMaterial({color:0x8ce6d1});
   function add(geo,c,x,y,z,rx=0,ry=0,rz=0,g=work){
@@ -138,6 +138,20 @@ export function makeWorkshop(canvas) {
     }
   }
   for(let i=0;i<17;i++)cyl(3.36+.232*i,.88,.93,.116,1.5,coal,'z');
+  // 榨油工序两种出货容器。压粕箱靠近卸料口，外侧为带液位窗的集油桶。
+  box(4.32,1.39,.93,1.31,.80,1.24,teal,press);
+  for(const y of [1.05,1.73])box(4.32,y,.93,1.39,.1,1.28,silver,press);
+  for(let j=0;j<6;j++)box(3.82+j*.2,1.39,1.57,.06,.5,.06,steel,press);
+  box(4.32,1.82,.93,1.10,.11,1.01,cream,press);
+  for(const x of [5.57,6.55]){
+    cyl(x,1.69,.92,.448,1.38,white,'y',press);
+    for(const h of [1.05,1.26,2.13,2.37])cyl(x,h,.92,.47,.075,steel,'y',press);
+    cyl(x,2.43,.92,.36,.06,metal,'y',press);
+    cyl(x+.15,2.50,.95,.12,.10,orange,'y',press);
+    box(x,1.70,1.369,.25,.78,.05,coal,press);
+    box(x,1.61,1.40,.13,.52,.02,0xf4ac35,press);
+    for(let i=0;i<4;i++)box(x+.05,1.43+i*.17,1.417,.083,.02,.014,white,press);
+  }
   for(let i=0;i<3;i++){
     const x=3.49+1.2*i;
     box(x,1.353,.92,1.02,.706,1.03,metal,belt);
@@ -192,7 +206,7 @@ export function makeWorkshop(canvas) {
   };
   canvas.onlostpointercapture=()=>{drag=null;};
   const reset=()=>{yaw=.51;pitch=.46;dirty=true;};
-  function draw(job, state, day, next){
+  function draw(job, state, day, next, selected){
     const x=canvas.clientWidth,y=canvas.clientHeight;
     if(!x||!y)return;
     if(x!==w||y!==h){
@@ -201,7 +215,7 @@ export function makeWorkshop(canvas) {
       dirty=true;
     }
     const progress=job?Math.max(0,Math.min(1,(day-job.startedAt)/(job.doneAt-job.startedAt))):0;
-    const stamp=[job?.recipe,state,progress,next].join('/');
+    const stamp=[job?.recipe,state,progress,next,selected].join('/');
     if(stamp===last&&!dirty)return;
     last=stamp;dirty=false;
     const a=w/h;
@@ -212,11 +226,13 @@ export function makeWorkshop(canvas) {
     camera.lookAt(0,2,0);
     camera.updateProjectionMatrix();
     dial.color.setHex(job?0x76ffd0:next?0xffb752:state==='ready'?0x91c6d1:0x45575c);
-    stripe.color.setHex(job?.recipe==='lastika-dry'?0x77d4fa:job?.recipe==='barley-feed'?0xffc969:0x91ead7);
+    stripe.color.setHex(job?.recipe==='soy-press'?0xe2b360:job?.recipe==='lastika-dry'?0x77d4fa:job?.recipe==='barley-feed'?0xffc969:0x91ead7);
     rotor.rotation.x=-progress*tau*4;
     // 每个工序往复定位，避免空箱在端头跳回。
     belt.position.x=-.18+.55*Math.sin(progress*4*tau-Math.PI/2);
-    belt.visible=!!job;
+    press.visible=(job?job.recipe:selected)==='soy-press';
+    press.position.x=job?-.08+.08*Math.cos(progress*tau*3):0;
+    belt.visible=!!job&&!press.visible;
     renderer.render(scene,camera);
   }
   return {draw,reset};

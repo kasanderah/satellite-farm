@@ -1,4 +1,5 @@
-import { CULTURES, L, PLOT, worldDay, paused, economy, tanks, tankSite, millWatch, stores, buyItem,
+import { mealStock } from './mill.js';
+import { warehouse, claimMeal, CULTURES, L, PLOT, worldDay, paused, economy, tanks, tankSite, millWatch, stores, buyItem,
   cultureWatch, cultureFeedPlan, startCulture, harvestCulture, cultureDuty, assignDuty, freightWatch } from './_shared.js';
 import { productById } from './products.js';
 import { FREIGHT_DAYS } from './freight.js';
@@ -7,7 +8,7 @@ import { deckGrid, suggestCell, sameCell, harvestWindow } from './culture.js';
 
 const $=id=>document.getElementById(id);
 const fmt=n=>Math.round(n).toLocaleString('en-US');
-const qty=n=>String(+n.toFixed(2));
+const qty=n=>String(+n.toFixed(3));
 const no=i=>String(i+1).padStart(2,'0');
 const slot=i=>no(i)+' 号槽';
 const txt=(el,text)=>{ if(el.textContent!==text)el.textContent=text; };
@@ -129,6 +130,10 @@ export function installProtein({clock,save,refresh,rate,visit}) {
       d.last?'上次代收　第 '+qty(d.last.day)+' 日　'+slot(d.last.slot)+' '+productById(d.last.species).nameZh:
       '机械臂空闲。四槽共用一个值守名额，未指派的槽需手动收获。');
     set('pb-inventory','饲料 '+qty(stores.feed)+' 份　　薯皮 '+qty(stores.peel)+' 份　　虫粪沙 '+stores.frass+' 份　　营收 '+fmt(economy.revenue));
+    const meal=mealStock(warehouse);
+    $('pb-meal').hidden=!(meal.qty>0);
+    set('pb-meal','豆粕 '+qty(meal.total)+' 份　→　转饲料 '+qty(meal.qty)+' 份');
+    $('pb-meal').title='调入后不可转售。放弃牌价 '+fmt(meal.input.value)+'，可少买 '+fmt(meal.qty*feedPrice)+' 的饲料';
     set('pb-buy','买 1 份饲料　−'+fmt(feedPrice));
     $('pb-buy').disabled=economy.revenue<feedPrice;
     set('pb-pause',paused?'继续 P':'暂停 P');
@@ -154,6 +159,11 @@ export function installProtein({clock,save,refresh,rate,visit}) {
       previous=null;
       finish(name+(action==='assign'?' 已交给机械臂。':' 已改回手动收获。'));
     }
+  };
+  $('pb-meal').onclick=()=>{
+    clock();
+    const n=claimMeal();
+    finish(n?'已从仓库调入 '+qty(n)+' 份豆粕作饲料，无需另购。':'仓中已无豆粕。');
   };
   $('pb-buy').onclick=()=>{clock();const r=buyItem('feed',1);finish(r.ok?'已购入饲料 1 份。':'营收不足。');};
   $('pb-pause').onclick=()=>{rate(null);paint();};

@@ -1,5 +1,5 @@
 import { log, warehouse, millWatch, economy, stores, worldDay, paused, freightWatch, startMill, bookProcess, dropProcess } from './_shared.js';
-import { selectStock, grainBalance, millQuote, workshopLines, plannedLine } from './mill.js';
+import { pressLine, pressQuote, selectStock, grainBalance, millQuote, workshopLines, plannedLine } from './mill.js';
 import { productById, recipeById, utilityCost } from './products.js';
 import { makeWorkshop } from './workshop-art.js';
 
@@ -32,7 +32,7 @@ export function installWorkshop({clock, site, save, refresh, rate, address, hold
         report=event.name+' 已开机　−'+fmt(event.pay);
         if(armed){armed=false;hold();}
       }
-      if(event.type==='store' && ['lastika-flour','ration','feed','starch'].includes(event.crop))
+      if(event.type==='store' && ['lastika-flour','ration','feed','starch','soy-oil'].includes(event.crop))
         report=event.name+'　加工完成';
       if(event.crop==='freight') report=event.name+(event.pay?'　+'+fmt(event.pay):'');
     }
@@ -41,7 +41,7 @@ export function installWorkshop({clock, site, save, refresh, rate, address, hold
     if(!root.open)return;
     const watch=millWatch(),{state,mill,left}=watch;
     const job=mill?.job, next=plannedLine(mill?.next);
-    art?.draw(job,state,worldDay,mill?.next);
+    art?.draw(job,state,worldDay,mill?.next,recipe.id);
     if(now && now<last+110)return;
     last=now;
     const point=mill || site(), built=state!=='none';
@@ -72,23 +72,29 @@ export function installWorkshop({clock, site, save, refresh, rate, address, hold
     for(const {b,r} of list){
       const item=r.inputs[0], p=output(r);
       b.setAttribute('aria-pressed',String(recipe===r));
-      b.querySelector('small').textContent=productById(item.id).nameZh+' '+item.qty+' L　→　'+p.nameZh+' '+r.outputs[0].qty+' '+p.unit;
+      b.querySelector('small').textContent=productById(item.id).nameZh+' '+item.qty+' L　→　'+p.nameZh+' '+r.outputs[0].qty+' '+p.unit+(r===pressLine?' ＋ 豆粕 '+r.outputs[1].qty+' 份':'');
     }
     set('ws-preview',take.missing?'还缺 '+digits(take.missing)+' L':'原料已齐');
     set('ws-fee','水电 '+fmt(cost));
     const raw=warehouse.reduce((n,l)=>n+(l.crop===src.id&&(!l.unit||l.unit==='L')?l.liters:0),0);
     set('ws-goods',productById(src.id).nameZh+'　可用 '+digits(raw)+' / '+src.qty+' L');
     const feeding=prod.id==='feed';
-    const gain=feeding?grainBalance(warehouse).gain:millQuote(recipe,take).gain;
-    const detail=feeding?'饲料库存 '+digits(stores.feed)+' 份':prod.id==='ration'?'按原料品质核价':'另得薯皮 '+recipe.outputs[1].qty+' 份';
-    set('ws-result',detail+(gain==null?'':'　·　'+(feeding?'抵采购净省 ':'比直售 ')+(gain>=0?'+':'−')+fmt(Math.abs(gain))));
+    const delta=v=>(v>=0?'+':'−')+fmt(Math.abs(v));
+    if(recipe===pressLine){
+      const q=pressQuote(take);
+      set('ws-result',(q.estimated?'估算':'本批')+'比直售　全卖 '+delta(q.sale)+'　抵饲料 '+delta(q.feed));
+    }else{
+      const gain=feeding?grainBalance(warehouse).gain:millQuote(recipe,take).gain;
+      const detail=feeding?'饲料库存 '+digits(stores.feed)+' 份':prod.id==='ration'?'按原料品质核价':'另得薯皮 '+recipe.outputs[1].qty+' 份';
+      set('ws-result',detail+(gain==null?'':'　·　'+(feeding?'抵采购净省 ':'比直售 ')+delta(gain)));
+    }
     const target=order?.items.find(i=>i.crop===prod.id && i.missing>1e-8);
     const active=job?.recipe===recipe.id;
     const margin=board.remaining-(active?left:(left||0)+(built?0:watch.days)+recipe.timeDays);
     const due=target ? order.name+' · '+(active?(margin>0?'本批预计赶得上':'本批赶不上') :
       margin<=0?'本班已来不及':next&&next!==recipe?'另有预约，先撤约': margin<.1?'须立即备料':'备料余量约 '+(Math.floor(margin*10)/10).toFixed(1)+' 日') :
       feeding?'饲料留在站内，装舱优先取麦。':order?'本单无需再装这项，成品入仓。':'成品入仓，副产物留在站内。';
-    set('ws-due',error || due);
+    set('ws-due',error || (recipe===pressLine?'已扣水电，未摊建厂费。豆粕可卖，也可按 B 调入，少买饲料才有节省。':due));
     $('ws-due').classList.toggle('late',!!error||!!target && margin<=0);
     const action=!built?'build':next?'waiting':free?'run':'book';
     act.dataset.action=action;
@@ -129,7 +135,7 @@ export function installWorkshop({clock, site, save, refresh, rate, address, hold
     if(root.open || $('forecast').open || $('freight').open)return;
     clock();
     const watch=millWatch();
-    recipe=plannedLine(watch.mill?.next) || plannedLine(freightWatch().chosen?.recipe) || plannedLine(watch.mill?.job?.recipe) || workshopLines[0];
+    recipe=plannedLine(watch.mill?.next) || plannedLine(freightWatch().chosen?.recipe) || plannedLine(watch.mill?.job?.recipe) || (warehouse.some(l=>l.crop==='soy') ? pressLine : workshopLines[0]);
     error='';
     armed=false;seen=log.length;report='';
     root.showModal();

@@ -495,6 +495,8 @@ body.contract-view #dock,body.contract-view .lbl.fld,body.contract-view .lbl.veh
 @media(max-width:700px){#fresh{grid-template-columns:1fr auto}#fresh svg{display:none}}
 @media(max-height:850px){#plot-map #plot-grid button{height:clamp(34px,5.6vh,48px)}#plot-map{padding:10px;max-height:calc(100vh - 178px)}#plot-map header{margin-bottom:5px}#plot-note,#plot-hint{margin:4px 0}#plot-result{padding:6px 0}}
 #plot-map .sowing button{padding:7px 5px;display:flex;align-items:center;justify-content:space-between;gap:2px}
+#plot-map .sowing [data-sow="soy"]{grid-column:1/-1}
+@media(max-height:850px){#plot-map .plot-line.sowing{margin:5px 0;row-gap:4px}#plot-map .plot-line.sowing button{padding-block:5px}#plot-map #plot-grid button{height:clamp(31px,5.2vh,44px)}}
 #plot-map .sowing small{font-size:10px;opacity:.8}
 #fc-rows.pending .fc-bars,#fc-rows.pending small,#fc-rows.pending strong{opacity:.22}
 #fc-status{margin:10px 0 6px;color:var(--data)}
@@ -591,7 +593,9 @@ body.contract-view #dock,body.contract-view .lbl.fld,body.contract-view .lbl.veh
 .ws-progress{height:4px;background:#3c4b4e;margin:10px 0 12px}
 .ws-progress i{height:100%;display:block;background:var(--data)}
 #ws-right{border:1px solid #425258;padding:15px;display:flex;flex-direction:column;gap:11px;background:#1a2329}
-#ws-lines{display:grid;gap:8px}
+#ws-lines{display:grid;gap:5px}
+#ws-lines [data-line="soy-press"]>small{color:#debc81}
+#ws-right #ws-lines button{padding-block:6px}
 #ws-lines button{background:#212c33;display:grid;grid-template-columns:32px 1fr auto;align-items:center;gap:3px 8px;padding:10px 11px;text-align:left}
 #ws-lines button[aria-pressed=true]{background:#213a3b}
 #ws-lines button>span{font-size:21px;font-weight:500;color:var(--ghost);grid-row:span 2}
@@ -679,7 +683,9 @@ body.contract-view #dock,body.contract-view .lbl.fld,body.contract-view .lbl.veh
 #pb-freight{color:var(--ice);margin-top:auto}
 #protein #pb-freight.late{color:var(--rust)}
 #pb-stock{background:#202e36;padding:7px 13px;margin:12px 0;color:#c6d6d5;font-size:13px;justify-content:space-between}
-#protein #pb-buy{font-size:12px;padding:5px 10px}
+#protein #pb-meal{color:#f4ce8c;border-color:#9a8159}
+#protein #pb-stock{flex-wrap:wrap}
+#protein :is(#pb-buy,#pb-meal){font-size:12px;padding:5px 10px}
 #protein footer{justify-content:space-between;border-top:1px solid var(--edge);padding-top:12px}
 #protein footer div{display:flex;gap:5px;white-space:nowrap}
 #protein #pb-message{color:#c2d0d1}
@@ -828,7 +834,7 @@ body.pb-scene #pb-scene{display:block}
       <small id="pb-duty"></small>
     </section>
   </div>
-  <div id="pb-stock"><span id="pb-inventory"></span><button id="pb-buy"></button></div>
+  <div id="pb-stock"><span id="pb-inventory"></span><button id="pb-meal" hidden></button><button id="pb-buy"></button></div>
   <footer><small id="pb-message" role="status"></small><div><button id="pb-pause"></button><button data-pb-rate="1">1×</button><button data-pb-rate="120">120×</button><button data-pb-rate="480">480×</button></div></footer>
 </dialog>
 <dialog id="workshop" aria-labelledby="ws-title">
@@ -913,7 +919,7 @@ body.pb-scene #pb-scene{display:block}
   <div id="plot-grid"></div>
   <div id="plot-result"></div>
   <div id="plot-service" hidden><span id="plot-fleet"></span><button id="plot-spot" title="保持田间图打开，专机开始收割时自动暂停并拉近镜头">到田暂停</button></div><span id="plot-note"></span><div id="plot-detail" hidden></div><button id="plot-drop" hidden>撤回此单元</button>
-  <div class="plot-line sowing"><button data-sow="lastika">拉斯提卡<small>加工</small></button><button data-sow="tuber">短季薯<small>补给</small></button><button data-sow="feed_barley">饲料大麦<small>制料</small></button><button data-sow="cabbage">结球甘蓝<small>鲜柜</small></button></div>
+  <div class="plot-line sowing"><button data-sow="lastika">拉斯提卡<small>加工</small></button><button data-sow="tuber">短季薯<small>补给</small></button><button data-sow="feed_barley">饲料大麦<small>制料</small></button><button data-sow="cabbage">结球甘蓝<small>鲜柜</small></button><button data-sow="soy">大豆<small>榨油 ＋ 豆粕</small></button></div>
   <div class="plot-line"><button id="plot-row">选本行</button><button id="plot-clear">清空选择</button><button id="plot-now">并行</button><button id="plot-gap">错峰</button></div>
   <span id="plot-hint"></span><div class="plot-line"><button id="plot-forecast" disabled>排种推演 ›</button><button id="plot-submit" disabled>排种拉斯提卡</button></div>
   <div class="plot-line plot-time"><span>全场</span><button id="plot-pause">暂停</button><button data-speed="1">1×</button><button data-speed="120">120×</button><button data-speed="480">480×</button></div>

@@ -1,7 +1,7 @@
 import { worldDay, economy, paused, tanks, stores, cultureDuty, cultureWatch, freightWatch, millWatch, supplyWatch, warehouse } from './_shared.js';
 import { shiftFields } from './b-bind.js';
 import { shiftEvents, runShift, slotName, stations, restoreLedger } from './shift.js';
-import { recipeById, utilityCost } from './products.js';
+import { productById, recipeById, utilityCost } from './products.js';
 import { stationArt, timeChart } from './shift-art.js';
 import { freshWatch } from './_shared.js';
 
@@ -46,11 +46,11 @@ function describe(s) {
   else if(m.state==='build') process='施工中 · 还需 '+days(m.left);
   else if(next){
     const input=next.inputs[0], need=input.qty-(stock[input.id]||0);
-    process='已约'+next.nameZh+' · '+(need>1e-8?'缺'+(input.id==='lastika'?'拉斯提卡':'大麦')+' '+Math.ceil(need)+' L':
+    process='已约'+next.nameZh+' · '+(need>1e-8?'缺'+productById(input.id).nameZh+' '+Math.ceil(need)+' L':
       economy.revenue<utilityCost(next.utilities)?'缺水电款':'等开机');
-  }else if(m.state==='ready') process='工位空闲 · 可制粉、冻干或制料';
+  }else if(m.state==='ready') process='工位空闲 · 制粉、冻干、制料、榨油';
   const rows=[
-    [active,heads?heads.plot+' · 甘蓝结球':active?active+' 个单元 · 农机按排期作业':'选择田块 · 可先推演收成与交期',heads?'近看甘蓝':active?'作业中':'去排种'],
+    [active,heads?heads.plot+(heads.heading==='soy'?' · 大豆结荚':' · 甘蓝结球'):active?active+' 个单元 · 农机按排期作业':'选择田块 · 可先推演收成与交期',heads?(heads.heading==='soy'?'近看豆荚':'近看甘蓝'):active?'作业中':'去排种'],
     [m.state==='none'?0:1,process,m.job||m.state==='build'?(next?'已约下批':'可预约'):next?'待投料':m.state==='none'?'建厂':'选产线'],
     [slots.length,c?slotName(c.slot)+' '+c.name+(task?' 可手动收获':' · '+days(c.end-s.day)+' 后成熟'):'四槽空闲 · 饲料 '+stores.feed+' 份',task?'待收获':slots.length+' / 4 槽',!!task],
     [warehouse.length,supply&&f.ready?'鲜薯可交 · '+cabinet:supply?'鲜薯补给可交付  +'+fmt(offer.price):cabinet||'在仓 '+warehouse.length+' 批 · 鲜薯补给'+(offer.filled?'已交':'缺 '+Math.ceil(offer.input.missing)+' L'),f.ready?'去上柜':supply?'去交付':'查库存',supply||f.ready],

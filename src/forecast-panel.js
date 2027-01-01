@@ -1,6 +1,6 @@
 import { PLANT_CROPS } from './framework-b.js';
 import { CONTRACT, contractDelta } from './contract.js';
-import { feedBatches, feedLine, grainLot } from './mill.js';
+import { pressBatches, pressLine, feedBatches, feedLine, grainLot } from './mill.js';
 import { quoteInputs } from './inputs.js';
 import { freightPlan } from './freight.js';
 import { freshPlan } from './fresh.js';
@@ -28,6 +28,7 @@ export function openForecast(meshes, numbers, gap, speed, commit, clock, cropId 
   let hire = false;
   const short = cropId === 'tuber';
   const barley = cropId === 'feed_barley';
+  const soy=cropId==='soy';
   const greens = cropId === 'cabbage';
   const cabinet = greens && freshWatch();
   const display = data => freshPlan(data.rows,cabinet.left);
@@ -47,8 +48,8 @@ export function openForecast(meshes, numbers, gap, speed, commit, clock, cropId 
     bestButton.textContent='保产多上柜';
     bestButton.title='先保本批总量，再选鲜菜柜加价最多的排期。仍须手动上柜';
   }
-  $('fc-quality').textContent = greens?'上柜日':barley ? '制料' : '品质';
-  $('fc-care').textContent = short || barley || greens ? '入仓日' : '追肥';
+  $('fc-quality').textContent = greens?'上柜日':soy?'榨油':barley ? '制料' : '品质';
+  $('fc-care').textContent = short || barley || greens || soy ? '入仓日' : '追肥';
   dialog.classList.toggle('short-season', short);
   let own = new Map(), outsourced = new Map();
   let memo = own;
@@ -66,6 +67,8 @@ export function openForecast(meshes, numbers, gap, speed, commit, clock, cropId 
   choices.hidden = !multi;
   $('fc-explain').textContent = greens
     ? '采后 4 日内手动上柜，每批占用 12 日。按本批及时轮换估算，不含仓中余菜和其他田。日期从现在起算。'
+    : soy
+    ? '第 65–77 个生长日收。每 '+pressLine.inputs[0].qty+' L 占用车间 '+pressLine.timeDays+' 日，豆油可卖，豆粕可卖或调作饲料。'
     : barley
     ? '第 43–51 个生长日可收。每 ' + grainLot + ' L 麦粒可制 ' + feedLine.outputs[0].qty + ' 份饲料。仓库可跨格凑批，制料占用加工厂 ' + feedLine.timeDays + ' 日。'
     : short
@@ -184,6 +187,7 @@ export function openForecast(meshes, numbers, gap, speed, commit, clock, cropId 
     row.firstChild.textContent = number;
     const slider = row.querySelector('input');
     slider.setAttribute('aria-label', number + ' 号单元开工延后世界日');
+    if (soy) row.querySelector('.fc-grade').title='单田可榨整批数，原豆可跨田凑批';
     if (barley) row.querySelector('.fc-grade').title = '这块田单独可制的整批数，余粮可跨格凑批';
     if (greens) row.querySelector('.fc-grade').title = '从现在起第几日可上柜。若来不及，仍可普通直售';
     if (short) row.querySelector('.fc-grade').title = '培土提高品质，鲜薯补给可加价';
@@ -231,10 +235,10 @@ export function openForecast(meshes, numbers, gap, speed, commit, clock, cropId 
         block('fc-window', r.open, r.close) + block(r.lifter ? 'fc-cut fc-lifter' : 'fc-cut', r.cut, r.stored) +
         (cutoff != null && cutoff <= ceiling ? '<i class="fc-deadline" style="left:' + pct(cutoff) + '"></i>' : '');
       const care = row.querySelector(':scope > small');
-      care.textContent = short || barley || greens ? (r.result === 'stored' ? '+' + r.stored.toFixed(1) : '—') : Number.isFinite(r.topdress) ? Math.round(r.topdress * 100) + '%' : '—';
-      row.querySelector('.fc-grade').textContent = barley ? feedBatches(r.liters) + ' 批' : Number.isFinite(r.quality) ? r.quality.toFixed(2) : '—';
+      care.textContent = short || barley || greens || soy ? (r.result === 'stored' ? '+' + r.stored.toFixed(1) : '—') : Number.isFinite(r.topdress) ? Math.round(r.topdress * 100) + '%' : '—';
+      row.querySelector('.fc-grade').textContent = soy ? pressBatches(r.liters)+' 批' : barley ? feedBatches(r.liters) + ' 批' : Number.isFinite(r.quality) ? r.quality.toFixed(2) : '—';
       if(greens)row.querySelector('.fc-grade').textContent=counter.placements.has(r)?'+'+counter.placements.get(r).toFixed(1):r.result==='stored'?'直售':'—';
-      care.title = short || barley || greens ? '预计入仓的世界日，从现在算起' : r.result === 'stored' ? '基础 ' + fmt(r.baseLiters) + ' L · 养护增产 ' + fmt(r.liters - r.baseLiters) + ' L' : '';
+      care.title = short || barley || greens || soy ? '预计入仓的世界日，从现在算起' : r.result === 'stored' ? '基础 ' + fmt(r.baseLiters) + ' L · 养护增产 ' + fmt(r.liters - r.baseLiters) + ' L' : '';
       row.querySelector('strong').textContent = r.result === 'rot' ? '失收' : r.result === 'pending' ? '未完' : fmt(r.liters) + ' L';
       row.title = r.open == null ? '尚未进入生长期' :
         '收割窗口 +' + r.open.toFixed(1) + ' 至 +' + r.close.toFixed(1) + ' 日' +
@@ -258,6 +262,10 @@ export function openForecast(meshes, numbers, gap, speed, commit, clock, cropId 
     if (data.rows.some(r => Number.isFinite(r.topdress))) {
       notes.push('追肥覆盖 ' + data.rows.filter(r => r.topdress > 0).length + ' / ' + ids.length + ' 个单元');
       notes.push('养护增产 ' + fmt(data.gain) + ' L');
+    }
+    if (soy) {
+      const n=pressBatches(data.liters);
+      notes.push('最多榨 '+n+' 批 · 豆油 '+n*pressLine.outputs[0].qty+' kg ＋ 豆粕 '+n*pressLine.outputs[1].qty+' 份');
     }
     if (greens) notes.push('预计可上柜 '+counter.count+' 批 · 比直售多 '+fmt(counter.extra));
     if (barley) {

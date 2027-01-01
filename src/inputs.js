@@ -4,7 +4,8 @@ import { productById, recipeById, LOOP_OFFSETS } from './products.js';
 const fertPrice = productById('fertilizer').buyPrice;
 const fertNeed = recipeById('potato-field').inputs.find(i => i.id === 'fertilizer').qty;
 function seedFor(cropId) {
-  const recipe = recipeById(cropId === 'cabbage' ? 'cabbage-field' : cropId === 'feed_barley' ? 'barley-field' : 'potato-field');
+  const byCrop = {soy:'soy-field', cabbage:'cabbage-field', feed_barley:'barley-field'};
+  const recipe = recipeById(byCrop[cropId] || 'potato-field');
   return recipe.inputs.find(i => i.id !== 'fertilizer');
 }
 const offset = LOOP_OFFSETS.frassToFert;

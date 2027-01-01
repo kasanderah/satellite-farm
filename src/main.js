@@ -119,6 +119,8 @@ const U = {
   uBarley: { value: CROPS.findIndex(c => c.id === 'feed_barley') },
   uGrainKnots: { value: Array.from({length:4}, () => new THREE.Vector4()) },
   uGrainStop: { value: new THREE.Vector3() },
+  uSoyKnots: { value: Array.from({length:4}, () => new THREE.Vector4()) },
+  uSoyStop: { value: new THREE.Vector3() },
   uLeafKnots: { value: Array.from({length:4}, () => new THREE.Vector4()) },
   uLeafStop: { value: new THREE.Vector3() },
   uTuber: { value: CROPS.findIndex(c => c.id === 'tuber') },
@@ -221,6 +223,8 @@ uniform vec3 uBKnot0, uBKnot1, uBKnot2, uBKnot3, uBRot;
 uniform vec4 uBStop, uBCover;
 uniform vec4 uGrainKnots[4];
 uniform vec3 uGrainStop;
+uniform vec4 uSoyKnots[4];
+uniform vec3 uSoyStop;
 uniform vec4 uLeafKnots[4];
 uniform vec3 uLeafStop;
 uniform vec4 uTKnots[4];
@@ -240,6 +244,12 @@ float bStageCover(float age) {
 // 使用各自的阶段色阶和冠层覆盖率。g 是归一化的生长进度。
 vec4 stageSample(float id, float g) {
   float f = clamp((g - 2.0) / 3.0, 0.0, 1.0);
+  if (isSoy(id)) {
+    float a=f*uSoyStop.z;
+    if(a<=uSoyStop.x) return mix(uSoyKnots[0],uSoyKnots[1],a/max(1e-4,uSoyStop.x));
+    if(a<=uSoyStop.y) return mix(uSoyKnots[1],uSoyKnots[2],(a-uSoyStop.x)/max(1e-4,uSoyStop.y-uSoyStop.x));
+    return mix(uSoyKnots[2],uSoyKnots[3],(a-uSoyStop.y)/max(1e-4,uSoyStop.z-uSoyStop.y));
+  }
   if (isHeading(id)) {
     float a=f*uLeafStop.z;
     if(a<=uLeafStop.x) return mix(uLeafKnots[0],uLeafKnots[1],a/max(1e-4,uLeafStop.x));
@@ -263,6 +273,12 @@ vec4 stageSample(float id, float g) {
 }
 `;
 function syncLastikaPaint() {
+  const beans=stageDisplayStops(PLANT_CROPS.soy);
+  U.uSoyStop.value.fromArray(beans.stops);
+  beans.colors.forEach((hex,i)=>{
+    const c=C(hex);
+    U.uSoyKnots.value[i].set(c.r,c.g,c.b,beans.covers[i]);
+  });
   const leaf=stageDisplayStops(PLANT_CROPS.cabbage);
   U.uLeafStop.value.fromArray(leaf.stops);
   leaf.colors.forEach((hex,i)=>{
@@ -1219,7 +1235,7 @@ vec3 wallAlbedo(){
 })();
 
 // ---------------- 近景单株（只在镜头附近的窗口里实例化；生长 / 收割由着色器读田块纹理决定） ----------------
-const SHAPES = ['ear', 'stalk', 'bush', 'tuft', 'rosette', 'tuber', 'barley', 'stubble','heading'];
+const SHAPES = ['ear', 'stalk', 'bush', 'tuft', 'rosette', 'tuber', 'barley', 'stubble','heading','soybean'];
 const PLANT_CAP = 60000;
 function plantPatch(s, depth, stub) {
   Object.assign(s.uniforms, U);
@@ -1238,6 +1254,7 @@ ${FARM}
 uniform float uTime, uCutOn, uPotOn; uniform vec4 uPlantWin, uCut; uniform vec3 uBYoung, uBRipe, uBStraw;
 ${B_STAGE_GLSL}
 uniform sampler2D uPotTint;
+attribute vec3 podRoot;
 varying vec3 vCropCol;
 varying float vGrainLight;`).replace('#include <begin_vertex>', `#include <begin_vertex>
   vec4 io = modelMatrix * instanceMatrix * vec4(0., 0., 0., 1.);
@@ -1300,6 +1317,13 @@ varying float vGrainLight;`).replace('#include <begin_vertex>', `#include <begin
     ? (visCol >= 7.5 ? uBRot : (strawCol ? ${strawTint} : stageCol))
     : mix(uCropYoung[c], uCropRipe[c], smoothstep(0.45, 1.0, gg));
   vGrainLight = 0.;
+  if(isSoy(d.r) && !strawCol && visCol<6.5){
+    float pod=step(.01,podRoot.y);
+    float filling=smoothstep(3.23,4.19,visCol);
+    transformed=mix(transformed,podRoot*vec3(ws,hs,ws),pod*(1.-filling));
+    vGrainLight=.12+.16*pod*filling;
+    vCropCol*=mix(vec3(.66,.99,.81),vec3(1.55,1.19,.77),pod*filling);
+  }
   if (isHeading(d.r) && !strawCol && visCol<6.5) {
     float head=smoothstep(.26,.80,position.y);
     float age=smoothstep(2.60,4.23,visCol);
@@ -1356,6 +1380,7 @@ const plantMeshes = {};
 for (const sh of SHAPES) {
   const stub = sh === 'stubble';
   const im = new THREE.InstancedMesh(plantGeometry(sh), stub ? stubMat : MAT.crop, PLANT_CAP);
+  if(sh!=='soybean')im.geometry.setAttribute('podRoot',new THREE.BufferAttribute(new Float32Array(im.geometry.attributes.position.count*3),3));
   im.count = 0; im.castShadow = !stub; im.receiveShadow = true; im.frustumCulled = false; im.customDepthMaterial = stub ? stubDepth : cropDepth;
   const col = new Float32Array(PLANT_CAP * 3); im.instanceColor = new THREE.InstancedBufferAttribute(col, 3);
   scene.add(im); plantMeshes[sh] = im;
@@ -1397,7 +1422,7 @@ function rebuildPlants(cx, cz, W) {
     if (xa >= xb || za >= zb) continue;
     for (const shape of shapes) {
       const drawShape = !bActive || shape === 'stubble' ? shape :
-        cropId === 'cabbage' ? 'heading' : cropId === 'feed_barley' ? 'barley' : cropId === 'tuber' ? 'tuber' : shape;
+        cropId === 'soy' ? 'soybean' : cropId === 'cabbage' ? 'heading' : cropId === 'feed_barley' ? 'barley' : cropId === 'tuber' ? 'tuber' : shape;
       const cr = bActive
         ? { id: cropId || 'lastika', shape: drawShape, tex: vis.tex, row: vis.row, along: vis.along }
         : CROPS[f.crop];
@@ -1440,7 +1465,7 @@ function rebuildPlants(cx, cz, W) {
           const rowAng = f.dir === 0 ? 0 : Math.PI / 2;
           const scv = shape === 'stubble' ? 1 : s;
           const scy = shape === 'stubble' ? 1 : s * yj;
-          const ang = drawShape==='heading' ? hr()*6.283 : drawShape === 'barley' ? rowAng + (hr() - .5) * 1.35 : drawShape === 'tuber' ? rowAng + (hr() - .5) * .68 : bWhole ? rowAng : hr() * 6.283;
+          const ang = drawShape==='heading'||drawShape==='soybean' ? hr()*6.283 : drawShape === 'barley' ? rowAng + (hr() - .5) * 1.35 : drawShape === 'tuber' ? rowAng + (hr() - .5) * .68 : bWhole ? rowAng : hr() * 6.283;
           tmpM.compose(tmpP.set(x, 0, z), tmpQ.setFromAxisAngle(UP, ang), tmpS.set(scv, scy, scv));
           im.setMatrixAt(n, tmpM);
           if (shape === 'stubble') im.instanceColor.setXYZ(n, 1, 0.94, 0.72);
@@ -3869,7 +3894,7 @@ function paintSheet() {
       : `<p class="note">${d.yieldNote}</p>`;
     const live = PLANT_CROPS[d.id];
     const head = live
-      ? `<div class="who"><b>${live.name}</b><span>生长 ${live.growDays} 世界日 · 标准产量 ${live.yieldBase} L</span></div><p class="note">${d.id === 'feed_barley' || d.id === 'cabbage' ? live.tip : d.id === 'tuber' ? '短周期，培土提高品质。仓库可按期交付鲜薯补给或直接出售。' : '追肥增产，培土提质。可制粉、冻干或直售。'}按 G 在田间图排种。</p>`
+      ? `<div class="who"><b>${live.name}</b><span>生长 ${live.growDays} 世界日 · 标准产量 ${live.yieldBase} L</span></div><p class="note">${d.id === 'feed_barley' || d.id === 'soy' || d.id === 'cabbage' ? live.tip : d.id === 'tuber' ? '短周期，培土提高品质。仓库可按期交付鲜薯补给或直接出售。' : '追肥增产，培土提质。可制粉、冻干或直售。'}按 G 在田间图排种。</p>`
       : d.plantable
       ? `<div class="who"><b>${d.name}</b><span>${d.analog} · ${d.days} 日</span></div><p class="note">${d.yieldNote}</p>${stages}`
       : `<div class="who"><b>${d.name}</b><span>${d.analog} · 参考 ${d.days} 日</span></div><p class="note">${d.yieldNote}</p>`;
@@ -3913,11 +3938,12 @@ function paintSheet() {
     if (pickedStack && !stacks.some(s => s.key === pickedStack)) pickedStack = stacks[0]?.key || null;
     if (!pickedStack && stacks[0]) pickedStack = stacks[0].key;
     const gradeText = s => (s.grade != null ? ` · 品质 ${s.grade}` : '');
-    const slots = stacks.map(s => ({ key: s.key, name: s.name, sub: `${fmt(s.liters)} ${s.unit}${gradeText(s)}` }));
+    const quantity=s=>s.liters.toLocaleString('en-US',{maximumFractionDigits:3});
+    const slots = stacks.map(s => ({ key: s.key, name: s.name, sub: `${quantity(s)} ${s.unit}${gradeText(s)}` }));
     const cur = stacks.find(s => s.key === pickedStack);
     const capLine = cap.soft ? `已用 ${cap.usedSlots} 格 · 容量未封顶` : `已用 ${cap.usedSlots}/${cap.maxSlots ?? '—'} 格`;
     const right = cur
-      ? `<div class="who"><b>${cur.name}</b><span>${fmt(cur.liters)} ${cur.unit}${gradeText(cur)} · 牌价 ${fmt(cur.listPrice)}</span></div><p class="note">${cur.n} 批叠在这一格。拖百分比，按这个比例出售。</p><input id="sell-pct" type="range" min="1" max="100" value="100" aria-label="出售比例"><div class="who"><span id="sell-pct-lab">100%</span></div><button type="button" class="sell" id="sell">出售</button>`
+      ? `<div class="who"><b>${cur.name}</b><span>${quantity(cur)} ${cur.unit}${gradeText(cur)} · 牌价 ${fmt(cur.listPrice)}</span></div><p class="note">${cur.crop==='soy-meal'?'按 B 调入饲料。已调入的部分不能再卖。':cur.crop==='soy'?'按 K 榨油，预约不会锁料。':cur.n+' 批叠在这一格。拖百分比，按这个比例出售。'}</p><input id="sell-pct" type="range" min="1" max="100" value="100" aria-label="出售比例"><div class="who"><span id="sell-pct-lab">100%</span></div><button type="button" class="sell" id="sell">出售</button>`
       : `<p class="note">原料和加工成品入仓后，点左侧货物出售。</p>`;
     el.innerHTML = `<div class="split"><div><div class="who"><b>仓库</b><span>${capLine}</span></div>${stackSlots(slots, pickedStack, 'data-stack')}</div><div>${right}</div></div>`;
     const watch = millWatch();
@@ -3962,7 +3988,7 @@ function paintSheet() {
       : `<button type="button" class="sell" id="mill-run"${mill.state === 'ready' && potatoStock() >= mill.recipe.inputs[0].qty ? '' : ' disabled'}>土豆制淀粉</button><button type="button" class="sell" id="mill-del"${mill.state === 'job' ? ' disabled' : ''}>拆除</button>`;
     const feedLine = `开蛴螬：饲料 ${stockText(feed.fromShop)}（皮最多抵 ${Math.round(feed.cap * 100)}%）· 现有皮 ${stockText(stores.peel)} · 饲料 ${stockText(stores.feed)}`;
     const picked = deckBlock ? secName(deckBlock.bi, deckBlock.bj) : '先点一块非中枢单元';
-    el.innerHTML = `<div class="who"><b>培育层</b><span>${DECK_CLIMATE.temp}°C · 湿度 ${DECK_CLIMATE.rh}%</span></div><button type="button" id="pb-deck">蛋白培育　B　·　查看四槽 ›</button><p class="note">设定值，不是天气。${feedLine}</p><p class="note">养殖装在点中的单元上。当前 ${picked}。中枢不装培养槽。</p><div class="who"><b>加工厂</b><span data-mill>${millLine}</span></div><p class="note">拉斯提卡可制粉或冻干，旧版土豆可制淀粉。薯皮可抵部分蛴螬饲料。建造 ${fmt(mill.cost)} · ${mill.days} 日。水电在加工时从营收扣。</p><div class="buyline">${millBtns}</div><button type="button" class="sell" id="mill-open">仓库 · 拉斯提卡加工 ›</button>${rows}<div class="buyline"><button type="button" class="sell" data-spawn="grub">养蛴螬</button><button type="button" class="sell" data-spawn="bsf">养黑水虻</button></div><div class="buyline"><button type="button" class="sell" id="tend">照料</button><button type="button" class="sell" id="harvest">收获</button></div>`;
+    el.innerHTML = `<div class="who"><b>培育层</b><span>${DECK_CLIMATE.temp}°C · 湿度 ${DECK_CLIMATE.rh}%</span></div><button type="button" id="pb-deck">蛋白培育　B　·　查看四槽 ›</button><p class="note">设定值，不是天气。${feedLine}</p><p class="note">养殖装在点中的单元上。当前 ${picked}。中枢不装培养槽。</p><div class="who"><b>加工厂</b><span data-mill>${millLine}</span></div><p class="note">大豆可榨油、大麦可制料、拉斯提卡可制粉或冻干。薯皮可抵部分蛴螬饲料。建造 ${fmt(mill.cost)} · ${mill.days} 日。水电在加工时从营收扣。</p><div class="buyline">${millBtns}</div><button type="button" class="sell" id="mill-open">仓库 · 加工与回料 ›</button>${rows}<div class="buyline"><button type="button" class="sell" data-spawn="grub">养蛴螬</button><button type="button" class="sell" data-spawn="bsf">养黑水虻</button></div><div class="buyline"><button type="button" class="sell" id="tend">照料</button><button type="button" class="sell" id="harvest">收获</button></div>`;
   }
 }
 function returnToLook() {
@@ -4252,7 +4278,7 @@ $('sheet').addEventListener('click', e => {
     const frac = (+$('sell-pct')?.value || 100) / 100;
     const sold = sellStack(cropId, frac);
     if (!sold) toast('这仓已经不在了');
-    else toast(`<b>+${fmt(sold.listPrice)}</b>${sold.name}`);
+    // 成交反馈统一由 drainLog 读取交易记录，避免同一次出售出现两笔收入提示。
     paintSheet();
     saveSoon();
   }
@@ -5567,6 +5593,9 @@ const plotPanel = installPlotPanel({
     if (service.cabbage) Object.assign(camT, {
       x:service.x,z:service.z,d:6.6,yaw:-1.02,pOff:-.14,lookUp:3.1,fovAdd:0,
     });
+    if(service.soy)Object.assign(camT,{
+      x:service.x,z:service.z,d:5.1,yaw:-1.22,pOff:-.30,lookUp:6.7,fovAdd:0,
+    });
     document.body.classList.add('contract-view');
     return () => {
       document.body.classList.remove('contract-view');
@@ -5692,7 +5721,7 @@ shiftBoard=installShift({
       const head=field && fieldAt(...field.split(':').map(Number));
       if(head?.owned)selectOnlyField(head);
       plotPanel.toggle(true);
-      if(head?.owned)plotPanel.inspectCabbage();
+      if(head?.owned)plotPanel.inspectCrop();
     } else {
       plotPanel.toggle(false);
       setMode('store');

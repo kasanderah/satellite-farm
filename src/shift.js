@@ -19,7 +19,7 @@ export function shiftEvents(a,b) {
   };
   for (const field of b.fields) {
     const previous=a.fields.find(f=>f.id===field.id);
-    if(field.heading && !previous?.heading)add('fields',field.plot+' 甘蓝结球 · 可近看');
+    if(field.heading && !previous?.heading)add('fields',field.plot+(field.heading==='soy'?' 大豆结荚':' 甘蓝结球')+' · 可近看');
     const result=field.last;
     if (!result || result===previous?.last) continue;
     const failed=result.outcome==='rot';
@@ -37,7 +37,7 @@ export function shiftEvents(a,b) {
     const out=recipeById(m.job.recipe || 'starch-mill')?.outputs[0];
     const loaded=s=>s.ship.chosen?.items.find(item=>item.crop===out?.id)?.loaded||0;
     const direct=out && loaded(b)-loaded(a)>=out.qty-1e-8;
-    add('workshop',line(m.job.recipe)+(direct?' 完工 · 已装舱':' 完工'),!n.job && !n.next && !direct,m.job.doneAt);
+    add('workshop',line(m.job.recipe)+(direct?' 完工 · 已装舱':out?.id==='soy-oil'?' 完工 · 豆粕可调入培育层':' 完工'),!n.job && !n.next && !direct,m.job.doneAt);
   }
   if (n.job && n.job!==m.job)
     add('workshop',line(n.job.recipe)+(m.next===n.job.recipe?' 自动开机':' 开机'),false,n.job.startedAt);

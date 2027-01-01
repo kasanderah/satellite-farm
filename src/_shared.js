@@ -8,7 +8,7 @@ import { productById, recipeById, deviceById, shopRows, utilityCost, LOOP_OFFSET
 import { emptyFreight, validFreight, freightBoard, bookFreight, unloadFreight, advanceFreight } from './freight.js';
 import { emptyFresh, validFresh, freshBoard, consignFresh, settleFresh, FRESH } from './fresh.js';
 import { supplyOffer } from './supply.js';
-import { grainBalance, feedLine, lines, plannedLine, millInput, millQuote, takeStock, validMillJob } from './mill.js';
+import { grainBalance, feedLine, lines, plannedLine, millInput, millQuote, takeStock, validMillJob, pressLine, selectStock, mealStock } from './mill.js';
 import { SAVE_VERSION } from './save-contract.js';
 import { fieldShader, PLANT_CROPS, setHarvestSink } from './framework-b.js';
 import { WORLD_MIN_PER_REAL_MIN, DAY_SECONDS } from './world-clock.js';
@@ -2337,13 +2337,14 @@ export function orderProcess(recipeId = 'starch-mill') {
   if (watch.state === 'build') return { ok: false, reason: 'building', left: watch.left };
   if (watch.state === 'job') return { ok: false, reason: 'busy' };
   if (watch.mill.next) return { ok:false, reason:'booked' };
-  if (recipeId === feedLine.id) {
-    const { input } = grainBalance(warehouse);
-    if (input.missing) return { ok: false, reason: 'feed_barley', missing: input.missing };
-    const util = payUtility(feedLine.utilities, true);
+  if (recipeId === feedLine.id || recipeId === pressLine.id) {
+    const line=plannedLine(recipeId), src=line.inputs[0];
+    const input=selectStock(warehouse,src.id,src.qty);
+    if (input.missing) return { ok: false, reason: src.id, missing: input.missing };
+    const util = payUtility(line.utilities, true);
     if (!util.ok) return util;
     takeStock(warehouse, input);
-    watch.mill.job = { startedAt: worldDay, doneAt: worldDay + feedLine.timeDays, recipe: recipeId };
+    watch.mill.job = { startedAt: worldDay, doneAt: worldDay + line.timeDays, recipe: recipeId };
     return { ok: true, doneAt: watch.mill.job.doneAt, cost: util.cost };
   }
   if (recipeId !== 'starch-mill') {
@@ -2369,26 +2370,37 @@ export function orderProcess(recipeId = 'starch-mill') {
   watch.mill.job = { startedAt: worldDay, doneAt: worldDay + recipe.timeDays, potato: need };
   return { ok: true, doneAt: watch.mill.job.doneAt, cost: util.cost };
 }
+export function claimMeal() {
+  const {qty,input}=mealStock(warehouse);
+  if (!(qty>0) || input.missing) return 0;
+  takeStock(warehouse,input);
+  stores.feed+=qty;
+  log.push({type:'store',crop:'feed',name:'豆粕调入饲料 '+Number(qty.toFixed(3))+' 份',pay:0,listPrice:0,t:worldDay});
+  return qty;
+}
 function settleDevices() {
   for (const mill of devices) {
     if (mill.kind !== 'mill' || !mill.job || worldDay + 1e-9 < mill.job.doneAt) continue;
     const recipe = recipeById(mill.job.recipe || 'starch-mill');
-    const [out, peel] = recipe.outputs;
+    const [out] = recipe.outputs;
     if (out.id === 'feed') {
       stores.feed += out.qty;
       log.push({ type: 'store', pay: 0, listPrice: 0, crop: 'feed', name: '饲料 ' + out.qty + ' 份', i: null, j: null, t: worldDay });
       mill.job = null;
       continue;
     }
-    const product = productById(out.id);
-    const lot = {
-      id: nextLot++, crop: out.id, name: product.nameZh, kind: out.id,
-      liters: out.qty, unit: out.unit || product.unit,
-      listPrice: mill.job.price ?? product.sellPrice, i: null, j: null, t: mill.job.doneAt,
-    };
-    warehouse.push(lot);
-    if (peel?.id === 'peel') stores.peel += peel.qty;
-    log.push({ type: 'store', pay: 0, listPrice: lot.listPrice, crop: lot.crop, name: lot.name, i: null, j: null, t: worldDay });
+    for (const item of recipe.outputs) {
+      if (item.id === 'peel') { stores.peel+=item.qty; continue; }
+      const product=productById(item.id);
+      const lot={
+        id:nextLot++, crop:item.id, name:product.nameZh, kind:item.id,
+        liters:item.qty, unit:item.unit || product.unit,
+        listPrice:item===out ? mill.job.price ?? product.sellPrice : product.sellPrice,
+        i:null,j:null,t:mill.job.doneAt,
+      };
+      warehouse.push(lot);
+      log.push({type:'store',pay:0,listPrice:lot.listPrice,crop:lot.crop,name:lot.name,i:null,j:null,t:worldDay});
+    }
     mill.job = null;
     checkFreight();
   }

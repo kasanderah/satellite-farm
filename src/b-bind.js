@@ -299,19 +299,23 @@ export function cancelPlotUnit(mesh) {
 }
 
 // 只读取正在经营的地块和最近一次交割凭据，快进时不复制整份存档。
-// 观察节点取生长第 48 日后第一个本地正午。只选择镜头时机，不干预昼夜与种植模拟。
-export function cabbageView(age,mesh){
-  if(!mesh || age<48)return false;
-  const phase=worldDay-(age-48)-(mesh.x0+L.FIELD/2)/RING.CIRC;
-  return age>=48+Math.ceil(phase-1e-8)-phase-1e-8;
+// 观察节点取达到指定生长日后的第一个本地正午。只选择镜头时机，不干预昼夜与种植模拟。
+export const inspectionDay={cabbage:48,soy:53};
+export function noonView(age,mesh,crop){
+  const start=inspectionDay[crop];
+  if(!start)return false;
+  if(!mesh || age<start)return false;
+  const phase=worldDay-(age-start)-(mesh.x0+L.FIELD/2)/RING.CIRC;
+  return age>=start+Math.ceil(phase-1e-8)-phase-1e-8;
 }
 export function shiftFields() {
   const fields=[];
   for(const f of farm.fields.values()) {
     const active=!!(f.defer || f.nextCrop || f.prep || (f.plant && !f.plant.stored));
     if(active || f.lastSeason) {
-      const age=f.plant?.cropId==='cabbage'?growthAge(f):0;
-      fields.push({id:f.id,plot:f.plot,active,last:f.lastSeason,heading:age<56 && !farm.contract && cabbageView(age,meshOf(f.id))});
+      const crop=f.plant?.cropId, age=inspectionDay[crop]?growthAge(f):0;
+      const close=!farm.contract && noonView(age,meshOf(f.id),crop) && age<(crop==='soy'?65:56);
+      fields.push({id:f.id,plot:f.plot,active,last:f.lastSeason,heading:close?crop:null});
     }
   }
   return fields;

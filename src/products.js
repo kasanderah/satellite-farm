@@ -2,6 +2,9 @@
 // 土豆牌价 29701 = round(1.6384 ha × 44000 L/ha × 412 / 1000)，和田块 quote 是同一个数。
 
 export const PRODUCTS = [
+  { id:'soy', nameZh:'大豆', tier:1, tag:'原料', sellPrice:12000, unit:'L' },
+  { id:'soy-oil', nameZh:'豆油', tier:2, tag:'商品', sellPrice:5400, unit:'kg' },
+  { id:'soy-meal', nameZh:'豆粕', tier:2, tag:'副产物', sellPrice:1000, unit:'份', note:'每批牌价。可在培育层按份调作饲料，调入后不可转售' },
   { id: 'feed_barley', nameZh: '饲料大麦', tier: 1, tag: '原料', sellPrice: 7200, unit: 'L' },
   { id: 'cabbage', nameZh: '结球甘蓝', tier: 1, tag: '鲜货', sellPrice: 10800, unit: 'L' },
   { id: 'tuber', nameZh: '短季薯', tier: 1, tag: '鲜货', sellPrice: 8000, unit: 'L' },
@@ -47,6 +50,12 @@ export const LOOP_OFFSETS = {
 export const MILL_BATCH_L = 100;
 export const RECIPES = [
   {
+    id:'soy-press', nameZh:'大豆榨油', device:'mill', timeDays:3,
+    utilities:{water:80,power:420},
+    inputs:[{id:'soy',qty:60}],
+    outputs:[{id:'soy-oil',qty:10},{id:'soy-meal',qty:2}],
+  },
+  {
     id: 'barley-feed', nameZh: '大麦制料', device: 'mill', timeDays: 2,
     utilities: { water: 40, power: 160 },
     inputs: [{ id: 'feed_barley', qty: 40 }],
@@ -83,13 +92,13 @@ export const RECIPES = [
     nameZh: '大豆一茬',
     device: 'field',
     timeDays: 77,
-    stub: true,
-    utilities: { water: 30 },
+    utilities: {},
     inputs: [
       { id: 'seed_soy', qty: 1 },
       { id: 'fertilizer', qty: 1 },
     ],
-    outputs: [{ id: 'soy', qty: 1, unit: '仓批' }],
+    outputs: [{ id: 'soy', qty: 120, unit: 'L' }],
+    offsets: ['frassToFert'],
   },
   {
     id: 'barley-field',

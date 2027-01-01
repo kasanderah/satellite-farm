@@ -418,7 +418,56 @@ function finish(parts, biasUp = true) {
 }
 export function plantGeometry(shape) {
   const P = [];
-  if (shape === 'heading') {
+  if (shape === 'soybean') {
+    // 四层交错三出叶。荚从叶柄下方垂落，顶点另存着生点，在着色器内逐渐伸展。
+    P.push(blob(new THREE.CylinderGeometry(.008,.019,.86,4),[1,1,1],.43,.57));
+    for(let i=0;i<4;i++){
+      const a=i*2.399, h=.25+i*.157, r=.154-i*.016;
+      const x=r*Math.cos(a), z=-r*Math.sin(a);
+      P.push(leaf(.026,.168,r-.054,a,.34,0,.58,.95).translate(0,h,0));
+      const y=h+.158-(r-.054)*.333;
+      for(let j=-1;j<=1;j++){
+        const len=(j===0?.194:.161)-i*.008;
+        const g=leaf(.13,len,.065,a+j*1.14,1.14-i*.10,0,.70,1.22);
+        const pos=g.attributes.position;
+        // 扩开中段，顶端收尖。
+        for(let k=0;k<pos.count;k+=2){
+          const v=[.12,1.64,2.10,.18][k>>1];
+          const dx=(pos.getX(k)-pos.getX(k^1))*.5, dz=(pos.getZ(k)-pos.getZ(k^1))*.5;
+          pos.setX(k,pos.getX(k)+dx*(v-1));pos.setZ(k,pos.getZ(k)+dz*(v-1));
+          pos.setX(k+1,pos.getX(k+1)-dx*(v-1));pos.setZ(k+1,pos.getZ(k+1)-dz*(v-1));
+        }
+        P.push(g.translate(x,y,z));
+      }
+      for(const side of (i%2 ? [1] : [-1,1])){
+        const pos=[],col=[],idx=[],root=[x*.74,y-.014,z*.74];
+        const radii=[.002,.017,.012,.024,.015,.021,.003];
+        for(let j=0;j<radii.length;j++){
+          const t=j/6, bend=.034*Math.sin(Math.PI*t), w=radii[j];
+          for(let k=0;k<4;k++){
+            const q=k*Math.PI/2;
+            pos.push(bend+w*Math.cos(q),-t*(.21-.022*side),.74*w*Math.sin(q));
+            col.push(1.11,1.08,.72);
+            if(j){
+              const u=4*j+k,v=4*j+(k+1)%4;
+              idx.push(u-4,u,v,u-4,v,v-4);
+            }
+          }
+        }
+        const pod=new THREE.BufferGeometry();
+        pod.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));
+        pod.setAttribute('color',new THREE.Float32BufferAttribute(col,3));
+        pod.setIndex(idx);
+        pod.userData.root=root;
+        P.push(pod.rotateZ(.35+.16*Math.sin(a)+.18*side).rotateX(side*.25).rotateY(a).translate(...root));
+      }
+    }
+    for(const g of P){
+      const attr=new THREE.BufferAttribute(new Float32Array(g.attributes.position.count*3),3);
+      if(g.userData.root)for(let k=0;k<attr.count;k++)attr.setXYZ(k,...g.userData.root);
+      g.setAttribute('podRoot',attr);
+    }
+  } else if (shape === 'heading') {
     // 三层螺旋抱叶。中脉沿径向抬升，两侧叶缘按高度内扣。
     const pos=[],colors=[],index=[];
     const tiers=[
