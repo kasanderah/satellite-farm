@@ -2,6 +2,13 @@
 
 环穗 (Ringsheaf) is a browser farm on the inner surface of a colony ring. This slice is one person's plot on the test satellite 农神VIII: about 3.9 km along the ring by the full width of the band. 农神VIII is the satellite, not the title of the game. The rest of the ring is a frozen neighbor backdrop, so the curl, the walls, and the parent planet still read the way the v3.1 art sample does. Nothing here is multiplayer. Your farm is one JSON document that can later be saved or handed over as a neighbor snapshot.
 
+## 平行版 v6.48-gpt.12 · 生产值班台
+
+- 按 T 或点击顶栏「值班台」。左侧五个等距图标由代码生成，直接前往田间图、加工车间、蛋白培育、仓库和联供。右侧显示未来 72 日的已知节点与最近 16 条交班记录。田间作业只按实际收成记录，不承诺预计入仓时间。
+- 打开值班台暂时停表。点「快进一项」查看收成、施工完成、开机或装船等新记录。点「快进到交接」让自动接续的作业继续，遇到新待办、失收、联供缺货预警或开航会停下。手动成熟批次、可交付的鲜薯与收后留仓的原料会提醒一次。已亮的待办不会反复拦停。一次最多到下次开航。
+- 两个按钮都会实际生产并写档。快进分批执行原有农机与生产模拟，可随时停止，停止后保持暂停，按 P 继续正常运行。v11 存档接续同源的 v10 至 v1，旧档首次接续从空白交班记录开始。重新打开游戏不会自动重启未完成的快进。
+- 新档先暂停，05 排拉斯提卡，J 接远航，K 建厂约冻干。B 开蛴螬交给机械臂，另开手动黑水虻。T 快进到交接，手动收黑水虻，继续看薯余粮、冻干投料和航班结算。测试见 test/shift.test.mjs 和 node tools/shift-check.mjs。
+
 ## 平行版 v6.47-gpt.11 · 四槽值守
 
 - 按 B，或从仓库、培育层、联供进入蛋白培育。分区图和世界里的培养槽共用位置。点击空槽、选择分区和产物，再点开槽。四槽可同时工作，中枢、加工厂与在用区不可重复占用。沿用既有地下范围，未改动表层产权。每个槽号代表一批货。

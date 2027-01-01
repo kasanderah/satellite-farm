@@ -1,0 +1,102 @@
+// 只从相邻两次全站结算后的状态识别交接。值班台没有独立的产量、时钟或库存。
+import { DAY_SECONDS } from './world-clock.js';
+import { productById, recipeById } from './products.js';
+import { routes, FREIGHT_DAYS } from './freight.js';
+
+const eps = 1e-9;
+const line = id => recipeById(id || 'starch-mill')?.nameZh || '加工';
+const product = id => productById(id)?.nameZh || '作物';
+const fmt = n => Math.round(n).toLocaleString('en-US');
+export const slotName = id => String(id+1).padStart(2,'0')+' 号槽';
+export const stations = ['fields','workshop','protein','warehouse','freight'];
+
+export function shiftEvents(a,b) {
+  if (!a || b.day < a.day-eps) return [];
+  const events=[];
+  const add=(station,label,stop=false,at=b.day,slot=null)=>{
+    events.push({day:at,station,label,stop,slot});
+  };
+  for (const field of b.fields) {
+    const result=field.last;
+    if (!result || result===a.fields.find(f=>f.id===field.id)?.last) continue;
+    const failed=result.outcome==='rot';
+    const name=product(result.crop);
+    // 直接进舱或随即投料的批次仍要入账，但不用为它单独停机。
+    const left=b.stock[result.crop]||0;
+    const free=left>(a.stock[result.crop]||0)+1e-8;
+    const balance=!failed && free && left<result.liters ? ' · 余 '+Number(left.toFixed(2))+' L' : '';
+    add('fields',field.plot+' '+name+(failed?' 失收':' 收获 '+result.liters+' L')+balance,failed||free);
+  }
+  const m=a.mill, n=b.mill;
+  if (m.state==='build' && n.state!=='none' && n.state!=='build')
+    add('workshop','加工厂建成',!n.next && !n.job,m.readyAt);
+  if (m.job && n.job!==m.job && m.job.doneAt<=b.day+eps) {
+    const out=recipeById(m.job.recipe || 'starch-mill')?.outputs[0];
+    const loaded=s=>s.ship.chosen?.items.find(item=>item.crop===out?.id)?.loaded||0;
+    const direct=out && loaded(b)-loaded(a)>=out.qty-1e-8;
+    add('workshop',line(m.job.recipe)+(direct?' 完工 · 已装舱':' 完工'),!n.job && !n.next && !direct,m.job.doneAt);
+  }
+  if (n.job && n.job!==m.job)
+    add('workshop',line(n.job.recipe)+(m.next===n.job.recipe?' 自动开机':' 开机'),false,n.job.startedAt);
+  for(const tank of a.slots) {
+    const now=b.slots.find(t=>t.slot===tank.slot);
+    const name=slotName(tank.slot)+' '+tank.name;
+    if(now && now.start===tank.start && !tank.ready && now.ready)
+      add('protein',name+' 待收',true,tank.end,tank.slot);
+    if(!now && tank.end<=b.day+eps) {
+      const auto=a.duty===tank.slot;
+      add('protein',name+(auto?' 已代收':' 已收获'),false,auto?tank.end:b.day,tank.slot);
+    }
+  }
+  if(b.offer.ready && (!a.offer.ready || b.offer.cycle!==a.offer.cycle))
+    add('warehouse','鲜薯补给可交付  +'+fmt(b.offer.price),true);
+  if(!a.offer.filled && b.offer.filled) add('warehouse','鲜薯补给已交付  +'+fmt(a.offer.price));
+  const ship=b.ship, prev=a.ship;
+  if (prev.chosen && ship.chosen && !prev.ready && ship.ready)
+    add('freight',ship.chosen.name+' 装齐待发');
+  if (prev.chosen && ship.chosen && !ship.ready && prev.remaining>1+eps && ship.remaining<=1+eps)
+    add('freight','开航前最后一日 · 缺货',true,ship.due-1);
+  if(ship.last && ship.last.cycle!==prev.last?.cycle) {
+    const route=routes.find(r=>r.id===ship.last.id);
+    add('freight',route.name+(ship.last.sent?' 发运  +'+fmt(route.price):' 未齐 · 整单退仓'),true,(ship.last.cycle+1)*FREIGHT_DAYS);
+  }
+  return events.sort((x,y)=>x.day-y.day);
+}
+
+export function restoreLedger(data) {
+  if(!Array.isArray(data)) return [];
+  return data.slice(-16).filter(r=>Number.isFinite(r?.day) && stations.includes(r.station) &&
+    typeof r.label==='string' && r.label.length<=90 && typeof r.stop==='boolean' &&
+    (r.slot===null || Number.isInteger(r.slot) && r.slot>=0 && r.slot<4));
+}
+
+// 只截短正常模拟步，不跳改日期。在成熟、完工、换单和开航边界前切分。
+export function shiftSeconds(s,until) {
+  const times=[until,s.ship.due,s.offer.next];
+  if(s.ship.chosen && !s.ship.ready) times.push(s.ship.due-1);
+  if(s.mill.state==='build') times.push(s.mill.readyAt);
+  if(s.mill.job) times.push(s.mill.job.doneAt);
+  for(const t of s.slots) if(!t.ready) times.push(t.end);
+  const limit=Math.min(...times.filter(t=>t>s.day+eps));
+  const toLimit=(limit-s.day)*DAY_SECONDS;
+  return toLimit<=24+eps*DAY_SECONDS ? toLimit : 24;
+}
+
+// 单次最多推进一个船期。每帧分批调用，允许随时中断。已提醒的旧待办不重复拦停。
+export function runShift(initial,decisionsOnly) {
+  const until=initial.day+FREIGHT_DAYS;
+  let state=initial;
+  return {
+    until,
+    advance(step) {
+      const next=step(shiftSeconds(state,until));
+      if (!(next.day>state.day)) return {events:[],end:'时间未推进，已停止'};
+      const events=shiftEvents(state,next);
+      const stop=events.find(e=>e.stop) || (!decisionsOnly && events[0]);
+      const boundary=next.ship.cycle!==state.ship.cycle && !state.ship.chosen;
+      state=next;
+      const end=stop?.label || (boundary?'新船期开放':next.day>=until-eps?'已推进一个船期':'');
+      return {events,end};
+    },
+  };
+}

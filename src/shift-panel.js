@@ -1,0 +1,190 @@
+import { worldDay, economy, paused, tanks, stores, cultureDuty, cultureWatch, freightWatch, millWatch, supplyWatch, warehouse } from './_shared.js';
+import { shiftFields } from './b-bind.js';
+import { shiftEvents, runShift, slotName, stations, restoreLedger } from './shift.js';
+import { recipeById, utilityCost } from './products.js';
+import { stationArt, timeChart } from './shift-art.js';
+
+const $=id=>document.getElementById(id);
+const fmt=n=>Math.round(n).toLocaleString('en-US');
+const days=n=>Math.max(0,Math.ceil(n*10-1e-8)/10).toFixed(1)+' 日';
+const stamp=day=>{
+  const minutes=Math.floor(day*1440+1e-6);
+  return Math.floor(minutes/1440)+' 日 '+[Math.floor(minutes/60)%24,minutes%60].map(i=>String(i).padStart(2,'0')).join(':');
+};
+const line=id=>recipeById(id||'starch-mill')?.nameZh || '加工';
+const names=['田间图','加工车间','蛋白培育','仓库','联供货舱'];
+const keys=['G','K','B','','J'];
+
+function read() {
+  const mill=millWatch(), plant=mill.mill;
+  const slots=[];
+  for(const t of tanks){
+    const w=cultureWatch(t);
+    if(w) slots.push({slot:t.id,name:w.name,start:t.startedAt,end:t.startedAt+w.days,ready:w.ready});
+  }
+  slots.sort((a,b)=>a.end-b.end||a.slot-b.slot);
+  const stock={};
+  for(const l of warehouse) stock[l.crop]=(stock[l.crop]||0)+l.liters;
+  return {day:worldDay,fields:shiftFields(),stock,slots,duty:cultureDuty().slot,
+    mill:{state:mill.state,readyAt:plant?.readyAt,job:plant?.job,next:plant?.next,left:mill.left},
+    ship:freightWatch(),offer:supplyWatch()};
+}
+function describe(s) {
+  const {mill:m,slots,stock,offer,ship}=s, cargo=ship.chosen;
+  const active=s.fields.filter(f=>f.active).length;
+  const supply=offer.ready;
+  const c=slots[0], task=slots.find(t=>t.ready);
+  const missing=cargo?.items.filter(i=>i.missing>1e-8).map(i=>i.name).join('、');
+  const late=cargo && !ship.ready && ship.remaining<=1+1e-9;
+  const next=recipeById(m.next);
+  let process='选址建厂 · 可提前预约一批';
+  if(m.job) process=line(m.job.recipe)+' · 还需 '+days(m.left);
+  else if(m.state==='build') process='施工中 · 还需 '+days(m.left);
+  else if(next){
+    const input=next.inputs[0], need=input.qty-(stock[input.id]||0);
+    process='已约'+next.nameZh+' · '+(need>1e-8?'缺'+(input.id==='lastika'?'拉斯提卡':'大麦')+' '+Math.ceil(need)+' L':
+      economy.revenue<utilityCost(next.utilities)?'缺水电款':'等开机');
+  }else if(m.state==='ready') process='工位空闲 · 可制粉、冻干或制料';
+  const rows=[
+    [active,active?active+' 个单元 · 农机按排期作业':'选择田块 · 可先推演收成与交期',active?'作业中':'去排种'],
+    [m.state==='none'?0:1,process,m.job||m.state==='build'?(next?'已约下批':'可预约'):next?'待投料':m.state==='none'?'建厂':'选产线'],
+    [slots.length,c?slotName(c.slot)+' '+c.name+(task?' 可手动收获':' · '+days(c.end-s.day)+' 后成熟'):'四槽空闲 · 饲料 '+stores.feed+' 份',task?'待收获':slots.length+' / 4 槽',!!task],
+    [warehouse.length,supply?'鲜薯补给可交付  +'+fmt(offer.price):'在仓 '+warehouse.length+' 批 · 鲜薯补给'+(offer.filled?'已交':'缺 '+Math.ceil(offer.input.missing)+' L'),supply?'去交付':'查库存',supply],
+    [cargo?cargo.items.filter(i=>i.missing<1e-8).length*2:0,cargo?cargo.name+' · '+(ship.ready?'已装齐':'缺'+missing):'一舱两选 · 第 '+ship.due+' 日开航',cargo?'剩 '+days(ship.remaining):'选货单',!!late],
+  ];
+  const alert=late?'联供缺货':task?slotName(task.slot)+'待收':supply?'鲜薯可交':null;
+  const soonest=[
+    m.job||m.state==='build'?[m.left,m.job?'车间完工':'建厂完成']:null,
+    c?[c.end-s.day,slotName(c.slot)+'成熟']:null,
+    cargo?[ship.remaining,'开航']:null
+  ].filter(Boolean).sort((a,b)=>a[0]-b[0])[0];
+  return {rows,alert,slot:task?.slot??c?.slot,brief:alert||(soonest?days(soonest[0])+' · '+soonest[1]:active?'等待收成':'全站日程')};
+}
+
+export function installShift({clock,step,hold,go,save,refresh,history}) {
+  const panel=$('shift'), toggle=$('shift-toggle');
+  let ledger=restoreLedger(history), state=read(), run=null, paintAt=0, report='', target;
+  const buttons=stations.map((id,i)=>{
+    const button=document.createElement('button');
+    button.type='button';
+    button.dataset.station=id;
+    button.innerHTML=`<span></span><span><b>${names[i]} <i>${keys[i]}</i></b><small></small></span><em></em><strong>›</strong>`;
+    button.onclick=()=>{ if(!run){close();go(id,target);} };
+    $('sh-stations').append(button);
+    return button;
+  });
+  function remember(events){
+    if(events.length) ledger=ledger.concat(events).slice(-16);
+  }
+  function observe() {
+    const s=read();
+    remember(shiftEvents(state,s));
+    state=s;
+  }
+  function brief(){
+    const d=describe(state);
+    $('sh-brief').textContent=d.brief;
+    toggle.classList.toggle('signal',!!d.alert);
+    toggle.title='生产值班台 · '+d.brief+' · 按 T 查看';
+    return d;
+  }
+  function paint(now=0) {
+    if (now && now<paintAt) return;
+    paintAt=now+180;
+    if(!run) observe();
+    const d=brief();
+    if(!panel.open)return;
+    target=d.slot;
+    panel.classList.toggle('running',!!run);
+    $('sh-date').textContent='第 '+stamp(state.day);
+    $('sh-cash').textContent='营收  '+fmt(economy.revenue);
+    $('sh-flag').textContent=run?'推进中':paused?'已暂停':'阅览暂停';
+    d.rows.forEach(([count,sub,tag,urgent],i)=>{
+      const b=buttons[i];
+      b.disabled=!!run;
+      b.classList.toggle('attention',!!urgent);
+      if(b.dataset.count!==String(count)){
+        b.firstChild.innerHTML=stationArt(i,count);
+        b.dataset.count=count;
+      }
+      b.querySelector('small').textContent=sub;
+      b.querySelector('em').textContent=tag;
+    });
+    $('sh-chart').innerHTML=timeChart(state);
+    const list=$('sh-list');
+    list.replaceChildren();
+    if(!ledger.length){
+      list.textContent='交班记录会从这里开始。可以先去田间图排种，或到培育层开一槽黑水虻。';
+    }
+    for(const e of ledger.slice().reverse()){
+      const row=document.createElement('div');
+      row.className=e.stop?'stop':'';
+      const time=document.createElement('time');
+      time.textContent=stamp(e.day);
+      const label=document.createElement('span');
+      label.textContent=e.label;
+      row.append(time,label);
+      list.append(row);
+    }
+    $('sh-count').textContent=ledger.length+' / 16';
+    $('sh-notice').textContent=report || (d.alert?d.alert+' · 点选对应区域处理':'选择区域去安排作业，或快进到下一件事');
+    $('sh-next').disabled=!!run;
+    $('sh-skip').hidden=!!run;
+    $('sh-stop').hidden=!run;
+    $('sh-note').textContent=run?'可以随时叫停，已完成的作业会保留。':
+      '快进会实际生产并存档，最远到开航。交接模式略过自动流转和已提醒的待办。';
+  }
+  function finish(text){
+    run=null;
+    report=text;
+    hold();
+    paint();
+    $('sh-list').scrollTop=0;
+    save();
+  }
+  function start(decisionsOnly){
+    if(run)return;
+    clock();
+    observe();
+    hold();
+    run=runShift(state,decisionsOnly);
+    report=decisionsOnly?'等待下一次交接…':'等待下一条记录…';
+    paint();
+  }
+  // 一次只借用一小段主线程，切到后台时不另外补算。
+  function frame(now){
+    if(!run)return;
+    const limit=performance.now()+12;
+    for(let i=0;i<72;i++){
+      const result=run.advance(seconds=>{step(seconds);state=read();return state;});
+      remember(result.events);
+      if(result.end) {finish(result.end);return;}
+      if(performance.now()>=limit)break;
+    }
+    paint(now);
+  }
+  function open(){
+    if(document.querySelector('dialog[open]'))return;
+    clock();
+    report='';
+    panel.showModal();
+    paint();
+    $('sh-list').scrollTop=0;
+  }
+  function close(){
+    if(run)finish('已手动停止');
+    clock();
+    panel.close();
+    refresh();
+  }
+  toggle.onclick=open;
+  $('sh-close').onclick=close;
+  $('sh-next').onclick=()=>start(false);
+  $('sh-skip').onclick=()=>start(true);
+  $('sh-stop').onclick=()=>finish('已手动停止');
+  panel.oncancel=e=>{e.preventDefault();close();};
+  return {open,close,paint,frame,reset(){state=read();ledger=[];},history(){
+    if(!run)observe();
+    return ledger.slice();
+  }};
+}

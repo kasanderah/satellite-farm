@@ -30,6 +30,7 @@ import { cultureDuty } from './_shared.js';
 import { installProtein } from './culture-panel.js';
 import { installWorkshop } from './workshop-panel.js';
 import { installFreight } from './freight-panel.js';
+import { installShift } from './shift-panel.js';
 import { supplyPanel, updateSupply } from './supply-panel.js';
 import { sellSpareGrain } from './_shared.js';
 import { quoteInputs } from './inputs.js';
@@ -3449,6 +3450,10 @@ R.domElement.addEventListener('wheel', e => {
 }, { passive: false });
 const keys = {};
 addEventListener('keydown', e => {
+  if ($('shift').open) {
+    if(e.code==='KeyT' && !e.repeat && !e.ctrlKey && !e.altKey && !e.metaKey) shiftBoard.close();
+    return;
+  }
   if ($('forecast').open) return;
   if ($('protein').open) {
     if (!e.repeat && !e.ctrlKey && !e.altKey && !e.metaKey) {
@@ -3478,6 +3483,7 @@ addEventListener('keydown', e => {
     return;
   }
   keys[e.key.toLowerCase()] = true;
+  if (e.code === 'KeyT' && !e.repeat && !e.ctrlKey && !e.altKey && !e.metaKey) { shiftBoard.open(); return; }
   if (e.code === 'KeyJ' && !e.repeat && !e.ctrlKey && !e.altKey && !e.metaKey) { freightPanel.open(); return; }
   if (e.code === 'KeyB' && !e.repeat && !e.ctrlKey && !e.altKey && !e.metaKey) { protein.open(mode==='deck'?deckTank:undefined); return; }
   if (e.code === 'KeyK' && !e.repeat && !e.ctrlKey && !e.altKey && !e.metaKey) { workshop.open(); return; }
@@ -4567,6 +4573,7 @@ if (Q.has('cut') || VIEW === 'cut') setCut(true, camS.x, camS.z);
 
 const previewOnly = !!VIEW || Q.has('fresh');
 let loaded = null;
+let shiftBoard;
 let clock;
 const saveLabel = document.createElement('span');
 saveLabel.id = 'save-state';
@@ -4596,6 +4603,7 @@ let holdSave = false;
 function fullSnapshot() {
   return {
     ...exportSnapshot(), season: snapshotSlice(), paused, soilStamp, due: clock?.due || 0,
+    shiftLog: shiftBoard?.history() || [],
     selection: selected?.owned ? [selected.i, selected.j] : null,
   };
 }
@@ -4660,8 +4668,9 @@ function paintKpi() {
   if (fleetN) fleetN.textContent = `/ ${machines.length}`;
 }
 function worldClockParts() {
-  const day = Math.floor(worldDay);
-  const mins = Math.floor((worldDay - day) * 1440 + 1e-6);
+  const total = Math.floor(worldDay * 1440 + 1e-6);
+  const day = Math.floor(total / 1440);
+  const mins = total - day * 1440;
   const hh = Math.floor(mins / 60) % 24;
   const mm = mins % 60;
   return { day, hh, mm, hm: `${String(hh).padStart(2, '0')}:${String(mm).padStart(2, '0')}` };
@@ -5307,6 +5316,7 @@ $('reset-yes').addEventListener('click', () => {
   resetGame();
   soilStamp = -1;
   bindSlice();
+  shiftBoard.reset();
   rebuildWorks();
   dropRigSelection();
   try { localStorage.removeItem(SAVE_KEY); } catch (e) { /* private mode */ }
@@ -5475,6 +5485,7 @@ rebuildWorks();
   const opening = loaded?.selection ? fieldAt(...loaded.selection) : fieldAt(focus.i, focus.j);
   if (opening?.owned) selectField(opening, '');
 }
+const savedLedger=loaded?.shiftLog;
 loaded = null;
 const plotPanel = installPlotPanel({
   canShow: () => viewLayer === 'surface' && (mode === 'look' || mode === 'plan') && !cut.on,
@@ -5618,8 +5629,30 @@ const freightPanel = installFreight({
     else { plotPanel.toggle(false); setMode('store'); }
   },
 });
+shiftBoard=installShift({
+  clock:runClock,save:saveNow,history:savedLedger,refresh:refreshProduction,
+  hold(){setPaused(true);paintPause();},
+  step(seconds){
+    setPaused(false);
+    try {step(seconds/480,t,480);}
+    finally {setPaused(true);}
+  },
+  go(dest,slot){
+    if(dest==='freight')return freightPanel.open();
+    if(dest==='workshop')return workshop.open();
+    if(dest==='protein')return protein.open(slot);
+    if(dest==='fields'){
+      if(cut.on)setCut(false);
+      setMode('look');
+      plotPanel.toggle(true);
+    } else {
+      plotPanel.toggle(false);
+      setMode('store');
+    }
+  }
+});
 function runClock() {
-  clock.tick(performance.now(), economy.timeScale, paused || $('forecast').open || $('freight').open);
+  clock.tick(performance.now(), economy.timeScale, paused || $('forecast').open || $('freight').open || $('shift').open);
   if ($('workshop').open) workshop.observe();
 }
 document.addEventListener('visibilitychange', () => {
@@ -5637,6 +5670,14 @@ function frame(now) {
   frames++; fpsAcc += raw; if (fpsAcc > 0.5) { fpsShow = frames / fpsAcc; frames = 0; fpsAcc = 0; }
   const dt = Math.min(rdt, 0.1); t += dt; U.uTime.value = t;
   runClock();
+  if ($('shift').open) {
+    shiftBoard.frame(now);
+    paintKpi();
+    drainLog();
+    requestAnimationFrame(frame);
+    return;
+  }
+  shiftBoard.paint(now);
   if ($('workshop').open || $('protein').open) {
     if ($('workshop').open) workshop.paint(now);
     else protein.paint(now);

@@ -682,12 +682,111 @@ body.pb-scene #pb-scene{display:block}
 #pb-scene button{font:12px var(--font);cursor:pointer;padding:6px 9px;color:var(--fg);border:1px solid #677476;background:#24323a}
 #pb-scene button:hover{color:var(--data);border-color:var(--data)}
 #pb-scene #pb-stop{color:var(--data)}
+/* 生产值班台。顶栏给联供已接单后的长标签留空。 */
+#shift-toggle{top:18px;left:452px;height:52px;width:min(220px,calc(100vw - 1016px));font:13px var(--font);display:flex;align-items:center;text-align:left;padding:0 12px;gap:10px;color:var(--fg);cursor:pointer;white-space:nowrap}
+#shift-toggle svg{width:26px;flex:none;color:#a3c9c1}
+#shift-toggle span{overflow:hidden}
+#shift-toggle small{display:block;color:#aec2c2;font-size:11px;overflow:hidden;text-overflow:ellipsis;margin-top:2px}
+#shift-toggle em{color:var(--data);font:11px var(--font);margin-left:7px}
+#shift-toggle:hover{border-color:var(--data)}
+#shift-toggle.signal,#shift-toggle.signal small,#shift-toggle.signal svg{border-color:#edaa6c;color:#ffbe80}
+#shift-toggle.signal svg circle:last-child{fill:#f7b97b}
+#freight-toggle{max-width:166px;white-space:nowrap}
+#freight-toggle svg{flex-shrink:1}
+#shift{width:min(1040px,96vw);max-width:96vw;max-height:94vh;padding:0;box-sizing:border-box;background:#141e25;color:#e0e7e6;border:1px solid #60757a;font:14px var(--font);font-variant-numeric:tabular-nums;scrollbar-width:thin;box-shadow:0 14px 60px #0008}
+#shift::backdrop{background:rgba(5,12,18,.74)}
+#shift button{font:inherit;color:inherit;cursor:pointer;background:none;border:1px solid #51636a}
+#shift button:hover:enabled,#shift button:focus-visible{border-color:var(--data);background:#20403f;outline:none}
+#shift button:disabled{cursor:default}
+#shift button[hidden]{display:none}
+#shift header,#shift footer,#shift h3{display:flex;align-items:center;gap:16px}
+#shift header{padding:15px 20px;border-bottom:1px solid #42565c}
+#shift h2{font-size:20px;letter-spacing:.14em;font-weight:500;margin:0}
+#shift header small,#shift h3 small{font-size:12px;color:#96abad;letter-spacing:.08em;font-weight:400}
+#sh-date{margin-left:auto;font-size:17px;color:#cde2e1}
+#sh-flag{font-size:12px;color:var(--data)}
+#sh-cash{color:#edb781}
+#shift #sh-close{font-size:19px;width:30px;height:30px;border:0}
+#sh-body{padding:16px 20px;display:grid;grid-template-columns:1.31fr 1fr;gap:18px}
+#sh-stations{display:grid;gap:7px;grid-template-rows:repeat(5,1fr)}
+#sh-stations button{display:grid;align-items:center;grid-template-columns:24% 1fr auto 10px;gap:10px;text-align:left;border-color:#354950;background:#1b2932;padding:6px 12px 6px 4px;min-height:76px}
+#sh-stations button.attention{border-color:#ac7a51;background:linear-gradient(90deg,#302b29,#212b30)}
+#sh-stations button.attention em{color:#ffc58a}
+#sh-stations svg{display:block;width:100%;max-height:63px}
+#sh-stations b{font-size:16px;font-weight:500;letter-spacing:.07em}
+#sh-stations i{font:11px var(--font);color:#8ecbc2;margin-left:4px}
+#sh-stations small{display:block;font-size:12px;color:#b3c1c4;margin-top:5px;line-height:1.45}
+#sh-stations em{font:13px var(--font);color:#9ee4ce}
+#sh-stations strong{font-size:20px;font-weight:400;color:#8b9da0}
+#sh-watch{display:grid;grid-template-rows:auto 1fr;gap:12px;min-width:0}
+#sh-watch section{background:#111a21;border:1px solid #364952;padding:10px 14px;display:flex;flex-direction:column;min-height:0}
+#shift h3{justify-content:space-between;font-weight:500;font-size:14px;letter-spacing:.08em;margin:0 0 9px}
+#sh-chart svg{width:100%;max-height:121px;display:block}
+#sh-key{color:#a6babc;font-size:11px;letter-spacing:.05em;line-height:1.4}
+#sh-key i{color:#94dccc;font-style:normal}
+#sh-key b{color:#efb27b;font-weight:400}
+#sh-list{flex:1 0 0;min-height:130px;overflow:auto;scrollbar-width:thin;line-height:1.8;color:#98aaae;font-size:13px;overflow-wrap:anywhere}
+#sh-list div{display:grid;grid-template-columns:86px 1fr;gap:8px;border-top:1px solid #293c45;padding:5px 0;color:#c4d0d0;line-height:1.5}
+#sh-list div:first-child{color:var(--data)}
+#sh-list time{color:#91acb2;font-size:12px}
+#sh-list .stop time{color:#f6b57f}
+#shift footer{background:#192730;border-top:1px solid #41555d;padding:14px 20px;gap:10px}
+#shift footer>div{flex:1}
+#sh-notice{font-weight:500;color:#b0eee0;font-size:15px}
+#sh-note{display:block;color:#aabbbe;font-size:12px;margin-top:5px}
+#shift footer button{min-width:131px;height:44px;padding:0 14px;letter-spacing:.05em}
+#shift #sh-skip{color:#0d2b2a;background:#97e8d6;border-color:#97e8d6}
+#shift #sh-skip:hover{background:#c7fff3}
+#shift #sh-stop{color:#ffbf88;border-color:#e4a066}
+#shift.running #sh-flag{color:#ffbf88}
+#shift.running #sh-next{opacity:.4}
+@media(max-width:1195px){
+  #shift-toggle{padding:0 7px;gap:4px}#shift-toggle svg{display:none}
+  #kpi{width:462px}#kpi div{padding:0 9px}#kpi .k-rev{width:126px}#kpi .k-day{width:78px}#kpi .k-time{width:173px}#kpi .k-act{width:84px}
+  #shift-toggle{width:min(178px,calc(100vw - 946px))}
+}
+@media(max-width:1045px){
+  #shift-toggle{top:77px;left:20px;height:33px;width:194px}#shift-toggle small{display:inline;margin-left:9px}
+  #admin{top:116px}
+}
+@media(max-width:935px){#shift-toggle{left:182px}}
+@media(max-width:1000px),(max-height:680px){
+  #sh-body{padding:10px;gap:10px}#sh-stations button{gap:6px;min-height:68px}#shift header,#shift footer{padding:10px}
+  #sh-stations small{font-size:11px}#sh-list{min-height:106px}#shift header small{display:none}
+}
+@media(max-width:820px){
+  #sh-body{grid-template-columns:1fr}#sh-watch{grid-template-rows:auto auto}#sh-list{max-height:175px;flex:auto}
+  #shift header,#shift footer{flex-wrap:wrap;gap:8px}#shift footer>div{flex-basis:100%}
+  #sh-cash{display:none}#shift header h2{font-size:15px}#sh-date{font-size:13px}
+}
 </style></head><body>
 <div class="hud panel hit" id="pb-scene">
   <b id="pb-caption"></b><small id="pb-state"></small>
   <button id="pb-follow">查看全区</button> <button id="pb-stop">暂停 P</button>
   <button id="pb-back">四槽 B</button> <button id="pb-surface">地表 C</button>
 </div>
+<button type="button" id="shift-toggle" class="hud panel hit" aria-haspopup="dialog" aria-label="生产值班台">
+  <svg viewBox="0 0 28 28" fill="none" stroke="currentColor" stroke-width="1.4"><circle cx="14" cy="14" r="10"/><path d="M14 0v6m0 16v6M0 14h6m16 0h6M14 8v6l5 3"/><circle cx="22" cy="7" r="3" fill="#17232a"/></svg>
+  <span>值班台<em>T</em><small id="sh-brief">全站日程</small></span>
+</button>
+<dialog id="shift" aria-labelledby="sh-title">
+  <header><h2 id="sh-title">生产值班台</h2><small>RINGSHEAF　/　交班</small>
+    <span id="sh-date"></span><span id="sh-flag"></span><span id="sh-cash"></span>
+    <button type="button" aria-label="关闭值班台" id="sh-close">×</button></header>
+  <div id="sh-body"><div id="sh-stations"></div>
+    <div id="sh-watch">
+      <section><h3>定时作业<small>未来 72 日</small></h3><div id="sh-chart"></div>
+        <div id="sh-key"><i>●</i> 自动　<b>●</b> 手动或待备　<i>◇</i> 补给换单　·　田间按实收记录</div>
+      </section>
+      <section><h3>交班记录<small id="sh-count"></small></h3><div id="sh-list" tabindex="0"></div></section>
+    </div>
+  </div>
+  <footer><div><b id="sh-notice" role="status"></b><small id="sh-note"></small></div>
+    <button type="button" id="sh-next" title="快进到下一条新记录">快进一项　›</button>
+    <button type="button" id="sh-skip" title="略过自动流转，在新待办、缺货预警或开航时暂停">快进到交接　»</button>
+    <button type="button" id="sh-stop" hidden>立即停止</button>
+  </footer>
+</dialog>
 <dialog id="protein" aria-labelledby="pb-title">
   <header><h2 id="pb-title">蛋白培育</h2><small>培育层　/　B</small><span id="pb-day"></span><button id="pb-close" aria-label="返回">×</button></header>
   <div id="pb-racks"></div>

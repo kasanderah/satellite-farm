@@ -298,6 +298,15 @@ export function cancelPlotUnit(mesh) {
   return ok;
 }
 
+// 只读取正在经营的地块和最近一次交割凭据，快进时不复制整份存档。
+export function shiftFields() {
+  const fields=[];
+  for(const f of farm.fields.values()) {
+    const active=!!(f.defer || f.nextCrop || f.prep || (f.plant && !f.plant.stored));
+    if(active || f.lastSeason) fields.push({id:f.id,plot:f.plot,active,last:f.lastSeason});
+  }
+  return fields;
+}
 export function snapshotSlice() {
   return captureSeason(farm, ctx.rigs, listRigs());
 }
