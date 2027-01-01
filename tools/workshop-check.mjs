@@ -1,0 +1,138 @@
+import puppeteer from 'puppeteer-core';
+import assert from 'node:assert/strict';
+import { pathToFileURL } from 'node:url';
+
+const browser = await puppeteer.launch({headless:true,
+  executablePath:process.env.CHROME || 'C:/Program Files/Google/Chrome/Application/chrome.exe',
+  args:['--enable-unsafe-swiftshader','--disable-background-networking']});
+try {
+  const page = await browser.newPage();
+  const errors = [];
+  page.on('pageerror', e=>{console.error(e.message);errors.push(e.message);});
+  page.on('console', e=>{
+    if (/车间三维视图不可用|Shader Error|VALIDATE_STATUS|GL_INVALID_OPERATION/.test(e.text())) {
+      errors.push(e.text().slice(0,400)); console.error(e.text().slice(0,400));
+    }
+  });
+  await page.setViewport({width:1280,height:800});
+  const ready=()=>page.waitForFunction(()=>window.__ready && window.__stats,{timeout:60000});
+  const click=s=>page.click(s);
+  const wait=s=>page.waitForSelector(s,{timeout:15000});
+  const read=()=>page.evaluate(()=>__farm.snapshot());
+  const cap=async name=>{
+    await new Promise(r=>setTimeout(r,400));
+    if(process.env.CAPTURE) await page.screenshot({path:'../'+name+'.jpg',quality:94});
+  };
+  const advance=days=>page.evaluate(d=>{
+    __farm.setPaused(false);
+    __farm.advance(d*1.5,480);
+    __farm.setPaused(true);
+  },days);
+  const url=process.argv[2] || pathToFileURL(process.cwd()+'/index.html').href;
+  const label=selector=>page.$eval(selector,e=>e.textContent);
+  const settle=async()=>{
+    await wait('#fc-start:enabled');
+    await page.waitForFunction(()=>document.getElementById('fc-net').textContent.length>0);
+  };
+  await page.goto(url);
+  await ready();
+  await page.evaluate(()=>__farm.setPaused(true));
+  await click('#plot-toggle');
+  await click('[data-speed="480"]');
+  await page.evaluate(()=>__farm.setPaused(true));
+  const key=k=>page.keyboard.press(k);
+  const line=id=>'[data-line="'+id+'"]';
+  const mill=async()=> (await read()).devices.find(d=>d.kind==='mill');
+  const ok=state=>wait('#workshop[open][data-machine="'+state+'"]');
+  await click('#freight-toggle');
+  await click('[data-book="galley"]');
+  await click('[data-go="fields"]');
+  await click('[data-sow="feed_barley"]');
+  await click('#plot-grid button:nth-child(5)');
+  await click('#plot-submit');
+  await click('[data-sow="lastika"]');
+  await click('#plot-grid button:nth-child(6)');
+  await click('#plot-submit');
+  await click('#plot-close');
+  await key('j');
+  await click('[data-go="workshop"]');
+  await ok('none');
+  await click('#ws-act');
+  await ok('build');
+  const opening=await read();
+  await click('#ws-act');
+  assert.equal((await mill()).next,'lastika-mill');
+  await click('#ws-drop');
+  assert.equal((await mill()).next,null);
+  assert.equal((await read()).revenue,opening.revenue);
+  await click('#ws-act');
+  await advance(10);
+  await ok('ready');
+  await cap('standby10');
+  await key('Escape');
+  await key('k');await ok('ready');
+  await key('Escape');
+  await page.reload();await ready();
+  assert.equal((await mill()).next,'lastika-mill');
+  await page.evaluate(()=>__farm.setPaused(true));
+  await click('[data-mode="store"]');
+  await wait('#shop-link');
+  await click('#shop-link');
+  await ok('ready');
+  await advance(8.7);
+  await click('#ws-spot');
+  await click('[data-run="480"]');
+  await page.waitForFunction(()=>__farm.snapshot().paused && document.querySelector('#workshop').dataset.machine==='job',{timeout:15000});
+  assert.ok((await read()).worldDay<20.2);
+  await advance(.64);
+  console.log('day', (await read()).worldDay,(await mill()).job.recipe);
+  await ok('job');
+  assert.equal((await mill()).job.recipe,'lastika-mill');
+  assert.equal((await read()).revenue,opening.revenue-400);
+  await click(line('barley-feed'));
+  await click('#ws-act');
+  assert.equal((await mill()).next,'barley-feed');
+  assert.ok(await page.$('#ws-act:disabled'));
+  await cap('mill10');
+  const bounds=await page.$eval('#ws-canvas',e=>{
+    const {x,y,width,height}=e.getBoundingClientRect();
+    return [x+width/2,y+height/2];
+  });
+  const stage=await page.$('#ws-canvas');
+  const before=await stage.screenshot();
+  await page.mouse.move(...bounds);await page.mouse.down();
+  await page.mouse.move(bounds[0]+182,bounds[1]+53,{steps:5});
+  await page.mouse.up();
+  await cap('rotate10');
+  assert.ok(!Buffer.from(before).equals(Buffer.from(await stage.screenshot())));
+  await click('#ws-reset');
+  await page.setViewport({width:1024,height:660});
+  await cap('narrow10');
+  assert.deepEqual(await page.$eval('#workshop',e=>[e.scrollWidth-e.clientWidth,e.scrollHeight-e.clientHeight]),[0,0]);
+  await page.setViewport({width:1280,height:800});
+  await advance(5);
+  const packed=await read();
+  assert.equal(packed.freight.order.cargo[0].crop,'lastika-flour');
+  assert.equal(packed.stores.peel,4);
+  await advance(30);
+  await ok('job');
+  assert.equal((await mill()).job.recipe,'barley-feed');
+  await cap('feed10');
+  await advance(20);
+  await ok('ready');
+  const sent=await read();
+  assert.equal(sent.freight.last.sent,true);
+  assert.equal(sent.stores.feed,opening.stores.feed+4);
+  assert.equal(sent.revenue,opening.revenue-600+25600);
+  await click('[data-run="120"]');
+  await page.waitForFunction(n=>__farm.snapshot().worldDay>n+.05,{},sent.worldDay);
+  await key('p');
+  assert.ok((await read()).paused);
+  await key('k');
+  await wait('#workshop:not([open])');
+  await key('j');
+  await wait('#freight[open]');
+  assert.match(await label('#fr-receipt'),/已发运/);
+  assert.deepEqual(errors,[]);
+  console.log('PASS one-off bookings, store → workshop, save, 80 L to ship, 40 L to feed',sent.stores.feed,sent.revenue);
+} finally {await browser.close();}

@@ -4,6 +4,8 @@ import { MILL_BATCH_L, RECIPES, productById, utilityCost } from './products.js';
 export const lines = RECIPES.filter(r => r.device === 'mill' && r.inputs[0]?.id === 'lastika');
 
 export const feedLine = RECIPES.find(r => r.id === 'barley-feed');
+export const workshopLines = [...lines, feedLine];
+export const plannedLine = id => workshopLines.find(line=>line.id===id);
 export const grainLot = feedLine.inputs[0].qty;
 export const feedBatches = liters => Math.floor((liters + 1e-8) / grainLot);
 

@@ -130,6 +130,8 @@ export function freightPlan(board, cropId, rows, lots, mill) {
   if (!item || item.missing <= EPS) return null;
   const job = mill.mill?.job;
   const underway = !barley && job?.recipe === route.recipe;
+  if (!barley && !underway && mill.mill?.next && mill.mill.next !== route.recipe)
+    return { name:item.name, due:board.remaining, blocked:true };
   let eta = underway ? mill.left : 0;
   let need = barley ? item.missing : recipe.inputs[0].qty - stock(lots,part('lastika',0));
   if (!underway) {
@@ -141,5 +143,5 @@ export function freightPlan(board, cropId, rows, lots, mill) {
     if (need > EPS) return { name:item.name, missing:need, due:board.remaining };
     if (!barley) eta = Math.max(eta,mill.state==='none'?mill.days:mill.left||0) + recipe.timeDays;
   }
-  return { name:item.name, eta, due:board.remaining, late:eta >= board.remaining - 1e-9, manual:!barley && !underway };
+  return { name:item.name, eta, due:board.remaining, late:eta >= board.remaining - 1e-9, manual:!barley && !underway && !mill.mill?.next };
 }

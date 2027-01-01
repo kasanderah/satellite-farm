@@ -18,7 +18,7 @@ function equipment(dry) {
 function grainPanel(watch, lots, cash) {
   const q = grainBalance(lots);
   if (!q.total && watch.mill?.job?.recipe !== feedLine.id) return '';
-  const enabled = watch.state === 'ready' && !q.input.missing && cash >= q.cost;
+  const enabled = watch.state === 'ready' && !watch.mill?.next && !q.input.missing && cash >= q.cost;
   const heads = Array.from({length:5},(_,i) => {
     const y = 13 + 4 * i;
     return '<path d="M20 ' + y + 'l-7-5q0 6 7 8m0-3 7-5q0 6-7 8"/>';
@@ -26,7 +26,7 @@ function grainPanel(watch, lots, cash) {
   const price = q.input.missing ? '还缺 ' + Math.ceil(q.input.missing * 100) / 100 + ' L' :
     '抵采购 ' + fmt(q.value) + ' · 比卖粮再买料省 ' + fmt(q.gain);
   const sale = q.surplus > 1e-8 ? '<button id="grain-sell" class="sell">留 ' + grainLot + ' L，卖余粮 ＋' + fmt(q.sale.value) + '</button>' : '';
-  const button = watch.state === 'job' ? '厂内加工中' : watch.state === 'build' ? '建厂中' :
+  const button = watch.mill?.next ? '已有预约' : watch.state === 'job' ? '厂内加工中' : watch.state === 'build' ? '建厂中' :
     watch.state === 'none' ? '需先建厂' : q.input.missing ? '待备粮' : cash < q.cost ? '营收不足' : '制料一批';
   return `<section id="grain-panel">
     <svg viewBox="0 0 52 48" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round">
@@ -42,7 +42,7 @@ function grainPanel(watch, lots, cash) {
 
 export function millPanel(watch, lots, cash, peel, address) {
   const input = millInput(lots);
-  const ready = watch.state === 'ready';
+  const ready = watch.state === 'ready' && !watch.mill?.next;
   const site = watch.state === 'none';
   const stock = input.missing ? '还缺 ' + Math.ceil((input.missing - 1e-9) * 100) / 100 + ' L' :
     '品质 ' + input.quality.toFixed(2) + '　原料牌价 ' + fmt(input.value);
@@ -62,6 +62,7 @@ export function millPanel(watch, lots, cash, peel, address) {
   const build = site ? `<button class="sell" id="mill-build"${!address || cash < watch.cost ? ' disabled' : ''}>${address ? address + ' 下方建厂' : '先选自有农田'} · ${fmt(watch.cost)} / ${watch.days} 日</button>` : '';
   return `<section id="mill-panel" data-state="${watch.state}">
     <div class="mill-head"><b>培育层加工厂</b><span>薯皮 ${Math.round(peel * 10) / 10} 份</span>${build}<span id="mill-state"></span></div>
+    <button id="shop-link" type="button">加工车间　K　·　${watch.mill?.next ? '已约 '+recipeById(watch.mill.next).nameZh : '看设备 / 预约下一批'}　›</button>
     <div id="mill-track" hidden><i></i></div>
     ${grainPanel(watch, lots, cash)}
     <div class="mill-material">拉斯提卡　每批 ${MILL_BATCH_L} L　·　先到先用　·　${stock}</div>
@@ -77,7 +78,7 @@ export function updateMillPanel(root, watch, paused) {
   const time = job ? job.doneAt - job.startedAt : watch.days;
   track.hidden = !['build', 'job'].includes(watch.state);
   const left = Math.ceil(watch.left * 10) / 10;
-  const status = track.hidden ? (watch.state === 'ready' ? '可接单' : '') :
+  const status = track.hidden ? (watch.state === 'ready' ? (watch.mill?.next ? '已有预约' : '可接单') : '') :
     label + ' · 剩 ' + left.toFixed(1) + ' 日' + (paused ? ' · 已暂停，按 P 继续' : '');
   root.querySelector('#mill-state').textContent = status;
   if (!track.hidden) track.firstChild.style.width = Math.max(0, 100 * (1 - watch.left / time)) + '%';

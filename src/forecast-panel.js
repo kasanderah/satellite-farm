@@ -182,7 +182,8 @@ export function openForecast(meshes, numbers, gap, speed, commit, clock, cropId 
     const cargo = freightPlan(board,cropId,data.rows,warehouse,millWatch());
     const cutoff = offer && !offer.filled ? offer.remaining : cargo?.due;
     $('fc-explain').textContent = cargo ? board.chosen.name + ' · 距开航 ' + cargo.due.toFixed(1) +
-      ' 日。只估本批田和现货，另一项另备。' + (cargo.manual ? '假设立即建厂，工位可用时手动加工。' : '') : standardExplanation;
+      ' 日。只估本批田和现货，另一项另备。' + (cargo.manual ? '假设立即建厂，工位可用时手动加工。' :
+        !barley && !cargo.blocked && millWatch().mill?.next===board.chosen.recipe ? '已有预约，水电款充足时自动投料。' : '') : standardExplanation;
     avoid.hidden = !(data.losses || data.otherLosses);
     avoid.disabled = false;
     const ceiling = Math.ceil(Math.max(data.days, +sliders[0].slider.max, ...data.rows.map(r => r.close || 0)) / 5) * 5;
@@ -241,7 +242,7 @@ export function openForecast(meshes, numbers, gap, speed, commit, clock, cropId 
       const reserve = cargo && !cargo.late && !cargo.missing ? board.chosen.items.find(i=>i.crop===cropId).missing : 0;
       notes.push((reserve ? '装舱后余粮最多制料 ' : '本批最多制料 ') + feedBatches(Math.max(0,data.liters-reserve)) * feedLine.outputs[0].qty + ' 份');
     }
-    if (cargo) notes.push('联供 · '+cargo.name + (cargo.missing ? ' · 原料还差 '+fmt(cargo.missing)+' L' :
+    if (cargo) notes.push('联供 · '+cargo.name + (cargo.blocked ? ' · 另有预约，先按 K 调整' : cargo.missing ? ' · 原料还差 '+fmt(cargo.missing)+' L' :
       ' 最早 +'+cargo.eta.toFixed(1)+' 日 · '+(cargo.late ? '赶不上' : '赶得上')));
     if (hire) notes.push('专机预计收 ' + data.rows.filter(r => r.lifter).length + ' 个单元 · 未开工可撤回退费');
     if (offer) {
@@ -254,7 +255,7 @@ export function openForecast(meshes, numbers, gap, speed, commit, clock, cropId 
     }
     if (data.waits && !short) notes.push(data.waits + ' 个单元曾让出农机');
     status.textContent = notes.join(' · ');
-    status.classList.toggle('risk', !!(data.losses || data.otherLosses || data.incomplete || data.late || cargo?.late || cargo?.missing));
+    status.classList.toggle('risk', !!(data.losses || data.otherLosses || data.incomplete || data.late || cargo?.late || cargo?.blocked || cargo?.missing));
     const base = memo.get(uniformDays(ids.length, 0).join());
     const delta = data.liters - (base?.liters ?? 0);
     const diff = data.days - (base?.days ?? 0);

@@ -6,7 +6,7 @@ import { basalPlan } from './inputs.js';
 import { productById, recipeById, deviceById, shopRows, utilityCost, LOOP_OFFSETS } from './products.js';
 import { emptyFreight, validFreight, freightBoard, bookFreight, unloadFreight, advanceFreight } from './freight.js';
 import { supplyOffer } from './supply.js';
-import { grainBalance, feedLine, lines, millInput, millQuote, takeStock, validMillJob } from './mill.js';
+import { grainBalance, feedLine, lines, plannedLine, millInput, millQuote, takeStock, validMillJob } from './mill.js';
 import { SAVE_VERSION } from './save-contract.js';
 import { fieldShader, PLANT_CROPS, setHarvestSink } from './framework-b.js';
 import { WORLD_MIN_PER_REAL_MIN, DAY_SECONDS } from './world-clock.js';
@@ -2255,6 +2255,7 @@ export function startMill(cell) {
 export function removeMill() {
   const i = devices.findIndex(d => d.kind === 'mill');
   if (i < 0) return { ok: false, reason: 'none' };
+  if (devices[i].next) return { ok:false, reason:'booked' };
   if (devices[i].job) return { ok: false, reason: 'busy' };
   const mill = devices.splice(i, 1)[0];
   return { ok: true, mill };
@@ -2268,11 +2269,36 @@ export function sellSpareGrain() {
   log.push({ type: 'sale', pay: sale.value, crop: result.crop, name: result.name, i: null, j: null, t: worldDay });
   return result;
 }
+// 只排下一批。等待时不扣钱、不占料，实际开工仍走同一套取料和水电核价。
+export function bookProcess(recipeId) {
+  const { mill } = millWatch();
+  if (!mill || !plannedLine(recipeId) || mill.next) return false;
+  mill.next = recipeId;
+  runNextBatch();
+  return true;
+}
+export function dropProcess() {
+  const { mill } = millWatch();
+  if (!mill?.next) return false;
+  mill.next = null;
+  return true;
+}
+function runNextBatch() {
+  const mill = devices.find(d=>d.kind==='mill');
+  if (!mill?.next || mill.job || worldDay+1e-9<mill.readyAt) return;
+  const recipeId = mill.next;
+  mill.next = null;
+  const started = orderProcess(recipeId);
+  if (!started.ok) { mill.next = recipeId; return; }
+  log.push({ type:'batch', name:recipeById(recipeId).nameZh, pay:started.cost, t:worldDay });
+}
+
 export function orderProcess(recipeId = 'starch-mill') {
   const watch = millWatch();
   if (watch.state === 'none') return { ok: false, reason: 'none' };
   if (watch.state === 'build') return { ok: false, reason: 'building', left: watch.left };
   if (watch.state === 'job') return { ok: false, reason: 'busy' };
+  if (watch.mill.next) return { ok:false, reason:'booked' };
   if (recipeId === feedLine.id) {
     const { input } = grainBalance(warehouse);
     if (input.missing) return { ok: false, reason: 'feed_barley', missing: input.missing };
@@ -2754,7 +2780,7 @@ export function exportSnapshot() {
     devices: devices.map(d => ({
       id: d.id, kind: d.kind, name: d.name, x: +d.x.toFixed(2), z: +d.z.toFixed(2),
       bi: d.bi, bj: d.bj, fi: d.fi, fj: d.fj, startedAt: d.startedAt || 0, readyAt: d.readyAt || 0,
-      job: d.job ? { ...d.job } : null,
+      job: d.job ? { ...d.job } : null, next: d.next ?? null,
     })),
     tanks: tanks.map(t => ({
       id: t.id, species: t.species, startedAt: t.startedAt || 0, tended: !!t.tended,
@@ -2847,7 +2873,7 @@ export function applySnapshot(data) {
   if (data.modulus !== MODULUS_ID) return false;
   if (data.freight !== undefined && !validFreight(data.freight, data.warehouse || [])) return false;
   if (data.suppliedCycle != null && (!Number.isSafeInteger(data.suppliedCycle) || data.suppliedCycle < -1)) return false;
-  if ((data.devices || []).some(d => d.kind === 'mill' && !validMillJob(d.job))) return false;
+  if ((data.devices || []).some(d => d.kind === 'mill' && (!validMillJob(d.job) || (d.next != null && !plannedLine(d.next))))) return false;
   loadLand(data.land);
   loadWorks(data.works);
   loadTruss(data.trusses);
@@ -2924,7 +2950,7 @@ export function applySnapshot(data) {
       id: +d.id || nextDevice++, kind: 'mill', name: d.name || deviceById('mill').nameZh,
       x: +d.x || 0, z: +d.z || 0, bi: d.bi, bj: d.bj, fi: d.fi, fj: d.fj,
       startedAt: +d.startedAt || 0, readyAt: +d.readyAt || 0,
-      job: d.job ? { ...d.job } : null,
+      job: d.job ? { ...d.job } : null, next: d.next ?? null,
     });
     nextDevice = Math.max(nextDevice, (+d.id || 0) + 1);
   }
@@ -2984,6 +3010,22 @@ export function step(dt, t, scale = 1) {
   const total = dt * sc;
   const days = total / DAY_SECONDS;
   const start = worldDay;
+  // 大步跨过建成或前批完工时先结算到交接点，不能把后批白白推迟一整步。
+  const pending = devices.find(d=>d.kind==='mill' && d.next);
+  if (pending && total>0) {
+    const handoff = pending.job?.doneAt ?? pending.readyAt;
+    const left = (handoff-start)*DAY_SECONDS;
+    if (left>1e-6 && left<total-1e-6) {
+      step(left/sc, t, sc);
+      step((total-left)/sc, t, sc);
+      return;
+    }
+    if (left<=1e-6) {
+      settleDevices();
+      checkFreight();
+      runNextBatch();
+    }
+  }
   stepFields(days);
   // 窗口在这一步中间打开时，机器只走打开之后的那段路，不会把整步都算进去。
   let used = 0;
@@ -3006,6 +3048,7 @@ export function step(dt, t, scale = 1) {
   stepDrones(t);
   if (afterStepHook && total > 0) afterStepHook(total);
   checkFreight();
+  if (total>0) runNextBatch();
 }
 let afterStepHook = null;
 export function onAfterStep(fn) { afterStepHook = typeof fn === 'function' ? fn : null; }

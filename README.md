@@ -2,6 +2,14 @@
 
 环穗 (Ringsheaf) is a browser farm on the inner surface of a colony ring. This slice is one person's plot on the test satellite 农神VIII: about 3.9 km along the ring by the full width of the band. 农神VIII is the satellite, not the title of the game. The rest of the ring is a frozen neighbor backdrop, so the curl, the walls, and the parent planet still read the way the v3.1 art sample does. Nothing here is multiplayer. Your farm is one JSON document that can later be saved or handed over as a neighbor snapshot.
 
+## 平行版 v6.46-gpt.10 · 加工车间
+
+- 按 K 或从仓库、联供货单打开车间。拖动画面查看料斗、滚筒、管路与输送台，点复位视角回正。三条工艺共用一套程序生成的机组示意模型，工位状态、动作相位和指示灯读取当前批次。可在未建厂时预览，建厂仍受资金和选址限制。
+- 车间打开时世界继续走。按 P 暂停或继续，点倍率直接运行。可按一次「开机时暂停」观察下一批启动。关闭车间后解除观察，生产预约继续保留。若浏览器无法创建第二个 WebGL 画布，投料单仍可使用。
+- 一批在制，另可预约一批。施工时或缺料时也能预约。预约不锁料不冻结营收，现金、原料和空闲工位齐备后才扣水电与原料，按实际取料品质计价。单次执行，不会自动购买。开工前可撤约，开工后只能等完成。已预约时要先撤约才能改派或拆厂。联供先取货，余料才进厂。预约错过交期仍执行。
+- 可以接环带食堂，立即排 05 大麦、06 拉斯提卡。建厂预约分离制粉，开机时暂停后预约大麦制料。制粉留薯皮，收麦时 80 L 优先装舱，余下 40 L 制成 4 份饲料。只要两项齐货，第 72 日自动结算。关闭网页后不离线生产。
+- 新存档单独写 v9，同源继承 v8 至 v1。新增 `test/workshop.test.mjs`、`node tools/workshop-check.mjs`，覆盖排班、撤回、资金、原料、交接时刻、品质核价、读档和跨班订单。
+
 ## 平行版 v6.45-gpt.9 · 联供货舱
 
 - 按 J 暂停查看两张货单。每 72 世界日开航一次，每班只能送一张单。开航前可撤单，原货按来源与原价退仓。接单后会从现货和新入仓批次中留出所需数量，不能再卖掉或投入加工。开航时齐货自动收款，缺货全部退仓。保留原有仓库直售与鲜薯补给。

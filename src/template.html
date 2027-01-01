@@ -539,7 +539,91 @@ body.contract-view #dock,body.contract-view .lbl.fld,body.contract-view .lbl.veh
 @media(max-width:985px){#freight-toggle{padding:0 7px;gap:5px}#freight-toggle svg{display:none}}
 @media(max-width:935px){#freight-toggle{left:20px;top:79px;height:32px}}
 @media(max-width:680px){#fr-manifests{grid-template-columns:1fr}#fr-vessel{display:none}.fr-banner{grid-template-columns:1fr 1fr}#freight{padding:14px}}
+#sheet #mill-panel #shop-link{display:block;width:100%;padding:8px 12px;border:1px solid #4c7874;color:var(--data);background:#25393a;font:13px var(--font);cursor:pointer;letter-spacing:.045em;text-align:left;margin:10px 0 0}
+#sheet #mill-panel #shop-link:hover{background:#314d4c}
+#workshop{--ghost:#9faeb0;--divider:#405157;--ink:#e2e4dd;--ws-orange:#efa569;color:var(--ink);font:14px var(--font);letter-spacing:.05em;font-variant-numeric:tabular-nums;box-sizing:border-box;width:min(1060px,96vw);max-height:94vh;padding:18px 22px;background:#151c22;border:1px solid #61757a;overflow:auto;scrollbar-width:thin;box-shadow:0 30px 80px #040b10bb}
+#workshop::backdrop{background:#080e16bb}
+#workshop :is(header,footer,.ws-line,.ws-tag),#ws-running>div:not(.ws-progress){display:flex;align-items:center;gap:12px}
+#ws-running>div:not(.ws-progress){min-height:29px}
+#workshop header{border-bottom:1px solid var(--divider);padding:0 0 12px}
+#ws-title{font-size:20px;font-weight:500;letter-spacing:.16em;margin:0}
+#workshop :is(small,p){color:var(--ghost);font:12px var(--font);margin:0;line-height:1.65}
+#workshop button{font:13px var(--font);letter-spacing:.05em;cursor:pointer;color:var(--ink);border:1px solid #47565c;background:#1e282e;padding:7px 14px}
+#workshop button:enabled:hover,#workshop button[aria-pressed=true]{color:var(--data);border-color:var(--data)}
+#workshop button:disabled{cursor:default;color:#849195;border-color:#415054}
+#workshop button[hidden]{display:none}
+#workshop #ws-close{font-size:22px;padding:0 4px;border:0;background:none}
+#ws-day,#ws-right .ws-line>*+*,#ws-time,#ws-wait{margin-left:auto}
+#ws-day,#ws-job,#ws-fee{color:var(--data)}
+#ws-grid{display:grid;grid-template-columns:minmax(0,1fr) 315px;gap:16px;margin:15px 0}
+.ws-col{display:grid;grid-template-rows:minmax(330px,1fr) auto}
+.ws-window{position:relative;overflow:hidden;border:1px solid #43545a;background:linear-gradient(#7898aa12 1px,transparent 1px),linear-gradient(90deg,#7898aa12 1px,transparent 1px),radial-gradient(ellipse at 50% 62%,#30474d,#16252c);background-size:32px 32px,32px 32px,auto}
+.ws-window:before{content:'';position:absolute;left:9%;right:9%;bottom:14%;height:42%;background:radial-gradient(ellipse,#020d16bc,transparent 70%);transform:rotate(10deg)}
+#ws-canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none;cursor:grab}
+#ws-canvas:active{cursor:grabbing}
+#workshop .ws-tag{position:absolute;left:16px;top:13px;font-size:12px;letter-spacing:.13em;pointer-events:none;gap:8px;color:#cbd6d3}
+.ws-tag i{width:7px;height:7px;background:var(--ghost)}
+#workshop[data-machine=job] .ws-tag i{background:var(--data);box-shadow:0 0 10px var(--data)}
+#workshop[data-machine=build] .ws-tag i{background:var(--ws-orange)}
+#workshop #ws-orbit{position:absolute;left:16px;bottom:12px;pointer-events:none}
+#workshop #ws-spot{position:absolute;right:10px;top:8px;font-size:12px;padding:5px 10px;background:#162931dd}
+#workshop #ws-reset{position:absolute;right:10px;bottom:8px;background:#10191e77;font-size:12px;padding:4px 8px}
+#ws-running{padding:12px 18px;background:#1e292e;border:1px solid #43545a;border-top:none}
+#ws-running small{width:64px}
+#ws-time,#ws-wait{font-size:13px}
+#ws-wait{color:var(--ws-orange)}
+#workshop #ws-drop{padding:4px 12px}
+.ws-progress{height:4px;background:#3c4b4e;margin:10px 0 12px}
+.ws-progress i{height:100%;display:block;background:var(--data)}
+#ws-right{border:1px solid #425258;padding:15px;display:flex;flex-direction:column;gap:11px;background:#1a2329}
+#ws-lines{display:grid;gap:8px}
+#ws-lines button{background:#212c33;display:grid;grid-template-columns:32px 1fr auto;align-items:center;gap:3px 8px;padding:10px 11px;text-align:left}
+#ws-lines button[aria-pressed=true]{background:#213a3b}
+#ws-lines button>span{font-size:21px;font-weight:500;color:var(--ghost);grid-row:span 2}
+#ws-lines button[aria-pressed=true]>span{color:var(--data)}
+#ws-lines button>small{grid-column:2/-1}
+#ws-lines button>em{font-style:normal;color:#bfcecb}
+#ws-check{flex:1;border-top:1px solid var(--divider);padding-top:12px}
+#ws-check .ws-line{margin-bottom:6px}
+#workshop #ws-check p{font-size:13px;color:#becac8}
+#workshop #ws-due{margin-top:7px;color:var(--data)}
+#workshop #ws-due.late{color:var(--ws-orange)}
+#workshop #ws-act:enabled{background:var(--data);color:#102424;border-color:var(--data);font-weight:500}
+#workshop #ws-act{padding:11px;font-size:14px}
+#workshop #ws-act:hover:enabled{background:#b0f6e8}
+#workshop footer{border-top:1px solid var(--divider);padding-top:12px;justify-content:space-between}
+#workshop footer div{display:flex;gap:4px;white-space:nowrap}
+#workshop footer button{padding:6px 12px;min-width:52px}
+@media(max-height:730px){#workshop{padding:12px 16px}#ws-grid{margin:10px 0}#ws-lines button{padding:7px 9px}#ws-running{padding:8px 12px}.ws-col{grid-template-rows:minmax(280px,1fr) auto}#ws-right{gap:8px}}
+@media(max-width:920px){#ws-grid{grid-template-columns:minmax(0,1fr) 275px;gap:8px}#ws-right{padding:10px}#workshop #ws-running>div{gap:6px}#ws-running small{width:50px}}
+@media(max-width:750px){#ws-grid{grid-template-columns:1fr}#workshop footer{flex-wrap:wrap}#workshop header small{display:none}}
 </style></head><body>
+<dialog id="workshop" aria-labelledby="ws-title">
+  <header><h2 id="ws-title">加工车间</h2><small id="ws-loc"></small><span id="ws-day"></span><button id="ws-close" aria-label="返回农场">×</button></header>
+  <section id="ws-grid">
+    <div class="ws-col">
+      <div class="ws-window">
+        <canvas id="ws-canvas" aria-label="加工机组的三维示意图，可拖动旋转"></canvas>
+        <div class="ws-tag"><i></i><b id="ws-title-state"></b></div>
+        <small id="ws-orbit">拖动转动机组　/　示意比例</small>
+        <button id="ws-spot" hidden>开机时暂停</button>
+        <button id="ws-reset">复位视角</button>
+      </div>
+      <div id="ws-running"><div><small>当前工位</small><b id="ws-job"></b><span id="ws-time"></span></div>
+        <div class="ws-progress"><i id="ws-progress"></i></div>
+        <div><small>下一批</small><b id="ws-next"></b><span id="ws-wait"></span><button id="ws-drop">撤约</button></div>
+      </div>
+    </div>
+    <div id="ws-right">
+      <div class="ws-line"><b>投料单</b><small id="ws-balance"></small></div>
+      <div id="ws-lines"></div>
+      <div id="ws-check"><div class="ws-line"><b id="ws-preview"></b><span id="ws-fee"></span></div>
+        <p id="ws-goods"></p><p id="ws-result"></p><p id="ws-due"></p></div>
+      <button id="ws-act"></button>
+    </div>
+  </section>
+  <footer><small id="ws-note"></small><div><button id="ws-hold"></button><button data-run="1">1×</button><button data-run="120">120×</button><button data-run="480">480×</button></div></footer>
+</dialog>
 <dialog id="freight" aria-labelledby="fr-title">
   <header><h2 id="fr-title">联供货舱</h2><small id="fr-trip"></small><button id="fr-close" aria-label="关闭货舱">×</button></header>
   <section class="fr-banner">
@@ -547,7 +631,7 @@ body.contract-view #dock,body.contract-view .lbl.fld,body.contract-view .lbl.veh
     <div id="fr-vessel"></div><div><small>距开航　</small><strong id="fr-countdown"></strong> 日</div><i id="fr-timebar"></i>
   </section>
   <p id="fr-guide"></p><section id="fr-manifests" aria-live="polite"></section><p id="fr-receipt"></p>
-  <footer><span>查看货单时暂停，退出后恢复原状态</span><button data-go="fields">田间排种 ›</button><button data-go="store">仓库加工 ›</button></footer>
+  <footer><span>查看货单时暂停，退出后恢复原状态</span><button data-go="fields">田间排种 ›</button><button data-go="store">仓库加工 ›</button><button data-go="workshop">车间 K ›</button></footer>
 </dialog>
 <button class="hud panel hit" id="freight-toggle" aria-label="联供货舱" aria-haspopup="dialog">
   <svg viewBox="0 0 30 26" fill="none" stroke="currentColor" stroke-width="1.35" aria-hidden="true"><path d="M1 8h4v10H1zm4-3h16l7 6v4l-7 6H5zm5 0v16m6-16v16M7 2h12M7 24h12m1-14h3v5h-3z"/></svg>

@@ -50,6 +50,8 @@ function hint(route, item, remaining) {
   if (item.crop === 'feed_barley') return '排种饲料大麦';
   const watch = millWatch();
   if (watch.mill?.job?.recipe === route.recipe) return '加工剩 '+days(watch.left)+' 日';
+  if (watch.mill?.next === route.recipe) return '已预约 · 等待开机';
+  if (watch.mill?.next) return '工位另有预约';
   const recipe = recipeById(route.recipe);
   return (item.crop === 'ration' ? '冻干 ' : '制粉 ') + recipe.timeDays+' 日';
 }

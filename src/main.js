@@ -26,6 +26,7 @@ import { CULT_EMPTY } from './lab-catalog.js';
 import { makeColony } from './colony-art.js';
 import { installPlotPanel } from './plot-panel.js';
 import { supplyWatch, deliverSupply } from './_shared.js';
+import { installWorkshop } from './workshop-panel.js';
 import { installFreight } from './freight-panel.js';
 import { supplyPanel, updateSupply } from './supply-panel.js';
 import { sellSpareGrain } from './_shared.js';
@@ -3446,6 +3447,13 @@ R.domElement.addEventListener('wheel', e => {
 const keys = {};
 addEventListener('keydown', e => {
   if ($('forecast').open) return;
+  if ($('workshop').open) {
+    if (!e.repeat && !e.ctrlKey && !e.altKey && !e.metaKey) {
+      if (e.code==='KeyK') workshop.close();
+      if (e.code==='KeyP') $('ws-hold').click();
+    }
+    return;
+  }
   if ($('freight').open) {
     if (e.code === 'KeyJ' && !e.repeat) freightPanel.close();
     return;
@@ -3461,6 +3469,7 @@ addEventListener('keydown', e => {
   }
   keys[e.key.toLowerCase()] = true;
   if (e.code === 'KeyJ' && !e.repeat && !e.ctrlKey && !e.altKey && !e.metaKey) { freightPanel.open(); return; }
+  if (e.code === 'KeyK' && !e.repeat && !e.ctrlKey && !e.altKey && !e.metaKey) { workshop.open(); return; }
   if (e.code === 'KeyG' && !e.repeat && !e.ctrlKey && !e.altKey && !e.metaKey) { plotPanel.toggle(); return; }
   if (e.key === 'Escape' && plotPanel.open) { plotPanel.toggle(false); return; }
   if (e.key === 'p' || e.key === 'P') { setPaused(!paused); paintPause(); }
@@ -3778,7 +3787,7 @@ function millSite() {
 }
 let storeStamp = '', storeNext = 0;
 function stockStamp(watch, offer) {
-  return [watch.state, offer.cycle, offer.filled, warehouse.length, economy.revenue, stores.peel, stores.frass, stores.feed,
+  return [watch.state, watch.mill?.next, watch.mill?.job?.startedAt, offer.cycle, offer.filled, warehouse.length, economy.revenue, stores.peel, stores.frass, stores.feed,
     returnRoute(watch.mill)?.left, selected?.i, selected?.j].join('/');
 }
 function refreshStore(now) {
@@ -4070,6 +4079,7 @@ $('sheet').addEventListener('click', e => {
     paintKpi();
     return;
   }
+  if (e.target.id === 'shop-link') { workshop.open(); return; }
   if (e.target.id === 'mill-build') {
     const site = millSite();
     if (!site) return;
@@ -4111,7 +4121,7 @@ $('sheet').addEventListener('click', e => {
   if (e.target.id === 'mill-run') {
     const ran = orderProcess();
     if (!ran.ok) {
-      const why = ran.reason === 'money' ? '营收不够' : ran.reason === 'potato' ? '仓库土豆不够一批' : ran.reason === 'building' ? '加工厂还在施工' : ran.reason === 'busy' ? '这一批还在加工' : '先建加工厂';
+      const why = ran.reason === 'booked' ? '按 K 撤销预约再加工' : ran.reason === 'money' ? '营收不够' : ran.reason === 'potato' ? '仓库土豆不够一批' : ran.reason === 'building' ? '加工厂还在施工' : ran.reason === 'busy' ? '这一批还在加工' : '先建加工厂';
       toast(why);
     } else { toast(`<b>−${fmt(ran.cost)}</b>开始加工`); saveSoon(); }
     paintSheet();
@@ -4120,7 +4130,7 @@ $('sheet').addEventListener('click', e => {
   }
   if (e.target.id === 'mill-del') {
     const gone = removeMill();
-    if (!gone.ok) toast(gone.reason === 'busy' ? '这一批还在加工' : '没有加工厂');
+    if (!gone.ok) toast(gone.reason === 'booked' ? '请先按 K 撤销预约' : gone.reason === 'busy' ? '这一批还在加工' : '没有加工厂');
     else { toast('加工厂已拆除'); saveSoon(); }
     paintSheet();
     return;
@@ -4606,6 +4616,7 @@ let seenLog = 0, shownRev = -1;
 function drainLog() {
   for (; seenLog < log.length; seenLog++) {
     const e = log[seenLog];
+    if (e.type === 'batch') { toast(e.name + ' · 已自动投料　−' + fmt(e.pay)); saveSoon(); continue; }
     if (e.type === 'return') { toast(e.name); saveSoon(); continue; }
     if (e.type !== 'store' && e.type !== 'sale') continue;
     const d = document.createElement('div');
@@ -5503,15 +5514,30 @@ const plotPanel = installPlotPanel({
 paintPause();
 paintRates();
 paintWorldClock();
+const workshop = installWorkshop({
+  clock:runClock, site:millSite, save:saveNow, address:p=>secName(p.bi,p.bj),
+  hold() { setPaused(true); paintPause(); saveSoon(); },
+  refresh() { if(mode==='store'||mode==='deck') paintSheet(); paintKpi(); },
+  rate(value) {
+    runClock();
+    if(value===null) setPaused(!paused);
+    else { setTimeScale(value); setPaused(false); }
+    paintPause(); paintRates(); saveSoon();
+  },
+});
 const freightPanel = installFreight({
   clock:runClock, save:saveNow,
   refresh() { if (mode==='store') paintSheet(); paintKpi(); },
   go(dest) {
+    if (dest==='workshop') { workshop.open(); return; }
     if (dest==='fields') { setMode('look'); plotPanel.toggle(true); }
     else { plotPanel.toggle(false); setMode('store'); }
   },
 });
-function runClock() { clock.tick(performance.now(), economy.timeScale, paused || $('forecast').open || $('freight').open); }
+function runClock() {
+  clock.tick(performance.now(), economy.timeScale, paused || $('forecast').open || $('freight').open);
+  if ($('workshop').open) workshop.observe();
+}
 document.addEventListener('visibilitychange', () => {
   runClock();
   if (document.hidden) saveNow();
@@ -5526,7 +5552,16 @@ function frame(now) {
   R.info.autoReset = false; R.info.reset();   // 统计整帧（含全部后期 pass）的 draw call 与三角形
   frames++; fpsAcc += raw; if (fpsAcc > 0.5) { fpsShow = frames / fpsAcc; frames = 0; fpsAcc = 0; }
   const dt = Math.min(rdt, 0.1); t += dt; U.uTime.value = t;
-  runClock(); poseWorks(); writeFields();
+  runClock();
+  if ($('workshop').open) {
+    workshop.paint(now);
+    paintKpi();
+    freightPanel.paint(now);
+    drainLog();
+    requestAnimationFrame(frame);
+    return;
+  }
+  poseWorks(); writeFields();
   // 镜头
   const ks = camT.d * 0.6 * dt; const s = Math.sin(camT.yaw), c = Math.cos(camT.yaw);
   const pad = keys.w || keys.a || keys.s || keys.d || keys.arrowup || keys.arrowdown || keys.arrowleft || keys.arrowright;
