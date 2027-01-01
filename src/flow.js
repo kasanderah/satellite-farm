@@ -10,7 +10,7 @@ function utilLine(utilities, stub) {
     return `${p ? p.nameZh : id} ${qty}`;
   });
   if (!parts.length) return '';
-  const tail = stub ? '（田面这一笔先不扣，开局营收是 0 仍能播种）' : `共 ${money(utilityCost(utilities))}`;
+  const tail = stub ? '（旧作物示意，这笔水电不扣款）' : `共 ${money(utilityCost(utilities))}`;
   return parts.join(' · ') + ' ' + tail;
 }
 
@@ -53,4 +53,4 @@ const offsetRows = model.offsets.map(o => {
 }).join('');
 
 $('board').innerHTML = model.stages.map(stageHtml).join('')
-  + `<section class="caps"><h2>抵扣上限</h2><ul>${offsetRows}</ul>${notes ? `<ul>${notes}</ul>` : ''}<p class="note">蛋白砖（第三档）这一轮不做。黑水虻仍可养，不画进这条土豆环。</p></section>`;
+  + `<section class="caps"><h2>抵扣上限</h2><ul>${offsetRows}</ul>${notes ? `<ul>${notes}</ul>` : ''}<p class="note">大麦第 43 至 51 个生长日可收获。制成的饲料入自用库存，不能当作麦种。</p></section>`;

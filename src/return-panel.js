@@ -24,7 +24,7 @@ export function returnRoute(mill) {
   const site = vacantNeighbor(mill);
   const free = tanks.find(t => !t.species);
   const feed = cultureFeedPlan('grub');
-  const reason = !stores.peel ? '制粉取得薯皮' : !site || !free ? '无空槽或邻区' :
+  const reason = !site || !free ? '无空槽或邻区' :
     stores.feed + 1e-9 < feed.fromShop ? '商店补饲料' : economy.revenue < feed.utility ? '水电费不足' : '';
   return { site, free, feed, reason };
 }
@@ -34,12 +34,12 @@ export function returnPanel(route, sector) {
   const {tank, ready, site, feed, reason, left} = route;
   const at = site ? sector(site.bi, site.bj) : '';
   const title = tank ? at + '　蛴螬 · ' + (ready ? '可收获' : '剩 ' + left + ' 日') :
-    '薯皮余 ' + stores.peel + ' 份　·　虫粪沙余 ' + stores.frass + ' 份';
+    '饲料 ' + (+stores.feed.toFixed(2)) + ' 份　·　薯皮 ' + stores.peel + ' 份　·　虫粪沙 ' + stores.frass + ' 份';
   const detail = tank ? '蛋白入仓，虫粪沙可在排种时抵底肥' :
     reason ? reason + ' · 也可按 C 到培育层选址' :
     at + ' · 薯皮 ' + feed.peel + ' ＋ 饲料 ' + (+feed.fromShop.toFixed(2)) + ' · 水电 ' + feed.utility + ' · ' + recipe.timeDays + ' 日';
-  const action = tank ? (ready ? '收获入仓' : '培养中') : '送薯皮开槽';
-  const button = tank || stores.peel ? '<button class="sell" id="loop-transfer"' +
+  const action = tank ? (ready ? '收获入仓' : '培养中') : stores.peel ? '送薯皮开槽' : '用饲料开槽';
+  const button = tank || site || stores.peel ? '<button class="sell" id="loop-transfer"' +
     ((tank ? !ready : !!reason) ? ' disabled' : '') + '>' + action + '</button>' : '';
   const back = stores.frass ? '<button class="sell" id="loop-plot">回田排种 ›</button>' : '';
   return '<section id="loop-panel" aria-label="副产物回流"><b>副产物回流</b><div><span>' + title +

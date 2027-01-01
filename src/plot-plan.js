@@ -16,7 +16,7 @@ export function readyToPlant(farm, field, cropId = 'lastika') {
 export function bookBatch(farm, ids, offsets, crop, hire, wallet, pad, inventory, recycle = true) {
   if (hire && (farm.contract || !pad)) return false;
   const cost = hire ? CONTRACT.fee * ids.length : 0;
-  const quote = quoteInputs(ids.length, inventory, recycle);
+  const quote = quoteInputs(ids.length, inventory, recycle, crop);
   if (!(wallet.revenue >= cost + quote.paid)) return false;
   if (!planBatch(farm, ids, offsets, crop)) return false;
   ids.forEach((id, i) => takeInputs(farm.fields.get(id), quote.tickets[i], inventory, wallet));

@@ -418,7 +418,37 @@ function finish(parts, biasUp = true) {
 }
 export function plantGeometry(shape) {
   const P = [];
-  if (shape === 'ear') {          // 麦：一簇细叶 + 3 根麦穗
+  if (shape === 'barley') {
+    // 两根错高的穗轴，长芒从穗尖扇出。叶片、秆和芒共用顶点色。
+    for (let i=0; i<5; i++) P.push(leaf(.064, .72 - .05 * i, .26, 1.26*i, .12+i*.075, .06));
+    for (const sign of [-1,1]) {
+      const x = sign * .08, h = .78 + sign * .045;
+      P.push(leaf(.024,h,.02,0,.02,0,.48,.87).translate(x,0,0));
+      P.push(leaf(.024,h,.02,1.57,.02,0,.48,.87).translate(x,0,0));
+      // 用两排错位的菱形小穗和长芒形成轮廓。共用三角面，不逐粒创建场景对象。
+      const positions = [], tint = [];
+      const tri = (a,b,c,shade) => {
+        positions.push(...a,...b,...c);
+        for (const s of [shade*.72, shade, shade*1.04]) tint.push(s,s,s*.94);
+      };
+      for (let j=0; j<10; j++) {
+        const side = j%2 ? 1 : -1, t = j / 10, y = h + j*.017 - .025;
+        const cx = x + sign * t*t*.103;
+        const width = .051 * (1 - .42*t);
+        const low = [cx,y,0], high = [cx + sign*(.008 + .05*t), y+.061, 0];
+        const p = [cx + side*width + sign*.029*t, y+.049, side*.007];
+        const a = [cx + sign*.014*t, y+.022, -.026], b = [cx + sign*.014*t, y+.022, .026];
+        tri(low,a,p,.96); tri(low,p,b,1.05);
+        tri(a,high,p,1.24); tri(b,p,high,1.12);
+        const tip = [p[0]+side*.065+sign*(.046+.105*t), p[1]+.12+.026*t, side*.042];
+        tri(p,[p[0]-side*.014,p[1]-.012,p[2]-.012],tip,1.24);
+      }
+      const spike = new THREE.BufferGeometry();
+      spike.setAttribute('position', new THREE.Float32BufferAttribute(positions,3));
+      spike.setAttribute('color', new THREE.Float32BufferAttribute(tint,3));
+      P.push(spike);
+    }
+  } else if (shape === 'ear') {          // 麦：一簇细叶 + 3 根麦穗
     for (let i = 0; i < 5; i++) P.push(leaf(0.06, 0.75, 0.18, i * 1.26, 0.18 + (i % 2) * 0.15));
     for (let i = 0; i < 3; i++) { const a = i * 2.1, r = 0.08; P.push(blob(new THREE.CylinderGeometry(0.035, 0.03, 0.2, 5), [1, 1, 1], 0, 1.15).translate(Math.cos(a) * r, 0.88, Math.sin(a) * r)); P.push(leaf(0.015, 0.8, 0.02, a, 0.03, 0, 0.5, 0.9).translate(Math.cos(a) * r * 0.5, 0, Math.sin(a) * r * 0.5)); }
   } else if (shape === 'stalk') { // 玉米/高粱：茎 + 4 片下垂长叶 + 顶穗

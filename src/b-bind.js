@@ -766,7 +766,7 @@ export function plantCrop(f, cropId = 'lastika') {
   if (!farm || !f) return { ok: false, reason: 'field' };
   const unit = farm.fields.get(fieldKey(f));
   if (!unit || unit.inputs || unit.nextCrop) return { ok: false, reason: 'lock' };
-  const quote = quoteInputs(1, stores);
+  const quote = quoteInputs(1, stores, true, cropId);
   if (!(economy.revenue >= quote.paid)) return { ok: false, reason: 'funds' };
   const result = requestPlant(farm, unit.id, cropId);
   if (result.ok) takeInputs(unit, quote.tickets[0], stores, economy);

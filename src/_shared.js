@@ -5,7 +5,7 @@
 import { basalPlan } from './inputs.js';
 import { productById, recipeById, deviceById, shopRows, utilityCost, LOOP_OFFSETS } from './products.js';
 import { supplyOffer } from './supply.js';
-import { lines, millInput, millQuote, takeStock, validMillJob } from './mill.js';
+import { grainBalance, feedLine, lines, millInput, millQuote, takeStock, validMillJob } from './mill.js';
 import { SAVE_VERSION } from './save-contract.js';
 import { fieldShader, PLANT_CROPS, setHarvestSink } from './framework-b.js';
 import { WORLD_MIN_PER_REAL_MIN, DAY_SECONDS } from './world-clock.js';
@@ -2238,11 +2238,29 @@ export function removeMill() {
   const mill = devices.splice(i, 1)[0];
   return { ok: true, mill };
 }
+export function sellSpareGrain() {
+  const { sale, surplus } = grainBalance(warehouse);
+  if (!(surplus > 1e-8) || sale.missing) return null;
+  takeStock(warehouse, sale);
+  economy.revenue += sale.value;
+  const result = { crop: 'feed_barley', name: '大麦余粮', liters: surplus, listPrice: sale.value };
+  log.push({ type: 'sale', pay: sale.value, crop: result.crop, name: result.name, i: null, j: null, t: worldDay });
+  return result;
+}
 export function orderProcess(recipeId = 'starch-mill') {
   const watch = millWatch();
   if (watch.state === 'none') return { ok: false, reason: 'none' };
   if (watch.state === 'build') return { ok: false, reason: 'building', left: watch.left };
   if (watch.state === 'job') return { ok: false, reason: 'busy' };
+  if (recipeId === feedLine.id) {
+    const { input } = grainBalance(warehouse);
+    if (input.missing) return { ok: false, reason: 'feed_barley', missing: input.missing };
+    const util = payUtility(feedLine.utilities, true);
+    if (!util.ok) return util;
+    takeStock(warehouse, input);
+    watch.mill.job = { startedAt: worldDay, doneAt: worldDay + feedLine.timeDays, recipe: recipeId };
+    return { ok: true, doneAt: watch.mill.job.doneAt, cost: util.cost };
+  }
   if (recipeId !== 'starch-mill') {
     const line = lines.find(r => r.id === recipeId);
     if (!line) return { ok: false, reason: 'recipe' };
@@ -2271,6 +2289,12 @@ function settleDevices() {
     if (mill.kind !== 'mill' || !mill.job || worldDay + 1e-9 < mill.job.doneAt) continue;
     const recipe = recipeById(mill.job.recipe || 'starch-mill');
     const [out, peel] = recipe.outputs;
+    if (out.id === 'feed') {
+      stores.feed += out.qty;
+      log.push({ type: 'store', pay: 0, listPrice: 0, crop: 'feed', name: '饲料 ' + out.qty + ' 份', i: null, j: null, t: worldDay });
+      mill.job = null;
+      continue;
+    }
     const product = productById(out.id);
     const lot = {
       id: nextLot++, crop: out.id, name: product.nameZh, kind: out.id,

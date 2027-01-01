@@ -2,6 +2,7 @@
 // 土豆牌价 29701 = round(1.6384 ha × 44000 L/ha × 412 / 1000)，和田块 quote 是同一个数。
 
 export const PRODUCTS = [
+  { id: 'feed_barley', nameZh: '饲料大麦', tier: 1, tag: '原料', sellPrice: 7200, unit: 'L' },
   { id: 'tuber', nameZh: '短季薯', tier: 1, tag: '鲜货', sellPrice: 8000, unit: 'L' },
   { id: 'lastika', nameZh: '拉斯提卡', tier: 1, tag: '原料', sellPrice: 12000, unit: 'L' },
   { id: 'lastika-flour', nameZh: '精制薯粉', tier: 2, tag: '商品', sellPrice: 14200, unit: 'kg' },
@@ -45,6 +46,12 @@ export const LOOP_OFFSETS = {
 export const MILL_BATCH_L = 100;
 export const RECIPES = [
   {
+    id: 'barley-feed', nameZh: '大麦制料', device: 'mill', timeDays: 2,
+    utilities: { water: 40, power: 160 },
+    inputs: [{ id: 'feed_barley', qty: 40 }],
+    outputs: [{ id: 'feed', qty: 4, unit: '份' }],
+  },
+  {
     id: 'lastika-mill', nameZh: '分离制粉', device: 'mill', timeDays: 2,
     utilities: { water: 250, power: 150 },
     inputs: [{ id: 'lastika', qty: MILL_BATCH_L }],
@@ -87,14 +94,14 @@ export const RECIPES = [
     id: 'barley-field',
     nameZh: '饲料大麦一茬',
     device: 'field',
-    timeDays: 57,
-    stub: true,
-    utilities: { water: 24 },
+    timeDays: 51,
+    utilities: {},
     inputs: [
       { id: 'seed_barley', qty: 1 },
       { id: 'fertilizer', qty: 1 },
     ],
-    outputs: [{ id: 'feed_barley', qty: 1, unit: '仓批' }],
+    outputs: [{ id: 'feed_barley', qty: 120, unit: 'L' }],
+    offsets: ['frassToFert'],
   },
   {
     id: 'cabbage-field',

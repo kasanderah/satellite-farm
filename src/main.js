@@ -27,6 +27,7 @@ import { makeColony } from './colony-art.js';
 import { installPlotPanel } from './plot-panel.js';
 import { supplyWatch, deliverSupply } from './_shared.js';
 import { supplyPanel, updateSupply } from './supply-panel.js';
+import { sellSpareGrain } from './_shared.js';
 import { quoteInputs } from './inputs.js';
 import { returnRoute, returnPanel } from './return-panel.js';
 import { millPanel, updateMillPanel } from './mill-panel.js';
@@ -108,6 +109,9 @@ const U = {
   uBKnot3: { value: C('#787c32') },
   uBStop: { value: new THREE.Vector4(2, 8, 12, 12) },
   uBCover: { value: new THREE.Vector4(0.16, 0.42, 0.72, 0.95) },
+  uBarley: { value: CROPS.findIndex(c => c.id === 'feed_barley') },
+  uGrainKnots: { value: Array.from({length:4}, () => new THREE.Vector4()) },
+  uGrainStop: { value: new THREE.Vector3() },
   uTuber: { value: CROPS.findIndex(c => c.id === 'tuber') },
   uTKnots: { value: Array.from({length:4}, () => new THREE.Vector4()) },
   uTStop: { value: new THREE.Vector3() },
@@ -206,6 +210,8 @@ function syncPotatoPaint() {
 const B_STAGE_GLSL = `
 uniform vec3 uBKnot0, uBKnot1, uBKnot2, uBKnot3, uBRot;
 uniform vec4 uBStop, uBCover;
+uniform vec4 uGrainKnots[4];
+uniform vec3 uGrainStop;
 uniform vec4 uTKnots[4];
 uniform vec3 uTStop;
 vec3 bStageColor(float age) {
@@ -220,9 +226,15 @@ float bStageCover(float age) {
   if (a <= uBStop.y) return mix(uBCover.y, uBCover.z, (a - uBStop.x) / max(uBStop.y - uBStop.x, 1e-4));
   return mix(uBCover.z, uBCover.w, (a - uBStop.y) / max(uBStop.z - uBStop.y, 1e-4));
 }
-// 使用各自的阶段色阶和冠层覆盖率。g 在两种作物中都是归一化的生长进度。
+// 使用各自的阶段色阶和冠层覆盖率。g 是归一化的生长进度。
 vec4 stageSample(float id, float g) {
   float f = clamp((g - 2.0) / 3.0, 0.0, 1.0);
+  if (isBarley(id)) {
+    float a = f * uGrainStop.z;
+    if (a <= uGrainStop.x) return mix(uGrainKnots[0], uGrainKnots[1], a / max(uGrainStop.x, 1e-4));
+    if (a <= uGrainStop.y) return mix(uGrainKnots[1], uGrainKnots[2], (a - uGrainStop.x) / max(uGrainStop.y - uGrainStop.x, 1e-4));
+    return mix(uGrainKnots[2], uGrainKnots[3], (a - uGrainStop.y) / max(uGrainStop.z - uGrainStop.y, 1e-4));
+  }
   if (!isTuber(id)) {
     float age = f * uBStop.z;
     return vec4(bStageColor(age), bStageCover(age));
@@ -234,6 +246,12 @@ vec4 stageSample(float id, float g) {
 }
 `;
 function syncLastikaPaint() {
+  const grain = stageDisplayStops(PLANT_CROPS.feed_barley);
+  U.uGrainStop.value.fromArray(grain.stops);
+  grain.colors.forEach((hex,i) => {
+    const c = C(hex);
+    U.uGrainKnots.value[i].set(c.r,c.g,c.b,grain.covers[i]);
+  });
   const tuber = PLANT_CROPS.tuber;
   const short = stageDisplayStops(tuber);
   U.uTStop.value.fromArray(short.stops);
@@ -1178,7 +1196,7 @@ vec3 wallAlbedo(){
 })();
 
 // ---------------- 近景单株（只在镜头附近的窗口里实例化；生长 / 收割由着色器读田块纹理决定） ----------------
-const SHAPES = ['ear', 'stalk', 'bush', 'tuft', 'rosette', 'tuber', 'stubble'];
+const SHAPES = ['ear', 'stalk', 'bush', 'tuft', 'rosette', 'tuber', 'barley', 'stubble'];
 const PLANT_CAP = 60000;
 function plantPatch(s, depth, stub) {
   Object.assign(s.uniforms, U);
@@ -1197,7 +1215,8 @@ ${FARM}
 uniform float uTime, uCutOn, uPotOn; uniform vec4 uPlantWin, uCut; uniform vec3 uBYoung, uBRipe, uBStraw;
 ${B_STAGE_GLSL}
 uniform sampler2D uPotTint;
-varying vec3 vCropCol;`).replace('#include <begin_vertex>', `#include <begin_vertex>
+varying vec3 vCropCol;
+varying float vGrainLight;`).replace('#include <begin_vertex>', `#include <begin_vertex>
   vec4 io = modelMatrix * instanceMatrix * vec4(0., 0., 0., 1.);
   ivec2 fij; vec2 loc, bl; int kind = farmCell(io.xz, fij, loc, bl);
   float sc = 0.; int c = 0; float gg = 0.; vec4 d = vec4(0.); float stage = 0.; float speck = 0.; vec2 uv = vec2(0.);
@@ -1257,6 +1276,12 @@ varying vec3 vCropCol;`).replace('#include <begin_vertex>', `#include <begin_ver
   vCropCol = bPlant
     ? (visCol >= 7.5 ? uBRot : (strawCol ? ${strawTint} : stageCol))
     : mix(uCropYoung[c], uCropRipe[c], smoothstep(0.45, 1.0, gg));
+  vGrainLight = 0.;
+  if (isBarley(d.r) && !strawCol) {
+    vGrainLight = .065 + .18 * smoothstep(.34, .97, position.y);
+    float gold = smoothstep(3.5, 4.6, visCol);
+    vCropCol *= mix(vec3(.71,.85,.62),vec3(1.23,1.14,1.03),smoothstep(.63,.87,position.y) * gold);
+  }
   if (bPlant && d.b <= -5.0 && d.b > -6.02) {
     float stageAmtP = clamp(-d.b - 5.0, 0.0, 1.0);
     float fromG = fract(d.a) * 100.0;
@@ -1278,7 +1303,8 @@ varying vec3 vCropCol;`).replace('#include <begin_vertex>', `#include <begin_ver
   }
   ${sway}`)
     .replace('#include <project_vertex>', CURVE_PROJECT);
-  if (!depth) s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vCropCol;')
+  if (!depth) s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vCropCol; varying float vGrainLight; uniform float uNight;')
+    .replace('#include <opaque_fragment>', 'outgoingLight += diffuseColor.rgb * vGrainLight * (1.0 - .92 * uNight);\n#include <opaque_fragment>')
     .replace('#include <color_fragment>', '#include <color_fragment>\n diffuseColor.rgb *= vCropCol * 1.08; { float lm = dot(diffuseColor.rgb, vec3(0.2126, 0.7152, 0.0722)); diffuseColor.rgb = max(mix(vec3(lm), diffuseColor.rgb, 1.15), 0.); }');
 }
 MAT.crop.onBeforeCompile = s => plantPatch(s, false, false);
@@ -1340,7 +1366,8 @@ function rebuildPlants(cx, cz, W) {
     const xa = Math.max(f.x0, cx - W), xb = Math.min(f.x0 + L.FIELD, cx + W), za = Math.max(f.z0, cz - W), zb = Math.min(f.z0 + L.FIELD, cz + W);
     if (xa >= xb || za >= zb) continue;
     for (const shape of shapes) {
-      const drawShape = bActive && cropId === 'tuber' && shape !== 'stubble' ? 'tuber' : shape;
+      const drawShape = !bActive || shape === 'stubble' ? shape :
+        cropId === 'feed_barley' ? 'barley' : cropId === 'tuber' ? 'tuber' : shape;
       const cr = bActive
         ? { id: cropId || 'lastika', shape: drawShape, tex: vis.tex, row: vis.row, along: vis.along }
         : CROPS[f.crop];
@@ -1383,7 +1410,7 @@ function rebuildPlants(cx, cz, W) {
           const rowAng = f.dir === 0 ? 0 : Math.PI / 2;
           const scv = shape === 'stubble' ? 1 : s;
           const scy = shape === 'stubble' ? 1 : s * yj;
-          const ang = drawShape === 'tuber' ? rowAng + (hr() - .5) * .68 : bWhole ? rowAng : hr() * 6.283;
+          const ang = drawShape === 'barley' ? rowAng + (hr() - .5) * 1.35 : drawShape === 'tuber' ? rowAng + (hr() - .5) * .68 : bWhole ? rowAng : hr() * 6.283;
           tmpM.compose(tmpP.set(x, 0, z), tmpQ.setFromAxisAngle(UP, ang), tmpS.set(scv, scy, scv));
           im.setMatrixAt(n, tmpM);
           if (shape === 'stubble') im.instanceColor.setXYZ(n, 1, 0.94, 0.72);
@@ -2942,7 +2969,7 @@ function paintContext() {
       return head + Object.values(PREP_RECIPES).map(recipe => `<button type="button" class="sub" data-recipe="${recipe.id}"${tipAttr(recipe.tip)}><b>${recipe.targetName}</b><small>${recipe.steps.length} 趟</small></button>`).join('');
     }
     if (it.id === 'plant' && open) {
-      return head + Object.values(PLANT_CROPS).map(crop => `<button type="button" class="sub" data-crop="${crop.id}"${tipAttr(crop.tip)}><b>${crop.name}${materialPrice()}</b></button>`).join('');
+      return head + Object.values(PLANT_CROPS).map(crop => `<button type="button" class="sub" data-crop="${crop.id}"${tipAttr(crop.tip)}><b>${crop.name}${materialPrice(1, crop.id)}</b></button>`).join('');
     }
     return head;
   }).join('');
@@ -3101,18 +3128,18 @@ function readPlanFlags(root) {
 function planOpts() {
   return { cycle: planCycle, autoBuy: planBuy };
 }
-function materialPrice(n = 1) {
-  const { paid } = quoteInputs(n, stores);
+function materialPrice(n = 1, cropId = 'lastika') {
+  const { paid } = quoteInputs(n, stores, true, cropId);
   return paid ? ' −' + fmt(paid) : ' · 用库存';
 }
 function planCropButtons(disabled) {
-  return Object.values(PLANT_CROPS).map(c => `<button type="button" class="sell" data-plan="${c.id}"${disabled ? ' disabled' : ''}>${c.name}${materialPrice(pickedFields.size)}</button>`).join('');
+  return Object.values(PLANT_CROPS).map(c => `<button type="button" class="sell" data-plan="${c.id}"${disabled ? ' disabled' : ''}>${c.name}${materialPrice(pickedFields.size, c.id)}</button>`).join('');
 }
 function planTicks() {
-  return '<p class="note">先整地，清地的目标是一般田地。再选作物。播种做完才开始生长。这一季不扣种薯。</p>';
+  return '<p class="note">先整地，清地的目标是一般田地。再选作物。播种做完才开始生长。按可播种的单元扣种料和底肥，所列补购金额按全选估算。</p>';
 }
 function plantWhy(reason) {
-  if (reason === 'funds') return '营收不够补购种薯和底肥';
+  if (reason === 'funds') return '营收不够补购种料和底肥';
   if (reason === 'machine') return '缺少可执行任务的机械';
   if (reason === 'ground') return '要先整地。清地的目标是一般田地。';
   if (reason === 'lock') return '这块田还在作业';
@@ -3175,7 +3202,7 @@ function paintSubbar() {
     syncTip();
     return;
   }
-  host.innerHTML = Object.values(PLANT_CROPS).map(crop => `<button type="button" data-crop="${crop.id}"${tipAttr(crop.tip)}><b>${crop.name}${materialPrice()}</b></button>`).join('');
+  host.innerHTML = Object.values(PLANT_CROPS).map(crop => `<button type="button" data-crop="${crop.id}"${tipAttr(crop.tip)}><b>${crop.name}${materialPrice(1, crop.id)}</b></button>`).join('');
   syncTip();
 }
 function closeSubTool() {
@@ -3781,7 +3808,7 @@ function paintSheet() {
       : `<p class="note">${d.yieldNote}</p>`;
     const live = PLANT_CROPS[d.id];
     const head = live
-      ? `<div class="who"><b>${live.name}</b><span>生长 ${live.growDays} 世界日 · 标准产量 ${live.yieldBase} L</span></div><p class="note">${d.id === 'tuber' ? '短周期，培土提高品质。仓库可按期交付鲜薯补给或直接出售。' : '追肥增产，培土提质。可制粉、冻干或直售。'}按 G 在田间图排种。</p>`
+      ? `<div class="who"><b>${live.name}</b><span>生长 ${live.growDays} 世界日 · 标准产量 ${live.yieldBase} L</span></div><p class="note">${d.id === 'feed_barley' ? live.tip : d.id === 'tuber' ? '短周期，培土提高品质。仓库可按期交付鲜薯补给或直接出售。' : '追肥增产，培土提质。可制粉、冻干或直售。'}按 G 在田间图排种。</p>`
       : d.plantable
       ? `<div class="who"><b>${d.name}</b><span>${d.analog} · ${d.days} 日</span></div><p class="note">${d.yieldNote}</p>${stages}`
       : `<div class="who"><b>${d.name}</b><span>${d.analog} · 参考 ${d.days} 日</span></div><p class="note">${d.yieldNote}</p>`;
@@ -4027,7 +4054,7 @@ $('sheet').addEventListener('click', e => {
     if (!route || route.reason || (route.tank && !route.ready)) return;
     const done = route.tank ? harvestCulture(route.tank.id) : startCulture(route.free.id, 'grub', route.site);
     if (done.ok) {
-      toast(route.tank ? '蛴螬入仓 · 虫粪沙可用于下季底肥' : '薯皮已送至 ' + secName(route.site.bi, route.site.bj));
+      toast(route.tank ? '蛴螬入仓 · 虫粪沙可用于下季底肥' : (done.peel ? '薯皮和饲料已送至 ' : '饲料已送至 ') + secName(route.site.bi, route.site.bj));
       syncCultureArt();
       placeTanks();
       saveNow();
@@ -4044,6 +4071,16 @@ $('sheet').addEventListener('click', e => {
       toast('<b>−' + fmt(built.cost) + '</b>培育层加工厂开工');
       saveNow();
     } else toast(built.reason === 'grub' ? '本地块已有培养槽，请改选其他地块' : '无法建厂，请检查营收和选址');
+    paintSheet();
+    paintKpi();
+    return;
+  }
+  if (e.target.id === 'grain-sell') {
+    const sold = sellSpareGrain();
+    if (sold) {
+      saveNow();
+      toast('余粮已售 · ＋' + fmt(sold.listPrice) + ' · 保留一批制料');
+    }
     paintSheet();
     paintKpi();
     return;
@@ -5424,7 +5461,7 @@ const plotPanel = installPlotPanel({
     camT.d = Math.min(780, Math.max(220, camT.d));
   },
   inspect(service) {
-    const before = { x:camT.x, z:camT.z, d:camT.d, yaw:camT.yaw, pOff:camT.pOff };
+    const before = { x:camT.x, z:camT.z, d:camT.d, yaw:camT.yaw, pOff:camT.pOff, lookUp:camT.lookUp, fovAdd:camT.fovAdd };
     holdCamera();
     camLock = false;
     lockFocus = null;
@@ -5435,6 +5472,9 @@ const plotPanel = installPlotPanel({
     const shift = Math.min(.24, 170 / innerWidth) * 24;
     Object.assign(camT, { x:service.x + Math.cos(yaw)*shift, z:service.z - Math.sin(yaw)*shift,
       d:Math.max(26, 36 - innerWidth / 140), yaw, pOff:-0.06 });
+    if (service.barley) Object.assign(camT, {
+      x:service.x, z:service.z, d:7.2, yaw:-1.40, pOff:-.31, lookUp:6.5, fovAdd:4,
+    });
     document.body.classList.add('contract-view');
     return () => {
       document.body.classList.remove('contract-view');
@@ -5656,7 +5696,7 @@ function frame(now) {
   dustGeo.attributes.position.needsUpdate = true; dustGeo.attributes.life.needsUpdate = true;
   // 后期参数随缩放变化
   if (!NOPOST) {
-    const tilt = Math.max(0, Math.min(1, (130 - d) / 80));
+    const tilt = Math.max(0, Math.min(1, (130 - d) / 80)) * (d < 14 ? .3 : 1);
     tiltH.enabled = tiltV.enabled = tilt > 0.02;
     tiltH.uniforms.h.value = 2.2 * tilt / innerWidth; tiltV.uniforms.v.value = 2.2 * tilt / innerHeight;
     gtao.updateGtaoMaterial({ radius: Math.min(30, Math.max(1.5, d * 0.045)) });

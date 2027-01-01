@@ -1,5 +1,5 @@
 import { MILL_BATCH_L, productById, recipeById } from './products.js';
-import { lines, millInput, millQuote } from './mill.js';
+import { feedLine, grainLot, grainBalance, lines, millInput, millQuote } from './mill.js';
 
 const fmt = n => Math.round(n).toLocaleString('en-US');
 const signed = n => (n > 0 ? '+' : '') + fmt(n);
@@ -12,6 +12,32 @@ function equipment(dry) {
     : '<path d="M9 11h31v14L28 35v6h-7v-6L9 25zM9 23h31M14 10V6h21v4M14 30v11m21-11v11M24 6v19m-7-6h14"/>';
   return '<svg viewBox="0 0 50 48" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.3">' +
     '<path opacity=".4" d="M2 9V2h7m32 0h7v7M2 39v7h7m32 0h7v-7M2 24h46"/>' + body + '</svg>';
+}
+
+// 只在有原粮或制料工单时展开，仓库没有大麦时仍保留薯类的操作位置。
+function grainPanel(watch, lots, cash) {
+  const q = grainBalance(lots);
+  if (!q.total && watch.mill?.job?.recipe !== feedLine.id) return '';
+  const enabled = watch.state === 'ready' && !q.input.missing && cash >= q.cost;
+  const heads = Array.from({length:5},(_,i) => {
+    const y = 13 + 4 * i;
+    return '<path d="M20 ' + y + 'l-7-5q0 6 7 8m0-3 7-5q0 6-7 8"/>';
+  }).join('');
+  const price = q.input.missing ? '还缺 ' + Math.ceil(q.input.missing * 100) / 100 + ' L' :
+    '抵采购 ' + fmt(q.value) + ' · 比卖粮再买料省 ' + fmt(q.gain);
+  const sale = q.surplus > 1e-8 ? '<button id="grain-sell" class="sell">留 ' + grainLot + ' L，卖余粮 ＋' + fmt(q.sale.value) + '</button>' : '';
+  const button = watch.state === 'job' ? '厂内加工中' : watch.state === 'build' ? '建厂中' :
+    watch.state === 'none' ? '需先建厂' : q.input.missing ? '待备粮' : cash < q.cost ? '营收不足' : '制料一批';
+  return `<section id="grain-panel">
+    <svg viewBox="0 0 52 48" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round">
+      <path d="M3 9V3h7m32 0h7v6M3 39v6h7m32 0h7v-6M20 39V6M13 8l-2-4m16 4 2-4"/>${heads}
+      <path d="M32 17h12l-2 7-3 3v3h-3v-3l-3-3zM31 34h13v5H31z" />
+    </svg>
+    <div><b>大麦制料　原粮 ${+q.total.toFixed(2)} L</b>
+      <small>${grainLot} L → 饲料 ${q.portions} 份　·　${feedLine.timeDays} 日　·　水电 ${fmt(q.cost)}</small>
+      <small id="grain-value">${price}</small></div>
+    <div class="grain-actions">${sale}<button class="sell" data-process="${feedLine.id}"${enabled ? '' : ' disabled'}>${button}</button></div>
+  </section>`;
 }
 
 export function millPanel(watch, lots, cash, peel, address) {
@@ -37,9 +63,10 @@ export function millPanel(watch, lots, cash, peel, address) {
   return `<section id="mill-panel" data-state="${watch.state}">
     <div class="mill-head"><b>培育层加工厂</b><span>薯皮 ${Math.round(peel * 10) / 10} 份</span>${build}<span id="mill-state"></span></div>
     <div id="mill-track" hidden><i></i></div>
+    ${grainPanel(watch, lots, cash)}
     <div class="mill-material">拉斯提卡　每批 ${MILL_BATCH_L} L　·　先到先用　·　${stock}</div>
     <div class="mill-options">${actions}</div>
-    <p class="note">两条工艺共用一座厂。差价已扣水电，未摊建厂费。成品入仓后可出售。</p>
+    <p class="note">三条工艺共用一座厂。差价已扣水电，未摊建厂费。饲料自用，薯粉和口粮可出售。</p>
   </section>`;
 }
 

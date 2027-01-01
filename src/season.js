@@ -4,10 +4,11 @@ import { JOBS, PLANT_CROPS, PREP_RECIPES, requestPrep, setNextCrop } from './fra
 import { validReceipt } from './inputs.js';
 import { CONTRACT, makeContractRig } from './contract.js';
 
-export const SAVE_KEY = 'ringsheaf.gpt.parallel.farm.v6';
-export const PREVIOUS_SAVE = 'ringsheaf.gpt.parallel.farm.v5';
+export const SAVE_KEY = 'ringsheaf.gpt.parallel.farm.v7';
+export const PREVIOUS_SAVE = 'ringsheaf.gpt.parallel.farm.v6';
 export function readFarmSave(storage) {
-  return storage.getItem(SAVE_KEY) ?? storage.getItem(PREVIOUS_SAVE) ?? storage.getItem('ringsheaf.gpt.parallel.farm.v4') ??
+  return storage.getItem(SAVE_KEY) ?? storage.getItem(PREVIOUS_SAVE) ?? storage.getItem('ringsheaf.gpt.parallel.farm.v5') ??
+    storage.getItem('ringsheaf.gpt.parallel.farm.v4') ??
     storage.getItem('ringsheaf.gpt.parallel.farm.v3') ?? storage.getItem('ringsheaf.gpt.parallel.farm.v2') ?? storage.getItem('ringsheaf.gpt.parallel.farm.v1');
 }
 
@@ -61,8 +62,8 @@ export function validSeason(s) {
   } else if (machines.has(CONTRACT.id)) return false;
   if (ids.size !== s.fields.length || machines.size !== s.machines.length) return false;
   for (const f of s.fields) {
-    if (f.inputs != null && (!validReceipt(f.inputs) || !(f.defer || f.prep || f.plant || f.nextCrop))) return false;
-    if (f.lastSeason?.inputs != null && !validReceipt(f.lastSeason.inputs)) return false;
+    if (f.inputs != null && (!validReceipt(f.inputs, f.plant?.cropId ?? f.defer?.cropId ?? f.nextCrop) || !(f.defer || f.prep || f.plant || f.nextCrop))) return false;
+    if (f.lastSeason?.inputs != null && !validReceipt(f.lastSeason.inputs, f.lastSeason.crop)) return false;
     if (f.serviceFee != null && (!s.contract || f.serviceFee !== CONTRACT.fee || !(f.defer || f.prep || f.plant || f.nextCrop))) return false;
     if (!Number.isFinite(f.soil?.moisture) || !Number.isFinite(f.soil.day)) return false;
     if (f.defer && !Object.hasOwn(PLANT_CROPS, f.defer.cropId ?? 'lastika')) return false;

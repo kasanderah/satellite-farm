@@ -1,6 +1,6 @@
 import { PLANT_CROPS } from './framework-b.js';
 import { quoteInputs } from './inputs.js';
-import { economy, stores } from './_shared.js';
+import { economy, stores, L } from './_shared.js';
 import { openForecast } from './forecast-panel.js';
 import { GAP_DAYS } from './plot-plan.js';
 import { CONTRACT } from './contract.js';
@@ -16,7 +16,7 @@ export function installPlotPanel({ group, current, visit, save, notify, canShow,
   const opener = $('plot-toggle');
   const draft = new Set();
   const spot = $('plot-spot');
-  let armed = false, restore = null;
+  let armed = false, restore = null, watching = null;
   function stopInspection() {
     armed = false;
     restore?.();
@@ -92,7 +92,7 @@ export function installPlotPanel({ group, current, visit, save, notify, canShow,
       button.setAttribute('aria-pressed', String(rank >= 0));
       button.disabled = r.tone === 'off';
       const planted = result ? r.record?.crop : r.cropId;
-      const mark = (planted === 'tuber' ? ' 薯' : planted === 'lastika' ? ' 拉' : '') + ((result ? r.record?.serviceFee : r.serviceFee) ? ' 代' : '');
+      const mark = (planted === 'feed_barley' ? ' 麦' : planted === 'tuber' ? ' 薯' : planted === 'lastika' ? ' 拉' : '') + ((result ? r.record?.serviceFee : r.serviceFee) ? ' 代' : '');
       button.children[0].textContent = number(i + 1) + (rank >= 0 && !result ? '  /  +' + (rank + 1) : mark);
       button.children[1].textContent = text;
       button.children[2].style.width = Math.round(100 * Math.max(0, Math.min(1, value || 0))) + '%';
@@ -108,9 +108,27 @@ export function installPlotPanel({ group, current, visit, save, notify, canShow,
     $('plot-result').textContent = '各单元最近一季   /   已收 ' + completed + '   ·   失收 ' + losses + '   ·   ' + fmt(liters) + ' L';
     $('plot-drop').hidden = !detail?.deferred;
     const service = activeContract();
-    if (!service || (restore && !timing.paused)) stopInspection();
-    $('plot-service').hidden = !service;
-    if (service) {
+    const grain = !service && detail?.cropId === 'feed_barley' && !detail.ready &&
+      !['harvested', 'rot'].includes(selected.bUnit?.look);
+    const targetKey = service ? 'contract' : grain ? detail.id : null;
+    if (watching !== targetKey || (restore && !timing.paused)) stopInspection();
+    watching = targetKey;
+    $('plot-service').hidden = !targetKey;
+    if (grain) {
+      const unit = selected.bUnit;
+      const age = unit.age || 0;
+      const ripe = age >= 39;
+      if (armed && ripe && !$('forecast').open && !document.hidden) {
+        armed = false;
+        restore = inspect({ barley:true, x:selected.x0 + L.FIELD / 2, z:selected.z0 + L.FIELD / 2, ang:0 });
+      }
+      spot.title = '保持选中这块田，到第 39 个生长日暂停并拉近看麦穗';
+      spot.disabled = false;
+      spot.textContent = restore ? '回到田间' : armed ? '取消暂停' : ripe ? '近看麦穗' : '穗黄时暂停';
+      spot.setAttribute('aria-pressed', String(armed || !!restore));
+      $('plot-fleet').textContent = number(idx + 1) + ' 号 · 饲料大麦 · ' + (unit.timed ? '生长 ' + Math.floor(age) + ' 日' : '待出苗');
+    } else if (service) {
+      spot.title = '保持田间图打开，专机开始收割时自动暂停并拉近镜头';
       const target = rows.findIndex(r => r.id === service.fieldId);
       if (armed && service.cutting && !$('forecast').open && !document.hidden) {
         armed = false;
@@ -144,13 +162,15 @@ export function installPlotPanel({ group, current, visit, save, notify, canShow,
       const progress = Number.isFinite(report.topdress) ? '追肥 ' + Math.round(100 * report.topdress) + '%　' : '';
       detailLine.textContent = progress + '基础 ' + fmt(report.baseLiters) + ' L　增产 ' + fmt(report.liters - report.baseLiters) + ' L';
     }
-    const quote = quoteInputs(draft.size, stores);
+    const quote = quoteInputs(draft.size, stores, true, cropId);
     const missing = Math.max(0, quote.paid - economy.revenue);
     $('plot-submit').disabled = !draft.size || !!missing;
     $('plot-forecast').disabled = !draft.size;
     $('plot-submit').textContent = missing ? '还差 ' + fmt(missing) : '排种' + crop.name + '  /  ' + draft.size + (quote.paid ? '　−' + fmt(quote.paid) : '');
-    $('plot-hint').textContent = draft.size ? (spaced ? '错峰' : '并行') + ' · 补购种薯 ' + quote.buySeed + ' / 底肥 ' + quote.buyFert +
-      (quote.frass ? ' · 用虫粪沙 ' + quote.frass : '') + (missing ? ' · 可减少单元再试' : '') : cropId === 'tuber'
+    $('plot-hint').textContent = draft.size ? (spaced ? '错峰' : '并行') + ' · 补购' + quote.seedName + ' ' + quote.buySeed + ' / 底肥 ' + quote.buyFert +
+      (quote.frass ? ' · 用虫粪沙 ' + quote.frass : '') + (missing ? ' · 可减少单元再试' : '') : cropId === 'feed_barley'
+      ? '生长第 43–51 日收割 · 可直售或留粮制料'
+      : cropId === 'tuber'
       ? '生长 ' + crop.growDays + ' 日 · 培土提质 · 可交鲜薯补给' + (spaced ? ' · 隔 ' + GAP_DAYS + ' 日' : '')
       : spaced
       ? '按点选顺序，每隔 ' + GAP_DAYS + ' 世界日开工，留出养护时间。'
@@ -177,7 +197,7 @@ export function installPlotPanel({ group, current, visit, save, notify, canShow,
   };
   function submit(batch, plan, expected, hire = false, recycle = true) {
     if (!batch.length) return;
-    const quote = quoteInputs(batch.length, stores, recycle);
+    const quote = quoteInputs(batch.length, stores, recycle, cropId);
     if (submitPlot(batch, plan, expected, cropId, hire, recycle)) {
       draft.clear();
       layer = 'work';

@@ -37,9 +37,10 @@ uniform vec4 uCropP[NCROP];        // x 株高 / y 行距 / z 纹理类型 / w �
 uniform vec3 uCropRipe[NCROP];
 uniform vec3 uCropYoung[NCROP];
 uniform vec3 uCropStub[NCROP];
-uniform float uBCrop, uTuber;
+uniform float uBCrop, uTuber, uBarley;
+bool isBarley(float id) { return abs(id-uBarley) < 0.25; }
 bool isTuber(float id) { return abs(id-uTuber) < 0.25; }
-bool isFarmCrop(float id) { return abs(id-uBCrop) < 0.25 || isTuber(id); }
+bool isFarmCrop(float id) { return abs(id-uBCrop) < 0.25 || isTuber(id) || isBarley(id); }
 // kind: 0 环壁下的检修带 / 1 田间路 / 2 主干走廊 / 3 田块 / 4 中枢硬化场地
 const vec3 CRATERS[${CRATERS.length}] = vec3[](${CRATERS.map(c => `vec3(${c.map(v => v.toFixed(1)).join(',')})`).join(',')});
 float craterD(vec2 p, out vec3 cr){ float best = 1e9; for (int i = 0; i < ${CRATERS.length}; i++){ float d = length(p - CRATERS[i].xy) / CRATERS[i].z; if (d < best){ best = d; cr = CRATERS[i]; } }

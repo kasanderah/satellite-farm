@@ -642,7 +642,8 @@ test('the potato loop reads prices from the product table and closes peel and fr
   assert.equal(LOOP_OFFSETS.peelToFeed.maxFraction, 0.4);
   assert.equal(LOOP_OFFSETS.frassToFert.maxFraction, 0.5);
   const flow = flowModel();
-  assert.deepEqual(flow.stages.map(s => s.id), ['lastika-mill', 'lastika-dry', 'potato-field', 'soy-field', 'barley-field', 'cabbage-field', 'starch-mill', 'grub-culture']);
+  assert.deepEqual(flow.stages.map(s => s.id), ['barley-feed', 'lastika-mill', 'lastika-dry', 'potato-field', 'soy-field', 'barley-field', 'cabbage-field', 'starch-mill', 'grub-culture']);
+  assert.equal(flow.stages.find(s => s.id === 'barley-feed').outputs[0].id,'feed');
   assert.ok(flow.stages.find(s => s.id === 'starch-mill').outputs.some(o => o.id === 'peel'));
   assert.ok(flow.offsets.some(o => o.id === 'peelToFeed'));
   assert.equal(flow.products.some(p => p.id === 'bsf'), false);

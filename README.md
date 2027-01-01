@@ -2,6 +2,13 @@
 
 环穗 (Ringsheaf) is a browser farm on the inner surface of a colony ring. This slice is one person's plot on the test satellite 农神VIII: about 3.9 km along the ring by the full width of the band. 农神VIII is the satellite, not the title of the game. The rest of the ring is a frozen neighbor backdrop, so the curl, the walls, and the parent planet still read the way the v3.1 art sample does. Nothing here is multiplayer. Your farm is one JSON document that can later be saved or handed over as a neighbor snapshot.
 
+## 平行版 v6.44-gpt.8 · 留一批麦
+
+- G 田间图新增饲料大麦。用大麦种子，和薯类共用底肥。按点选顺序锁库存，撤回时种子按品种退。只买缺少的部分，原粮不作种。预计入仓日及可制料批数可在排种前查看。
+- 先选 05 号种大麦，点 480× 和「穗黄时暂停」，保持选中并打开田间图。第 39 个生长日可看近景。镜头预约只在本次田间图有效。已有代收任务时优先观察代收机。分蘖、灌浆、待收三个阶段分别由三段冠层色阶表示，植株是程序生成的错高穗轴、长芒与叶片。
+- 一般田标准 120 L。播完后第 43 至 51 日可开工收割。选择「留 40 L，卖余粮」会出售全仓超出一批的大麦。仓库按入仓顺序跨批取料，40 L 制 4 份自用饲料，用时 2 世界日，水电 200。与制粉、冻干共用工位。原粮直售 2,400，买同量饲料 3,200，需要饲料时，单批自制节省 600，未摊建厂费。无薯皮也能在有空位时从仓库用全额饲料开槽。
+- 保留现有地面机队和收获入仓简化，未分别实现谷物割台或侧卸。新存档独立写入 v7，兼容同源旧档 v6 至 v1。新增 `test/barley.test.mjs` 与 `node tools/barley-check.mjs`，涵盖推演、录入和退回麦种、穗黄暂停、收割、卖余粮、制料、读档及蛋白入仓。
+
 ## 平行版 v6.43-gpt.7 · 下一季的底肥
 
 - G 打开田间图，选地后进入排种推演。上方可核对种薯和底肥的库存用量、商店补购量、虫粪沙抵扣和付后余额。下单时预留种薯和底肥，按点选顺序分配到各格。商店按缺口比例结算，代收另收费。单格试种、手动播种采用相同的备料规则。

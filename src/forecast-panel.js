@@ -1,5 +1,6 @@
 import { PLANT_CROPS } from './framework-b.js';
 import { CONTRACT, contractDelta } from './contract.js';
+import { feedBatches, feedLine, grainLot } from './mill.js';
 import { quoteInputs } from './inputs.js';
 import { economy, stores, supplyWatch } from './_shared.js';
 import { SUPPLY, supplyArrival } from './supply.js';
@@ -16,19 +17,21 @@ export function openForecast(meshes, numbers, gap, speed, commit, clock, cropId 
   if (dialog.open || !meshes.length) return;
   const ids = meshes.map(fieldKey);
   clock();
-  const plain = quoteInputs(ids.length, stores, false);
+  const plain = quoteInputs(ids.length, stores, false, cropId);
   let source, extra, quote, shortfall;
   let recycle = true;
   const fee = ids.length * CONTRACT.fee;
   const busy = activeContract();
   let hire = false;
   const short = cropId === 'tuber';
+  const barley = cropId === 'feed_barley';
   const offer = short ? supplyWatch() : null;
   const goal = short ? 'grade' : 'total';
   const bestButton = $('fc-best');
   bestButton.textContent = short ? '保产选优质' : '选总量最高';
   bestButton.title = short ? '先选总产量最高的方案，再按每升平均品质挑选' : '先看本批入仓量，同产量选更早收拾完的一组';
-  $('fc-care').textContent = short ? '入仓日' : '追肥';
+  $('fc-quality').textContent = barley ? '制料' : '品质';
+  $('fc-care').textContent = short || barley ? '入仓日' : '追肥';
   dialog.classList.toggle('short-season', short);
   let own = new Map(), outsourced = new Map();
   let memo = own;
@@ -44,7 +47,9 @@ export function openForecast(meshes, numbers, gap, speed, commit, clock, cropId 
   const choices = $('fc-choices');
   const multi = ids.length > 1;
   choices.hidden = !multi;
-  $('fc-explain').textContent = short
+  $('fc-explain').textContent = barley
+    ? '第 43–51 个生长日可收。每 ' + grainLot + ' L 麦粒可制 ' + feedLine.outputs[0].qty + ' 份饲料。仓库可跨格凑批，制料占用加工厂 ' + feedLine.timeDays + ' 日。'
+    : short
     ? '从现在起算，虚线为本期截止日。补给每 ' + SUPPLY.days + ' 日收一次，优质加价。需在仓库手动交付，未交的薯可以留到下期。'
     : (multi ? '短条青色部分为养护增产。日均按现在到收拾完的世界日数计算。' : '') +
     '培土提高品质，冻干口粮可加价。施工或改派可能改变结果。';
@@ -65,7 +70,7 @@ export function openForecast(meshes, numbers, gap, speed, commit, clock, cropId 
   const reuse = $('fc-recycle');
   const qty = n => String(+n.toFixed(3));
   function prepare() {
-    quote = recycle ? quoteInputs(ids.length, stores) : plain;
+    quote = recycle ? quoteInputs(ids.length, stores, true, cropId) : plain;
     // 余额不足仍可看收成。副本只补到刚够下单，余额为零，关闭推演即丢弃。
     const clone = trialSource(false, recycle);
     source = () => {
@@ -77,7 +82,7 @@ export function openForecast(meshes, numbers, gap, speed, commit, clock, cropId 
     if (!extra) hire = false;
     hireButton.disabled = !extra;
     const savings = plain.paid - quote.paid;
-    $('fc-seed').textContent = '种薯　库存 ' + qty(quote.seed) + ' ＋ 补 ' + qty(quote.buySeed);
+    $('fc-seed').textContent = quote.seedName + '　库存 ' + qty(quote.seed) + ' ＋ 补 ' + qty(quote.buySeed);
     $('fc-fert').textContent = '底肥　库存 ' + qty(quote.fertilizer) + ' ＋ 补 ' + qty(quote.buyFert);
     $('fc-loop').textContent = quote.frass ? '虫粪沙 ' + qty(quote.frass) + ' → 抵肥 ' + qty(quote.cover) :
       stores.frass ? '虫粪沙 ' + qty(stores.frass) + ' 份留库' : '虫粪沙 0 份';
@@ -159,6 +164,7 @@ export function openForecast(meshes, numbers, gap, speed, commit, clock, cropId 
     row.firstChild.textContent = number;
     const slider = row.querySelector('input');
     slider.setAttribute('aria-label', number + ' 号单元开工延后世界日');
+    if (barley) row.querySelector('.fc-grade').title = '这块田单独可制的整批数，余粮可跨格凑批';
     if (short) row.querySelector('.fc-grade').title = '培土提高品质，鲜薯补给可加价';
     slider.max = Math.max(30, 15 * (numbers.length - 1) + 15);
     slider.oninput = () => {
@@ -197,9 +203,9 @@ export function openForecast(meshes, numbers, gap, speed, commit, clock, cropId 
         block('fc-window', r.open, r.close) + block(r.lifter ? 'fc-cut fc-lifter' : 'fc-cut', r.cut, r.stored) +
         (offer && !offer.filled && offer.remaining <= ceiling ? '<i class="fc-deadline" style="left:' + pct(offer.remaining) + '"></i>' : '');
       const care = row.querySelector(':scope > small');
-      care.textContent = short ? (r.result === 'stored' ? '+' + r.stored.toFixed(1) : '—') : Number.isFinite(r.topdress) ? Math.round(r.topdress * 100) + '%' : '—';
-      row.querySelector('.fc-grade').textContent = Number.isFinite(r.quality) ? r.quality.toFixed(2) : '—';
-      care.title = short ? '预计入仓的世界日，从现在算起' : r.result === 'stored' ? '基础 ' + fmt(r.baseLiters) + ' L · 养护增产 ' + fmt(r.liters - r.baseLiters) + ' L' : '';
+      care.textContent = short || barley ? (r.result === 'stored' ? '+' + r.stored.toFixed(1) : '—') : Number.isFinite(r.topdress) ? Math.round(r.topdress * 100) + '%' : '—';
+      row.querySelector('.fc-grade').textContent = barley ? feedBatches(r.liters) + ' 批' : Number.isFinite(r.quality) ? r.quality.toFixed(2) : '—';
+      care.title = short || barley ? '预计入仓的世界日，从现在算起' : r.result === 'stored' ? '基础 ' + fmt(r.baseLiters) + ' L · 养护增产 ' + fmt(r.liters - r.baseLiters) + ' L' : '';
       row.querySelector('strong').textContent = r.result === 'rot' ? '失收' : r.result === 'pending' ? '未完' : fmt(r.liters) + ' L';
       row.title = r.open == null ? '尚未进入生长期' :
         '收割窗口 +' + r.open.toFixed(1) + ' 至 +' + r.close.toFixed(1) + ' 日' +
@@ -224,6 +230,7 @@ export function openForecast(meshes, numbers, gap, speed, commit, clock, cropId 
       notes.push('追肥覆盖 ' + data.rows.filter(r => r.topdress > 0).length + ' / ' + ids.length + ' 个单元');
       notes.push('养护增产 ' + fmt(data.gain) + ' L');
     }
+    if (barley) notes.push('本批最多制料 ' + feedBatches(data.liters) * feedLine.outputs[0].qty + ' 份');
     if (hire) notes.push('专机预计收 ' + data.rows.filter(r => r.lifter).length + ' 个单元 · 未开工可撤回退费');
     if (offer) {
       const first = supplyArrival(offer, data.rows);
