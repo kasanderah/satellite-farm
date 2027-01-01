@@ -491,7 +491,68 @@ body.contract-view #dock,body.contract-view .lbl.fld,body.contract-view .lbl.veh
 @media(max-height:745px){#forecast{padding:10px 16px;max-height:96vh}#forecast header{padding-bottom:6px}#fc-choices:not([hidden]){margin-bottom:6px}.fc-stats{padding:6px 0}.fc-row,#forecast .fc-row{height:28px}#forecast footer{margin-top:6px;padding-top:6px}.fc-stats div{gap:2px}#fc-status{margin:5px 0}#fc-rows{margin:4px 0}}
 @media(max-width:755px){#fc-choices:not([hidden]){grid-template-columns:repeat(3,minmax(0,1fr))}.fc-tools{gap:4px}#forecast .fc-tools button{padding:6px}.fc-row,.fc-axis{gap:5px}#fc-choices button{padding:6px 8px}}
 @media(max-width:830px){#forecast{padding:14px}.fc-stats div{padding:0 8px;min-width:70px}.fc-row,.fc-axis{grid-template-columns:24px minmax(36px,1fr) 48px 36px 36px 52px}.fc-key span{margin-left:0}}
+#freight-toggle{top:18px;left:276px;height:52px;display:flex;align-items:center;gap:9px;color:var(--fg);font:13px var(--font);padding:0 13px;letter-spacing:.08em;cursor:pointer}
+#freight-toggle svg{width:26px;color:#b1bcb9}
+#freight-toggle em{font:11px var(--font);color:var(--data)}
+#freight-toggle.booked,#freight-toggle:hover{color:var(--data);border-color:#649e96}
+#freight-toggle.urgent{color:#f2ae7c;border-color:#cf9466}
+#sheet #freight-reminder{display:block;width:100%;margin:8px 0 0;padding:8px;color:var(--data);border:1px solid #46605e;background:#203132;cursor:pointer;font:12px var(--font)}
+#sheet #freight-reminder[hidden]{display:none}
+#freight{--ice:#87dfd2;--dim:#acb9b8;padding:22px 26px;box-sizing:border-box;width:min(848px,94vw);max-height:93vh;overflow:auto;scrollbar-width:thin;border:1px solid #566365;color:var(--fg);background:#151b21;box-shadow:0 20px 80px #03090db3;font:14px var(--font);letter-spacing:.055em;font-variant-numeric:tabular-nums}
+#freight::backdrop{background:#080f17a6}
+#freight header,#freight footer,.fr-quote,.fr-item>div:first-child{display:flex;gap:12px;align-items:center}
+#freight h2,#freight h3{margin:0;font-size:20px;font-weight:500;letter-spacing:.15em}
+#freight h3{font-size:16px}
+#freight small,#freight p,#freight footer span{font-size:12px;color:var(--dim);line-height:1.6}
+#freight button{padding:8px 14px;background:#20282f;font:inherit;letter-spacing:.06em;color:var(--fg);border:1px solid #546369;cursor:pointer}
+#freight button:hover:enabled{color:var(--ice);border-color:var(--ice)}
+#freight button:disabled{opacity:.45;cursor:default}
+#freight #fr-close{border:none;font-size:21px;margin-left:auto;padding:0 5px;background:none}
+.fr-banner{margin:14px 0 10px;display:grid;grid-template-columns:1fr 1.25fr .9fr;align-items:center;gap:12px;position:relative;padding:0 16px 0 20px;border:1px solid #3f5359;background:linear-gradient(100deg,#1f3439,#1b272f99),linear-gradient(#7ca4a81e 1px,transparent 1px),linear-gradient(90deg,#7ca4a81e 1px,transparent 1px);background-size:auto,20px 20px,20px 20px}
+.fr-banner b{display:block;color:#dae6df;font-size:18px;font-weight:400;margin-top:4px}
+#fr-vessel{color:#a9c6c7;line-height:0}
+.freight-ship{width:100%;height:99px}
+.fr-banner>div:nth-child(3){text-align:right}
+#fr-countdown{font-size:34px;font-weight:400;color:var(--ice)}
+#fr-timebar{height:2px;position:absolute;left:0;bottom:0;background:var(--ice)}
+#fr-manifests{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.fr-card{--accent:#e1bf83;padding:14px 16px 16px;background:#1f262c;border:1px solid #454e54;border-top:2px solid var(--accent)}
+.fr-card[data-route=voyage]{--accent:#9ec9dd}
+.fr-card.active{background:#1b3033;border-color:var(--ice)}
+.fr-card header>span{border:1px solid currentColor;color:var(--accent);padding:0 7px;font-size:17px}
+.fr-card header small,.fr-item b,.fr-quote strong{margin-left:auto}
+#freight .fr-card.active header small{color:var(--ice)}
+.fr-item{margin-top:14px}
+.fr-item b{font-weight:400;color:var(--accent);font-size:15px}
+.fr-track{height:4px;background:repeating-linear-gradient(to right,#3b474e 0 7px,transparent 7px 9px);margin:6px 0 3px}
+.fr-track i{display:block;height:100%;background:var(--accent)}
+.fr-quote{border-top:1px solid #455157;padding-top:8px;margin-top:11px}
+.fr-quote strong{color:var(--accent);font-weight:400;font-size:23px}
+#freight .fr-card button{margin-top:12px;width:100%;border-color:var(--accent);color:var(--accent)}
+#freight .fr-card:not(.active) button:hover:enabled{background:var(--accent);color:#152329}
+#freight .fr-card.active button{border-color:#617d7c;color:#c2d5cf}
+#freight #fr-receipt{color:#bacbc5;margin:12px 0}
+#freight #fr-guide{margin:9px 0 13px}
+#freight footer{border-top:1px solid #445257;padding-top:12px;flex-wrap:wrap}
+#freight footer span{margin-right:auto}
+@media(max-height:680px){#freight{padding:12px 18px}.freight-ship{height:69px}.fr-item{margin-top:9px}.fr-banner{margin-top:9px}.fr-card{padding:10px 13px}}
+@media(max-width:985px){#freight-toggle{padding:0 7px;gap:5px}#freight-toggle svg{display:none}}
+@media(max-width:935px){#freight-toggle{left:20px;top:79px;height:32px}}
+@media(max-width:680px){#fr-manifests{grid-template-columns:1fr}#fr-vessel{display:none}.fr-banner{grid-template-columns:1fr 1fr}#freight{padding:14px}}
 </style></head><body>
+<dialog id="freight" aria-labelledby="fr-title">
+  <header><h2 id="fr-title">联供货舱</h2><small id="fr-trip"></small><button id="fr-close" aria-label="关闭货舱">×</button></header>
+  <section class="fr-banner">
+    <div><small>本班舱位　/　两单选一</small><b id="fr-departure"></b></div>
+    <div id="fr-vessel"></div><div><small>距开航　</small><strong id="fr-countdown"></strong> 日</div><i id="fr-timebar"></i>
+  </section>
+  <p id="fr-guide"></p><section id="fr-manifests" aria-live="polite"></section><p id="fr-receipt"></p>
+  <footer><span>查看货单时暂停，退出后恢复原状态</span><button data-go="fields">田间排种 ›</button><button data-go="store">仓库加工 ›</button></footer>
+</dialog>
+<button class="hud panel hit" id="freight-toggle" aria-label="联供货舱" aria-haspopup="dialog">
+  <svg viewBox="0 0 30 26" fill="none" stroke="currentColor" stroke-width="1.35" aria-hidden="true"><path d="M1 8h4v10H1zm4-3h16l7 6v4l-7 6H5zm5 0v16m6-16v16M7 2h12M7 24h12m1-14h3v5h-3z"/></svg>
+  <span id="freight-brief">联供</span><em>J</em>
+</button>
 <dialog id="forecast" aria-labelledby="fc-title">
   <header><b id="fc-title">排种推演</b><small>SEASON PLAN　/　<span id="fc-count"></span></small><button id="fc-close" aria-label="关闭推演">×</button></header>
   <section id="fc-inputs" class="fc-inputs" aria-label="排种备料" title="依点选顺序锁定种料、底肥，缺多少补购多少。不含追肥。未开工撤回可原路退料退款。">

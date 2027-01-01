@@ -2,7 +2,8 @@ import { PLANT_CROPS } from './framework-b.js';
 import { CONTRACT, contractDelta } from './contract.js';
 import { feedBatches, feedLine, grainLot } from './mill.js';
 import { quoteInputs } from './inputs.js';
-import { economy, stores, supplyWatch } from './_shared.js';
+import { freightPlan } from './freight.js';
+import { economy, stores, supplyWatch, freightWatch, warehouse, millWatch } from './_shared.js';
 import { SUPPLY, supplyArrival } from './supply.js';
 import { activeContract, trialSource, fieldKey } from './b-bind.js';
 import { project, uniformDays, INTERVALS, dailyYield, bestPlan, meanGrade, avoidConflict } from './forecast.js';
@@ -53,6 +54,7 @@ export function openForecast(meshes, numbers, gap, speed, commit, clock, cropId 
     ? '从现在起算，虚线为本期截止日。补给每 ' + SUPPLY.days + ' 日收一次，优质加价。需在仓库手动交付，未交的薯可以留到下期。'
     : (multi ? '短条青色部分为养护增产。日均按现在到收拾完的世界日数计算。' : '') +
     '培土提高品质，冻干口粮可加价。施工或改派可能改变结果。';
+  const standardExplanation = $('fc-explain').textContent;
   choices.replaceChildren();
   $('fc-best').hidden = $('fc-efficient').hidden = !multi;
   $('fc-compare').textContent = '';
@@ -176,6 +178,11 @@ export function openForecast(meshes, numbers, gap, speed, commit, clock, cropId 
   }
   function render(data) {
     result = data;
+    const board = freightWatch();
+    const cargo = freightPlan(board,cropId,data.rows,warehouse,millWatch());
+    const cutoff = offer && !offer.filled ? offer.remaining : cargo?.due;
+    $('fc-explain').textContent = cargo ? board.chosen.name + ' · 距开航 ' + cargo.due.toFixed(1) +
+      ' 日。只估本批田和现货，另一项另备。' + (cargo.manual ? '假设立即建厂，工位可用时手动加工。' : '') : standardExplanation;
     avoid.hidden = !(data.losses || data.otherLosses);
     avoid.disabled = false;
     const ceiling = Math.ceil(Math.max(data.days, +sliders[0].slider.max, ...data.rows.map(r => r.close || 0)) / 5) * 5;
@@ -201,7 +208,7 @@ export function openForecast(meshes, numbers, gap, speed, commit, clock, cropId 
         block('fc-grow', r.green, r.cut ?? r.stored ?? data.days) +
         block('fc-finish', r.stored, r.done) +
         block('fc-window', r.open, r.close) + block(r.lifter ? 'fc-cut fc-lifter' : 'fc-cut', r.cut, r.stored) +
-        (offer && !offer.filled && offer.remaining <= ceiling ? '<i class="fc-deadline" style="left:' + pct(offer.remaining) + '"></i>' : '');
+        (cutoff != null && cutoff <= ceiling ? '<i class="fc-deadline" style="left:' + pct(cutoff) + '"></i>' : '');
       const care = row.querySelector(':scope > small');
       care.textContent = short || barley ? (r.result === 'stored' ? '+' + r.stored.toFixed(1) : '—') : Number.isFinite(r.topdress) ? Math.round(r.topdress * 100) + '%' : '—';
       row.querySelector('.fc-grade').textContent = barley ? feedBatches(r.liters) + ' 批' : Number.isFinite(r.quality) ? r.quality.toFixed(2) : '—';
@@ -230,7 +237,12 @@ export function openForecast(meshes, numbers, gap, speed, commit, clock, cropId 
       notes.push('追肥覆盖 ' + data.rows.filter(r => r.topdress > 0).length + ' / ' + ids.length + ' 个单元');
       notes.push('养护增产 ' + fmt(data.gain) + ' L');
     }
-    if (barley) notes.push('本批最多制料 ' + feedBatches(data.liters) * feedLine.outputs[0].qty + ' 份');
+    if (barley) {
+      const reserve = cargo && !cargo.late && !cargo.missing ? board.chosen.items.find(i=>i.crop===cropId).missing : 0;
+      notes.push((reserve ? '装舱后余粮最多制料 ' : '本批最多制料 ') + feedBatches(Math.max(0,data.liters-reserve)) * feedLine.outputs[0].qty + ' 份');
+    }
+    if (cargo) notes.push('联供 · '+cargo.name + (cargo.missing ? ' · 原料还差 '+fmt(cargo.missing)+' L' :
+      ' 最早 +'+cargo.eta.toFixed(1)+' 日 · '+(cargo.late ? '赶不上' : '赶得上')));
     if (hire) notes.push('专机预计收 ' + data.rows.filter(r => r.lifter).length + ' 个单元 · 未开工可撤回退费');
     if (offer) {
       const first = supplyArrival(offer, data.rows);
@@ -242,7 +254,7 @@ export function openForecast(meshes, numbers, gap, speed, commit, clock, cropId 
     }
     if (data.waits && !short) notes.push(data.waits + ' 个单元曾让出农机');
     status.textContent = notes.join(' · ');
-    status.classList.toggle('risk', !!(data.losses || data.otherLosses || data.incomplete || data.late));
+    status.classList.toggle('risk', !!(data.losses || data.otherLosses || data.incomplete || data.late || cargo?.late || cargo?.missing));
     const base = memo.get(uniformDays(ids.length, 0).join());
     const delta = data.liters - (base?.liters ?? 0);
     const diff = data.days - (base?.days ?? 0);

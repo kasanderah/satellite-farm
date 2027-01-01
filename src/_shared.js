@@ -4,6 +4,7 @@
 // =====================================================================
 import { basalPlan } from './inputs.js';
 import { productById, recipeById, deviceById, shopRows, utilityCost, LOOP_OFFSETS } from './products.js';
+import { emptyFreight, validFreight, freightBoard, bookFreight, unloadFreight, advanceFreight } from './freight.js';
 import { supplyOffer } from './supply.js';
 import { grainBalance, feedLine, lines, millInput, millQuote, takeStock, validMillJob } from './mill.js';
 import { SAVE_VERSION } from './save-contract.js';
@@ -298,6 +299,24 @@ export function setPaused(v) { paused = !!v; }
 export let simTime = 0;
 export let worldDay = 0;
 let suppliedCycle = -1;
+let freight = emptyFreight();
+export function freightWatch() { return freightBoard(freight,warehouse,worldDay); }
+function checkFreight() {
+  if (!freight.order) return;
+  const result = advanceFreight(freight,warehouse,worldDay);
+  if (!result) return;
+  economy.revenue += result.pay;
+  log.push({ type:result.sent ? 'sale' : 'return', pay:result.pay,
+    crop:'freight', name:result.name + (result.sent ? ' · 联供已发运' : ' · 缺货退仓'), t:result.at });
+}
+export function reserveFreight(id) {
+  checkFreight();
+  return bookFreight(freight,warehouse,worldDay,id);
+}
+export function cancelFreight() {
+  checkFreight();
+  return unloadFreight(freight,warehouse);
+}
 export function supplyWatch() { return supplyOffer(warehouse, worldDay, suppliedCycle); }
 export function deliverSupply() {
   const offer = supplyWatch();
@@ -311,6 +330,7 @@ export function deliverSupply() {
 export function setWorldDay(day) {
   worldDay = +day || 0;
   simTime = worldDay;
+  checkFreight();
 }
 // 昼区中心在环向上的角。一世界日走一整圈，加速时跟这口钟，不跟墙钟。
 export function dayCenter(day = worldDay) {
@@ -1859,6 +1879,7 @@ function storeFrameworkHarvest(spec) {
   };
   warehouse.push(lot);
   log.push({ type: 'store', pay: 0, listPrice: lot.listPrice, crop: lot.crop, name: lot.name, i, j, t: worldDay });
+  checkFreight();
   return lot;
 }
 setHarvestSink(storeFrameworkHarvest);
@@ -2299,12 +2320,13 @@ function settleDevices() {
     const lot = {
       id: nextLot++, crop: out.id, name: product.nameZh, kind: out.id,
       liters: out.qty, unit: out.unit || product.unit,
-      listPrice: mill.job.price ?? product.sellPrice, i: null, j: null, t: worldDay,
+      listPrice: mill.job.price ?? product.sellPrice, i: null, j: null, t: mill.job.doneAt,
     };
     warehouse.push(lot);
     if (peel?.id === 'peel') stores.peel += peel.qty;
     log.push({ type: 'store', pay: 0, listPrice: lot.listPrice, crop: lot.crop, name: lot.name, i: null, j: null, t: worldDay });
     mill.job = null;
+    checkFreight();
   }
 }
 function restoreStarters() {
@@ -2405,6 +2427,7 @@ export function harvestCulture(tankId) {
   tank.tended = false;
   tank.bi = null;
   tank.bj = null;
+  checkFreight();
   return { ok: true, lot };
 }
 function restoreDecor(f, src, live) {
@@ -2449,6 +2472,7 @@ export function resetGame() {
   paused = false;
   worldDay = 0;
   suppliedCycle = -1;
+  freight = emptyFreight();
   simTime = 0;
   setTimeScale(1);
   stores.seed = SEED_PER_FIELD;
@@ -2716,7 +2740,7 @@ export function exportSnapshot() {
     kind: 'farm-snapshot',
     plotId: PLOT.id,
     simTime: worldDay,
-    worldDay, suppliedCycle,
+    worldDay, suppliedCycle, freight: structuredClone(freight),
     revenue: economy.revenue,
     modulus: MODULUS_ID,
     land: exportLand(),
@@ -2821,6 +2845,7 @@ export function applySnapshot(data) {
   if (!data || data.schema !== 2 || data.plotId !== PLOT.id || !Array.isArray(data.fields)) return false;
   // 没有模数或模数不是这一版：世界尺度对不上，拒绝读入，调用方清档。
   if (data.modulus !== MODULUS_ID) return false;
+  if (data.freight !== undefined && !validFreight(data.freight, data.warehouse || [])) return false;
   if (data.suppliedCycle != null && (!Number.isSafeInteger(data.suppliedCycle) || data.suppliedCycle < -1)) return false;
   if ((data.devices || []).some(d => d.kind === 'mill' && !validMillJob(d.job))) return false;
   loadLand(data.land);
@@ -2918,6 +2943,8 @@ export function applySnapshot(data) {
   } else blankTanks();
   worldDay = +(data.worldDay ?? data.simTime) || 0;
   suppliedCycle = data.suppliedCycle ?? -1;
+  freight = structuredClone(data.freight ?? emptyFreight());
+  for (const l of freight.order?.cargo || []) nextLot = Math.max(nextLot, l.id + 1);
   simTime = worldDay;
   rebuildDemo();
   restoreFleet(data.fleet, data.starterIds);
@@ -2978,6 +3005,7 @@ export function step(dt, t, scale = 1) {
   stepHaulers(dt);
   stepDrones(t);
   if (afterStepHook && total > 0) afterStepHook(total);
+  checkFreight();
 }
 let afterStepHook = null;
 export function onAfterStep(fn) { afterStepHook = typeof fn === 'function' ? fn : null; }

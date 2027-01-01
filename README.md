@@ -2,6 +2,13 @@
 
 环穗 (Ringsheaf) is a browser farm on the inner surface of a colony ring. This slice is one person's plot on the test satellite 农神VIII: about 3.9 km along the ring by the full width of the band. 农神VIII is the satellite, not the title of the game. The rest of the ring is a frozen neighbor backdrop, so the curl, the walls, and the parent planet still read the way the v3.1 art sample does. Nothing here is multiplayer. Your farm is one JSON document that can later be saved or handed over as a neighbor snapshot.
 
+## 平行版 v6.45-gpt.9 · 联供货舱
+
+- 按 J 暂停查看两张货单。每 72 世界日开航一次，每班只能送一张单。开航前可撤单，原货按来源与原价退仓。接单后会从现货和新入仓批次中留出所需数量，不能再卖掉或投入加工。开航时齐货自动收款，缺货全部退仓。保留原有仓库直售与鲜薯补给。
+- 新档接「环带食堂」。G 田间图先排 05 饲料大麦，再排 06 拉斯提卡。仓库建厂后将 100 L 拉斯提卡制粉。食堂收 80 L 饲料大麦和 24 kg 精制薯粉，留 40 L 大麦可制料。整单 25,600，比同批直售多 6,600。差额未扣生产成本。排种推演里延后大麦 25 日，可见收获来得及但赶不上开航的情况。
+- 「远航补给」需要 20 盒口粮和 180 kg 蛴螬。开槽后需 65 日，到期手动收获才会装舱。冻干需要 5 日，和制粉、制料共用工位。合同价 30,200，口粮品质影响直售价。两单均为原型试验，货船示意图的四组灯随实际装载量变化，尚未模拟物理运输、货品储藏与检疫。
+- 推演只估所选一项原料对应的最早备齐时间，按建厂、工位占用、当前在库原料和本批田计时。不会代替玩家下加工单。新存档单独写 v8，可继续读取同源 v7 至 v1。联供测试见 `test/freight.test.mjs` 与 `node tools/freight-check.mjs`。
+
 ## 平行版 v6.44-gpt.8 · 留一批麦
 
 - G 田间图新增饲料大麦。用大麦种子，和薯类共用底肥。按点选顺序锁库存，撤回时种子按品种退。只买缺少的部分，原粮不作种。预计入仓日及可制料批数可在排种前查看。

@@ -26,6 +26,7 @@ import { CULT_EMPTY } from './lab-catalog.js';
 import { makeColony } from './colony-art.js';
 import { installPlotPanel } from './plot-panel.js';
 import { supplyWatch, deliverSupply } from './_shared.js';
+import { installFreight } from './freight-panel.js';
 import { supplyPanel, updateSupply } from './supply-panel.js';
 import { sellSpareGrain } from './_shared.js';
 import { quoteInputs } from './inputs.js';
@@ -3445,6 +3446,10 @@ R.domElement.addEventListener('wheel', e => {
 const keys = {};
 addEventListener('keydown', e => {
   if ($('forecast').open) return;
+  if ($('freight').open) {
+    if (e.code === 'KeyJ' && !e.repeat) freightPanel.close();
+    return;
+  }
   if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA')) {
     if (e.key === 'Escape') e.target.blur();
     return;
@@ -3455,6 +3460,7 @@ addEventListener('keydown', e => {
     return;
   }
   keys[e.key.toLowerCase()] = true;
+  if (e.code === 'KeyJ' && !e.repeat && !e.ctrlKey && !e.altKey && !e.metaKey) { freightPanel.open(); return; }
   if (e.code === 'KeyG' && !e.repeat && !e.ctrlKey && !e.altKey && !e.metaKey) { plotPanel.toggle(); return; }
   if (e.key === 'Escape' && plotPanel.open) { plotPanel.toggle(false); return; }
   if (e.key === 'p' || e.key === 'P') { setPaused(!paused); paintPause(); }
@@ -3864,7 +3870,7 @@ function paintSheet() {
     el.insertAdjacentHTML('beforeend', millPanel(watch, warehouse, economy.revenue, stores.peel, site && fieldCode(site)));
     $('mill-panel').insertAdjacentHTML('beforeend', returnPanel(returnRoute(watch.mill), secName));
     const offer = supplyWatch();
-    $('mill-panel').insertAdjacentHTML('beforebegin', supplyPanel(offer));
+    $('mill-panel').insertAdjacentHTML('beforebegin', '<button id="freight-reminder" type="button" hidden></button>' + supplyPanel(offer));
     updateSupply($('supply'), offer);
     storeStamp = stockStamp(watch, offer);
     updateMillPanel($('mill-panel'), watch, paused);
@@ -4035,6 +4041,7 @@ $('sheet').addEventListener('click', e => {
   const tankRow = e.target.closest('[data-tank]');
   if (tankRow) { deckTank = +tankRow.dataset.tank; paintSheet(); return; }
   const spawn = e.target.closest('[data-spawn]');
+  if (e.target.id === 'freight-reminder') { freightPanel.open(); return; }
   if (e.target.id === 'supply-send') {
     const sale = deliverSupply();
     if (sale.ok) saveNow();
@@ -4599,6 +4606,7 @@ let seenLog = 0, shownRev = -1;
 function drainLog() {
   for (; seenLog < log.length; seenLog++) {
     const e = log[seenLog];
+    if (e.type === 'return') { toast(e.name); saveSoon(); continue; }
     if (e.type !== 'store' && e.type !== 'sale') continue;
     const d = document.createElement('div');
     d.className = 'toast';
@@ -5495,7 +5503,15 @@ const plotPanel = installPlotPanel({
 paintPause();
 paintRates();
 paintWorldClock();
-function runClock() { clock.tick(performance.now(), economy.timeScale, paused || $('forecast').open); }
+const freightPanel = installFreight({
+  clock:runClock, save:saveNow,
+  refresh() { if (mode==='store') paintSheet(); paintKpi(); },
+  go(dest) {
+    if (dest==='fields') { setMode('look'); plotPanel.toggle(true); }
+    else { plotPanel.toggle(false); setMode('store'); }
+  },
+});
+function runClock() { clock.tick(performance.now(), economy.timeScale, paused || $('forecast').open || $('freight').open); }
 document.addEventListener('visibilitychange', () => {
   runClock();
   if (document.hidden) saveNow();
@@ -5792,6 +5808,7 @@ function frame(now) {
   tickFieldSoil();
   paintLandOverlay();
   plotPanel.paint(now);
+  freightPanel.paint(now);
   updateLabels(d);
   paintKpi();
   updateDock();

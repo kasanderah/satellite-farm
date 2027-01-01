@@ -118,7 +118,7 @@ export function installPlotPanel({ group, current, visit, save, notify, canShow,
       const unit = selected.bUnit;
       const age = unit.age || 0;
       const ripe = age >= 39;
-      if (armed && ripe && !$('forecast').open && !document.hidden) {
+      if (armed && ripe && !$('forecast').open && !$('freight').open && !document.hidden) {
         armed = false;
         restore = inspect({ barley:true, x:selected.x0 + L.FIELD / 2, z:selected.z0 + L.FIELD / 2, ang:0 });
       }
@@ -130,7 +130,7 @@ export function installPlotPanel({ group, current, visit, save, notify, canShow,
     } else if (service) {
       spot.title = '保持田间图打开，专机开始收割时自动暂停并拉近镜头';
       const target = rows.findIndex(r => r.id === service.fieldId);
-      if (armed && service.cutting && !$('forecast').open && !document.hidden) {
+      if (armed && service.cutting && !$('forecast').open && !$('freight').open && !document.hidden) {
         armed = false;
         restore = inspect(service);
       }
