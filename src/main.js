@@ -24,6 +24,10 @@ import { surfaceKits, hitchOffset } from './surface-kits.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { CULT_EMPTY } from './lab-catalog.js';
 import { makeColony } from './colony-art.js';
+import { haulWatch } from './_shared.js';
+import { sideAnchor, sidePose } from './side-view.js';
+import { sideStation } from './side-art.js';
+import { sidePanel } from './side-panel.js';
 import { installPlotPanel } from './plot-panel.js';
 import { supplyWatch, deliverSupply } from './_shared.js';
 import { freshWatch, sendFresh } from './_shared.js';
@@ -3500,6 +3504,7 @@ R.domElement.addEventListener('wheel', e => {
 }, { passive: false });
 const keys = {};
 addEventListener('keydown', e => {
+  if(sideEye?.key(e))return;
   if ($('shift').open) {
     if(e.code==='KeyT' && !e.repeat && !e.ctrlKey && !e.altKey && !e.metaKey) shiftBoard.close();
     return;
@@ -4642,7 +4647,7 @@ if (Q.has('cut') || VIEW === 'cut') setCut(true, camS.x, camS.z);
 
 const previewOnly = !!VIEW || Q.has('fresh');
 let loaded = null;
-let shiftBoard;
+let shiftBoard, sideEye;
 let clock;
 const saveLabel = document.createElement('span');
 saveLabel.id = 'save-state';
@@ -5705,7 +5710,42 @@ const freightPanel = installFreight({
     else { plotPanel.toggle(false); setMode('store'); }
   },
 });
+const drawSide=sideStation(scene,MAT,curved);
+let sideBefore,sidePoint;
+sideEye=sidePanel({
+  read:()=>({board:haulWatch(),day:worldDay}),
+  enter(lot){
+    const f=fieldAt(lot.i,lot.j);
+    if(!f)return false;
+    if(inspection)endInspection();
+    plotPanel.toggle(false);
+    if(cut.on)setCut(false);
+    showLayer('surface');
+    setMode('look');
+    sideBefore={s:{...camS},t:{...camT},pose:poseLock,followLock,camLock,lockFocus,watchRig};
+    holdCamera();
+    camLock=false;lockFocus=null;
+    for(const k of Object.keys(keys))keys[k]=false;
+    sidePoint=sideAnchor(f,L.FIELD);
+    return true;
+  },
+  aim(index,slot){
+    poseLock=sidePose(sidePoint,index,slot,innerWidth/innerHeight);
+    const p={...sidePoint,d:24,yaw:0,pOff:0,lookUp:0,fovAdd:0};
+    Object.assign(camT,p);Object.assign(camS,p);
+  },
+  leave(){
+    Object.assign(camT,sideBefore.t);Object.assign(camS,sideBefore.s);
+    ({pose:poseLock,camLock,lockFocus,followLock,watchRig}=sideBefore);
+    sideBefore=null;
+    poseLock=poseLock||null;
+  },
+  save:saveNow,
+  back:wait=>shiftBoard.returnTruck(wait),
+  advance:max=>shiftBoard.advanceSide(max),
+});
 shiftBoard=installShift({
+  side:plot=>sideEye.open(plot),
   clock:runClock,save:saveNow,history:savedLedger,refresh:refreshProduction,
   hold(){setPaused(true);paintPause();},
   step(seconds){
@@ -5756,6 +5796,7 @@ function frame(now) {
     requestAnimationFrame(frame);
     return;
   }
+  sideEye.frame(raw);
   shiftBoard.paint(now);
   if ($('workshop').open || $('protein').open) {
     if ($('workshop').open) workshop.paint(now);
@@ -5803,6 +5844,10 @@ function frame(now) {
   U.uNight.value += ((mirrorOn ? 1 - dayAmt : 0) - U.uNight.value) * Math.min(1, dt * 2);
   U.uMap.value += (mapT - U.uMap.value) * Math.min(1, dt * 3);
   const nt = U.uNight.value;
+  const truck=haulWatch(),endLot=truck.bins.at(-1);
+  const siteField=endLot && fieldAt(endLot.i,endLot.j);
+  drawSide(truck,worldDay,siteField,L.FIELD,nt,viewLayer==='surface' && !cut.on &&
+    d<720 && siteField && Math.hypot(siteField.x0-camS.x,siteField.z0-camS.z)<950);
   const lit = mirrorOn ? (1 - nt) : 1;
   U.uLocalDay.value = Math.max(0.1, lit);
   sun.color.set('#ffd9b0').lerp(new THREE.Color('#9fb4d0'), nt); sun.intensity = 0.22 + 3.38 * lit;

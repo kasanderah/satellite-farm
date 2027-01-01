@@ -2,6 +2,13 @@
 
 环穗 (Ringsheaf) is a browser farm on the inner surface of a colony ring. This slice is one person's plot on the test satellite 农神VIII: about 3.9 km along the ring by the full width of the band. 农神VIII is the satellite, not the title of the game. The rest of the ring is a frozen neighbor backdrop, so the curl, the walls, and the parent planet still read the way the v3.1 art sample does. Nothing here is multiplayer. Your farm is one JSON document that can later be saved or handed over as a neighbor snapshot.
 
+## 平行版 v6.54-gpt.18 · 田边侧卸
+
+- T 值班台打开「田边挂车」，派车后可「快进看侧卸」。挂车接到批次时暂停，进入田面的三维机位。已在侧卸或待发时可直接「看现场」。原有快进和分送仍可用。
+- 用 1 / 2 / 3 切换全车、厢顶和车头，P 继续或暂停。现场按 24 倍世界钟推进，装好或遇到开航、待办会停下。T 或 Esc 回调度，第一厢装好后可快进等下一厢。快进会照常生产、结算并保存。
+- 料堆和进度根据作物、采收时刻和模拟时间生成，现场读数只用于观察。挂车接货时整批占厢，签收前不能领用。田边接料机只表示交接，本版未模拟收割机等车和车辆沿路行驶。存档写入 v17，读取较早版本时保留原档。
+- 新档在 G 给 05 和 06 一起种短季薯，派车后看两厢先后装满。也可以在旧档给在田作物派车。用 node tools/side-check.mjs 检查现场暂停、刷新、续装和签收。
+
 ## 平行版 v6.53-gpt.17 · 两站分送
 
 - 挂车侧卸完成后，T 值班台的「田边挂车」可选分送。按厢调节留仓升数，路线图会显示两站时间和余货实收。发车后半日先到仓，剩余货物再走两日至中枢，签收后结款。整趟扣一次运费。原有整车收运仍可用。

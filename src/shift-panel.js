@@ -1,6 +1,7 @@
 import { worldDay, economy, paused, tanks, stores, cultureDuty, cultureWatch, freightWatch, millWatch, supplyWatch, warehouse } from './_shared.js';
 import { shiftFields } from './b-bind.js';
-import { shiftEvents, runShift, slotName, stations, restoreLedger } from './shift.js';
+import { shiftSeconds, shiftEvents, runShift, slotName, stations, restoreLedger } from './shift.js';
+import { DAY_SECONDS } from './world-clock.js';
 import { productById, recipeById, utilityCost } from './products.js';
 import { stationArt, timeChart } from './shift-art.js';
 import { haulWatch, requestHaul, dispatchHaul } from './_shared.js';
@@ -75,9 +76,38 @@ function describe(s) {
   return {rows,alert,slot:task?.slot??waiting?.slot??c?.slot,brief:alert||(soonest?days(soonest[0])+' · '+soonest[1]:active?'等待收成':'全站日程')};
 }
 
-export function installShift({clock,step,hold,go,save,refresh,history}) {
+export function installShift({clock,step,hold,go,save,refresh,history,side}) {
   const panel=$('shift'), toggle=$('shift-toggle');
   let ledger=restoreLedger(history), state=read(), run=null, paintAt=0, report='', target;
+  let seek=false;
+  const site=$('ht-site');
+  function inspectSide(){
+    hold();close();
+    const lot=state.haul.bins.at(-1);
+    if(!side(state.fields.find(f=>f.id===lot?.fieldId)?.plot))returnTruck(false);
+  }
+  function returnTruck(wait){
+    open();
+    trailer.show(true);
+    if(wait && state.haul.ready && state.haul.bins.length===1)start(true,true);
+    else paint();
+  }
+  // 与值班台共享生产步和交接记录，现场不越过开航或其他待办。
+  function advanceSide(limit){
+    if(run)return '值班台正在推进';
+    const prev=state,h=prev.haul;
+    if(h.phase!=='load')return 'ready';
+    const sec=Math.min(limit,shiftSeconds(prev,h.due),(h.due-prev.day)*DAY_SECONDS);
+    if(!(sec>0))return 'ready';
+    step(sec);
+    state=read();
+    const events=shiftEvents(prev,state);
+    remember(events);
+    const urgent=events.find(e=>e.stop && !e.label.startsWith('挂车 '));
+    if(urgent)return urgent.label+' · 已暂停';
+    if(state.ship.cycle!==prev.ship.cycle)return '新船期开放 · 已暂停';
+    return state.haul.ready?'ready':'';
+  }
   const trailer=installHaul((op,arg)=>{
     if(run)return;
     const ok=op==='assign'?requestHaul(arg):dispatchHaul(arg);
@@ -137,6 +167,10 @@ export function installShift({clock,step,hold,go,save,refresh,history}) {
       b.querySelector('em').textContent=tag;
     });
     trailer.paint(state.haul,state.day,!!run);
+    const h=state.haul;
+    site.hidden=!h.filter || !!h.trip;
+    site.disabled=!!run;
+    site.textContent=h.phase==='wait'?'快进看侧卸　›':'看现场　›';
     $('sh-chart').innerHTML=timeChart(state);
     const list=$('sh-list');
     list.replaceChildren();
@@ -162,20 +196,21 @@ export function installShift({clock,step,hold,go,save,refresh,history}) {
       '快进会实际生产并存档，最远到开航。交接模式略过自动流转和已提醒的待办。';
   }
   function finish(text){
-    run=null;
+    run=null;seek=false;
     report=text;
     hold();
     paint();
     $('sh-list').scrollTop=0;
     save();
   }
-  function start(decisionsOnly){
+  function start(decisionsOnly,toSide=false){
     if(run)return;
+    seek=toSide;
     clock();
     observe();
     hold();
     run=runShift(state,decisionsOnly);
-    report=decisionsOnly?'等待下一次交接…':'等待下一条记录…';
+    report=seek?'推进到侧卸或下一次交接…':decisionsOnly?'等待下一次交接…':'等待下一条记录…';
     paint();
   }
   // 一次只借用一小段主线程，切到后台时不另外补算。
@@ -186,6 +221,11 @@ export function installShift({clock,step,hold,go,save,refresh,history}) {
       const result=run.advance(seconds=>{step(seconds);state=read();return state;});
       remember(result.events);
       if(result.end) {finish(result.end);return;}
+      if(seek && state.haul.phase==='load'){
+        finish('挂车到田 · 侧卸暂停');
+        inspectSide();
+        return;
+      }
       if(performance.now()>=limit)break;
     }
     paint(now);
@@ -205,13 +245,18 @@ export function installShift({clock,step,hold,go,save,refresh,history}) {
     panel.close();
     refresh();
   }
+  site.onclick=()=>{
+    if(run)return;
+    if(state.haul.phase==='wait')start(true,true);
+    else inspectSide();
+  };
   toggle.onclick=open;
   $('sh-close').onclick=close;
   $('sh-next').onclick=()=>start(false);
   $('sh-skip').onclick=()=>start(true);
   $('sh-stop').onclick=()=>finish('已手动停止');
   panel.oncancel=e=>{e.preventDefault();close();};
-  return {open,close,paint,frame,reset(){state=read();ledger=[];},history(){
+  return {open,close,paint,frame,advanceSide,returnTruck,reset(){state=read();ledger=[];},history(){
     if(!run)observe();
     return ledger.slice();
   }};

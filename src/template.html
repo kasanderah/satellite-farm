@@ -758,6 +758,34 @@ body.pb-scene #pb-scene{display:block}
 #shift .ht-tabs #sh-truck.loaded{color:#ffc486;border-color:#bd8754;background:#3a3129}
 #sh-haul{padding:14px;background:#15232b;border:1px solid #3d545d;min-width:0}
 #shift #sh-haul h3{font-size:15px;color:#c6e7e0}
+#sh-haul:has(#ht-plan:not([hidden])) #ht-site{display:none}
+#shift #ht-site{padding:6px 9px;background:#284944;color:#a6f1d7;border-color:#58998b;font-size:13px}
+#sh-haul h3{flex-wrap:wrap;gap:6px}
+#ht-time{margin-left:auto}
+body.side-inspect>:not(#app):not(#side-eye){visibility:hidden!important}
+#side-eye{margin:0;box-sizing:border-box;position:fixed;inset:0;width:100%;height:100%;max-width:none;max-height:none;overflow:hidden;color:#e4ece9;background:linear-gradient(#0b161ccc,transparent 20%,transparent 68%,#07151feb);border:0;padding:0;font:14px var(--font);font-variant-numeric:tabular-nums}
+#side-eye::backdrop{background:transparent}
+#side-eye button{background:#14232ae6;border:1px solid #758689;color:#d6e3e3;padding:11px 15px;font:inherit;cursor:pointer}
+#side-eye button:hover,#side-eye button:focus-visible,#side-eye button[aria-pressed=true]{outline:none;border-color:#95decf;color:#affde3;background:#25443fe6}
+#side-eye button[hidden]{display:none}
+#side-eye header,#side-eye footer{position:absolute;left:3%;right:3%;display:flex;align-items:center;justify-content:space-between;gap:12px}
+#side-eye header{top:4%}#side-eye footer{bottom:4%;align-items:flex-end}
+#side-eye nav{display:flex;gap:5px}
+#se-title{font-size:21px;letter-spacing:.16em;font-weight:500}
+#se-time,#se-bay,#se-title{text-shadow:0 1px 4px #071219,0 0 18px #071219}
+#se-bay{font-size:13px;letter-spacing:.1em;color:#ffcd92;margin-bottom:4px}
+#se-time{font-size:16px;letter-spacing:.07em}
+#se-panel{width:min(340px,47vw);box-sizing:border-box;background:#101f27e8;border-top:2px solid #e1b27a;padding:12px 18px}
+#se-panel div{display:flex;align-items:center;justify-content:space-between;color:#bdd2d2}
+#se-qty{font-weight:500;color:#f5c68a;font-size:18px}
+#se-gauge{display:block;appearance:none;height:4px;width:100%;border:0;margin:9px 0 10px;background:#4c5e60;accent-color:#8dd7bf}
+#se-gauge::-webkit-progress-bar{background:#405258}
+#se-gauge::-webkit-progress-value{background:#8dd7bf}
+#se-memo{font-size:12px;color:#bac8cc;line-height:1.55}
+#side-eye #se-play,#side-eye #se-wait{background:#a2e5d2;border-color:#a2e5d2;color:#122928}
+#side-eye #se-play:hover,#side-eye #se-wait:hover{background:#c6fdf0}
+@media(max-width:780px){#side-eye button{font-size:12px;padding:9px}#se-time{font-size:12px}#side-eye header,#side-eye footer{flex-wrap:wrap}#se-title{font-size:16px}#se-panel{padding:9px 12px}}
+@media(max-width:620px){#side-eye nav{width:100%}#side-eye nav button{flex:1}#side-eye #se-panel{width:100%}#side-eye header{top:2%}#side-eye footer{bottom:2%}}
 #shift #ht-time,#ht-receipt,#ht-diff{color:#91deca}
 #ht-art svg{display:block;width:100%;max-height:173px}
 #sh-haul p{font-size:13px;line-height:1.65;margin:9px 0;color:#b3c5c7}
@@ -856,13 +884,26 @@ body.pb-scene #pb-scene{display:block}
   <svg viewBox="0 0 28 28" fill="none" stroke="currentColor" stroke-width="1.4"><circle cx="14" cy="14" r="10"/><path d="M14 0v6m0 16v6M0 14h6m16 0h6M14 8v6l5 3"/><circle cx="22" cy="7" r="3" fill="#17232a"/></svg>
   <span>值班台<em>T</em><small id="sh-brief">全站日程</small></span>
 </button>
+<dialog id="side-eye" aria-labelledby="se-title">
+  <header>
+    <div><div id="se-bay"></div><b id="se-title"></b></div>
+    <span id="se-time"></span>
+    <nav aria-label="田边机位"><button data-lens="0">01　全车</button><button data-lens="1">02　厢顶</button><button data-lens="2">03　车头</button></nav>
+  </header>
+  <footer>
+    <div id="se-panel"><div>本厢装载<b id="se-qty"></b></div>
+      <progress id="se-gauge" max="1" aria-label="本厢侧卸进度"></progress>
+      <span id="se-memo"></span></div>
+    <nav aria-label="现场调度"><button id="se-play" title="P　按 24 倍推进到本厢装好或其他交接"></button><button id="se-wait" hidden>快进等下一厢　›</button><button id="se-return"></button></nav>
+  </footer>
+</dialog>
 <dialog id="shift" aria-labelledby="sh-title">
   <header><h2 id="sh-title">生产值班台</h2><div class="ht-tabs"><button type="button" id="sh-home" aria-controls="sh-stations">站内作业</button><button type="button" id="sh-truck" aria-controls="sh-haul">田边挂车</button></div>
     <span id="sh-date"></span><span id="sh-flag"></span><span id="sh-cash"></span>
     <button type="button" aria-label="关闭值班台" id="sh-close">×</button></header>
   <div id="sh-body"><div id="sh-stations"></div>
     <section id="sh-haul" hidden>
-      <h3><span id="ht-title"></span><small id="ht-time"></small></h3>
+      <h3><span id="ht-title"></span><small id="ht-time"></small><button type="button" id="ht-site" hidden title="打开车边机位。等车时推进到侧卸或下一次交接，推进会实际生产。"></button></h3>
       <div id="ht-art"></div>
       <div id="ht-empty">
         <p>选择要接的作物。下一批收成先装车，暂不入仓。每厢只装一块田。</p>
