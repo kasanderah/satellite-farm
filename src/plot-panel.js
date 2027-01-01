@@ -1,17 +1,30 @@
 import { PLANT_CROPS } from './framework-b.js';
 import { openForecast } from './forecast-panel.js';
 import { GAP_DAYS } from './plot-plan.js';
-import { plotReports, submitPlot, cancelPlotUnit } from './b-bind.js';
+import { CONTRACT } from './contract.js';
+import { activeContract, plotReports, submitPlot, cancelPlotUnit } from './b-bind.js';
 import { DAY_SECONDS } from './world-clock.js';
 
 const $ = id => document.getElementById(id);
 const number = n => String(n).padStart(2, '0');
 const fmt = n => Math.round(n).toLocaleString('en-US');
 
-export function installPlotPanel({ group, current, visit, save, notify, canShow, speed, setSpeed, clock }) {
+export function installPlotPanel({ group, current, visit, save, notify, canShow, speed, setSpeed, clock, inspect }) {
   const panel = $('plot-map');
   const opener = $('plot-toggle');
   const draft = new Set();
+  const spot = $('plot-spot');
+  let armed = false, restore = null;
+  function stopInspection() {
+    armed = false;
+    restore?.();
+    restore = null;
+  }
+  spot.onclick = () => {
+    if (restore) stopInspection();
+    else armed = !armed;
+    paint();
+  };
   let cropId = 'lastika';
   const crops = panel.querySelectorAll('[data-sow]');
   for (const button of crops) button.onclick = () => {
@@ -26,6 +39,7 @@ export function installPlotPanel({ group, current, visit, save, notify, canShow,
     button.onclick = () => {
       const unit = meshes[i];
       if (!unit) return;
+      stopInspection();
       visit(unit);
       if (rows[i].ready && layer === 'work') {
         if (draft.has(unit)) draft.delete(unit);
@@ -41,7 +55,7 @@ export function installPlotPanel({ group, current, visit, save, notify, canShow,
     panel.hidden = !open;
     document.body.classList.toggle('charting', open);
     opener.setAttribute('aria-expanded', String(open));
-    if (!open) draft.clear();
+    if (!open) { stopInspection(); draft.clear(); }
     else paint();
   }
   function paint(now) {
@@ -76,7 +90,7 @@ export function installPlotPanel({ group, current, visit, save, notify, canShow,
       button.setAttribute('aria-pressed', String(rank >= 0));
       button.disabled = r.tone === 'off';
       const planted = result ? r.record?.crop : r.cropId;
-      const mark = planted === 'tuber' ? ' 薯' : planted === 'lastika' ? ' 拉' : '';
+      const mark = (planted === 'tuber' ? ' 薯' : planted === 'lastika' ? ' 拉' : '') + ((result ? r.record?.serviceFee : r.serviceFee) ? ' 代' : '');
       button.children[0].textContent = number(i + 1) + (rank >= 0 && !result ? '  /  +' + (rank + 1) : mark);
       button.children[1].textContent = text;
       button.children[2].style.width = Math.round(100 * Math.max(0, Math.min(1, value || 0))) + '%';
@@ -91,14 +105,30 @@ export function installPlotPanel({ group, current, visit, save, notify, canShow,
     $('plot-tally').textContent = '生产中 ' + active + '  ·  临收 ' + urgent;
     $('plot-result').textContent = '各单元最近一季   /   已收 ' + completed + '   ·   失收 ' + losses + '   ·   ' + fmt(liters) + ' L';
     $('plot-drop').hidden = !detail?.deferred;
+    const service = activeContract();
+    if (!service || (restore && !timing.paused)) stopInspection();
+    $('plot-service').hidden = !service;
+    if (service) {
+      const target = rows.findIndex(r => r.id === service.fieldId);
+      if (armed && service.cutting && !$('forecast').open && !document.hidden) {
+        armed = false;
+        restore = inspect(service);
+      }
+      spot.textContent = restore ? '回到田间' : armed ? '取消暂停' : service.cutting ? '暂停看车' : '到田暂停';
+      spot.disabled = !service.remaining && !restore;
+      spot.setAttribute('aria-pressed', String(armed || !!restore));
+      $('plot-fleet').textContent = '代收机 · ' + (target < 0 ? '' : number(target + 1) + ' 号 ') + service.doing + ' · 剩 ' + service.remaining + ' 格';
+    }
+    $('plot-drop').textContent = detail?.serviceFee ? '撤回并退 ' + fmt(detail.serviceFee) : '撤回此单元';
     const report = detail?.record;
     const crop = PLANT_CROPS[cropId];
     for (const button of crops) button.setAttribute('aria-pressed', String(cropId === button.dataset.sow));
     const delta = report?.liters - report?.estimate;
     const comparison = Number.isFinite(delta) ? ' · 推演 ' + fmt(report.estimate) + ' L · 差 ' +
       (delta > 0 ? '+' : '') + fmt(delta) + ' L' : '';
+    const fee = report?.serviceFee ? ' · 代收费 ' + fmt(report.serviceFee) : '';
     $('plot-note').textContent = detail?.deferred && layer !== 'yield' ? number(idx + 1) + ' 号 · ' + PLANT_CROPS[detail.cropId].name + '尚未开工'
-      : layer === 'yield' && report ? (PLANT_CROPS[report.crop]?.name ?? '上季') + ' · ' + (report.outcome === 'rot' ? '曾错过收获窗口' : fmt(report.liters) + ' L · 品质 ' + report.quality) + comparison
+      : layer === 'yield' && report ? (PLANT_CROPS[report.crop]?.name ?? '上季') + ' · ' + (report.outcome === 'rot' ? '曾错过收获窗口' : fmt(report.liters) + ' L · 品质 ' + report.quality) + comparison + fee
       : layer !== 'work' ? '点格查看单元，切回作业图可选择排种。'
       : '点空闲格加入排种，再点移除。点作业格定位。';
     const detailLine = $('plot-detail');
@@ -135,22 +165,23 @@ export function installPlotPanel({ group, current, visit, save, notify, canShow,
     if (current() && cancelPlotUnit(current())) { save(); notify('已撤回这个单元的开工安排'); }
     paint();
   };
-  function submit(batch, plan, expected) {
+  function submit(batch, plan, expected, hire = false) {
     if (!batch.length) return;
-    if (submitPlot(batch, plan, expected, cropId)) {
+    if (submitPlot(batch, plan, expected, cropId, hire)) {
       draft.clear();
       layer = 'work';
       visit(batch[0]);
       save();
-      notify((Array.isArray(plan) ? '按推演方案' : spaced ? '错峰' : '并行') + '排种' + PLANT_CROPS[cropId].name + ' · ' + batch.length + ' 个单元');
+      notify((Array.isArray(plan) ? '按推演方案' : spaced ? '错峰' : '并行') + '排种' + PLANT_CROPS[cropId].name + ' · ' + batch.length + ' 个单元' + (hire ? ' · 代收 −' + fmt(CONTRACT.fee * batch.length) : ''));
     } else notify('单元状态已变化，请重新选择');
     paint();
   }
   $('plot-submit').onclick = () => submit([...draft], spaced);
   $('plot-forecast').onclick = () => {
+    stopInspection();
     const batch = [...draft];
     openForecast(batch, batch.map(m => number(meshes.indexOf(m) + 1)), spaced ? GAP_DAYS : 0,
-      speed(), (offsets, expected) => submit(batch, offsets, expected), clock, cropId);
+      speed(), (offsets, expected, hire) => submit(batch, offsets, expected, hire), clock, cropId);
   };
   panel.querySelectorAll('[data-layer-key]').forEach(b => b.onclick = () => { layer = b.dataset.layerKey; paint(); });
   function label(mesh) {

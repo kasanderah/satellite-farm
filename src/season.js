@@ -1,11 +1,13 @@
 // 农场的一次连续作业。持久化数据不引用场景、DOM、回调或已经发过的事件。
 import { JOBS, PLANT_CROPS, PREP_RECIPES, requestPrep, setNextCrop } from './framework-b.js';
 
-export const SAVE_KEY = 'ringsheaf.gpt.parallel.farm.v4';
-export const PREVIOUS_SAVE = 'ringsheaf.gpt.parallel.farm.v3';
+import { CONTRACT, makeContractRig } from './contract.js';
+
+export const SAVE_KEY = 'ringsheaf.gpt.parallel.farm.v5';
+export const PREVIOUS_SAVE = 'ringsheaf.gpt.parallel.farm.v4';
 export function readFarmSave(storage) {
   return storage.getItem(SAVE_KEY) ?? storage.getItem(PREVIOUS_SAVE) ??
-    storage.getItem('ringsheaf.gpt.parallel.farm.v2') ?? storage.getItem('ringsheaf.gpt.parallel.farm.v1');
+    storage.getItem('ringsheaf.gpt.parallel.farm.v3') ?? storage.getItem('ringsheaf.gpt.parallel.farm.v2') ?? storage.getItem('ringsheaf.gpt.parallel.farm.v1');
 }
 
 export function startSeason(farm, id, cropId = 'lastika') {
@@ -30,6 +32,8 @@ export function captureSeason(farm, rigs, trusses) {
     queue: farm.queue,
     orders: farm.orders,
     machines: farm.machines,
+    ...(farm.contract ? { contract: { x: farm.contract.x, z: farm.contract.z, ang: farm.contract.ang,
+      parkX: farm.contract.parkX, parkZ: farm.contract.parkZ } } : {}),
     vehicles: rigs.filter(r => r.bDrive || r.kind === 'plow').map(r => ({
       id: r.id, machineId: r.machineId, x: r.x, z: r.z, ang: r.ang,
       kind: r.kind, bWidth: r.bWidth, role: r.role, caps: r.caps,
@@ -45,8 +49,18 @@ export function validSeason(s) {
   const ids = new Set(s.fields.map(f => f.id));
   const machines = new Set(s.machines.map(m => m.id));
   const drives = new Set(s.vehicles.map(r => r.machineId));
+  if (s.contract) {
+    const { x, z, ang, parkX, parkZ } = s.contract;
+    const lifter = s.machines.find(m => m.id === CONTRACT.id);
+    if (![x,z,ang,parkX,parkZ].every(Number.isFinite) || !lifter?.contracted ||
+      lifter.caps?.length !== 1 || lifter.caps[0] !== '收割' || drives.has(CONTRACT.id)) return false;
+    if (s.orders.some(o => o.machineId === CONTRACT.id &&
+      (o.jobId !== 'harvest' || !s.fields.some(f => f.id === o.fieldId && f.serviceFee)))) return false;
+    drives.add(CONTRACT.id);
+  } else if (machines.has(CONTRACT.id)) return false;
   if (ids.size !== s.fields.length || machines.size !== s.machines.length) return false;
   for (const f of s.fields) {
+    if (f.serviceFee != null && (!s.contract || f.serviceFee !== CONTRACT.fee || !(f.defer || f.prep || f.plant || f.nextCrop))) return false;
     if (!Number.isFinite(f.soil?.moisture) || !Number.isFinite(f.soil.day)) return false;
     if (f.defer && !Object.hasOwn(PLANT_CROPS, f.defer.cropId ?? 'lastika')) return false;
     if (f.defer && (!Number.isFinite(f.defer.seconds) || f.defer.seconds < 0)) return false;
@@ -73,6 +87,10 @@ export function restoreSeason(farm, rigs, s) {
   farm.queue = s.queue;
   farm.orders = s.orders;
   farm.machines = s.machines;
+  if (s.contract) {
+    const {x,z,ang,parkX,parkZ} = s.contract;
+    farm.contract = { ...makeContractRig({x:parkX,z:parkZ}), x,z,ang };
+  } else delete farm.contract;
   for (const row of s.vehicles) {
     const rig = rigs.find(r => r.id === row.id);
     Object.assign(rig, row, { bDrive: row.kind !== 'plow', route: null, routeKey: '', ri: 0, navFail: '' });

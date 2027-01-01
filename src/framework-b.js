@@ -667,10 +667,11 @@ function capableCount(farm, caps) {
 
 // 自走机身体上的能力，加上已经挂住的拖挂。拖挂和飞行机不能单独出工。
 // travelOf(machineId) 是到田的空跑时间，只在幅宽×速度打平的时候用来拆开。
-export function chooseMachine(farm, caps, travelOf = null) {
+export function chooseMachine(farm, caps, travelOf = null, field = null) {
   const need = caps || [];
   let best = null;
   for (const machine of farm.machines) {
+    if (machine.contracted && !field?.serviceFee) continue;
     if (machine.busy || machine.hold || machine.standby > 0 || machine.recall) continue;
     const covered = coveredBy(farm, machine, need);
     if (!covered) continue;
@@ -722,9 +723,21 @@ export function harvestDue(field) {
 // 预留能收割的机器。优先用剩余时间内能完成的工单，软作业只会占用到窗口结束。
 function wouldMissHarvest(farm, item, field, best, env) {
   if (item.jobId === 'harvest' || !coveredBy(farm, best.machine, JOBS.harvest.caps)) return false;
-  const windows = [...farm.fields.values()].map(harvestDue).filter(Number.isFinite).sort((a, b) => a - b);
+  const windows = [];
+  let firstHired = Infinity;
+  const freeLifter = farm.contract && farm.machines.some(m => m.contracted && !m.busy);
+  for (const f of farm.fields.values()) {
+    const due = harvestDue(f);
+    if (!Number.isFinite(due)) continue;
+    // 只让空闲的专机替代本批最早的一次预留，不能给其他田虚增运力。
+    if (freeLifter && f.serviceFee && due < firstHired) {
+      if (Number.isFinite(firstHired)) windows.push(firstHired);
+      firstHired = due;
+    } else windows.push(due);
+  }
+  windows.sort((a,b) => a-b);
   if (!windows.length) return false;
-  const others = farm.machines.filter(m => m !== best.machine && !m.busy && !m.hold && !m.standby && !m.recall
+  const others = farm.machines.filter(m => m !== best.machine && !m.contracted && !m.busy && !m.hold && !m.standby && !m.recall
     && coveredBy(farm, m, JOBS.harvest.caps)).length;
   const deadline = windows[others];
   if (deadline == null) return false;
@@ -768,7 +781,7 @@ function dispatch(farm, env = null) {
       if (!env?.travel) return 0;
       const value = env.travel(farm, item.fieldId, machineId);
       return Number.isFinite(value) ? value : 0;
-    });
+    }, field);
     if (!best) {
       waiting.push(item);
       continue;
@@ -1159,6 +1172,10 @@ export function groundYieldMul(field, crop) {
 function recordSeason(field, result) {
   if (Number.isFinite(field.estimate)) result.estimate = field.estimate;
   if (Number.isFinite(field.plant?.topdress)) result.topdress = field.plant.topdress;
+  if (field.serviceFee) {
+    result.serviceFee = field.serviceFee;
+    delete field.serviceFee;
+  }
   field.lastSeason = result;
   delete field.estimate;
 }

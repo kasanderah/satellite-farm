@@ -18,7 +18,7 @@ import { potatoDrawLooks, POTATO_PAINT_SLOTS, workWidthOf } from './surface-crop
 import { ridgeCrestT } from './field-stages.js';
 import { migrateSave } from './save-contract.js';
 import { productById, recipeById } from './products.js';
-import { NOISE, FARM, CURVE_DECL, CURVE_PROJECT } from './glsl.js';
+import { NOISE, FARM, SWEEP_FRAGMENT, CURVE_DECL, CURVE_PROJECT } from './glsl.js';
 import { harvesterKit, haulerKit, droneKit, personKit, conveyorKit, depotKit, hubKit, plantGeometry, mastKit, irrigatorKit, growRackKit, tankKit, pumpKit, pipeRackKit, shedKit, warehouseKit, garageKit, processKit, cultureTankKit, armKit, deckLightKit } from './prefabs.js';
 import { surfaceKits, hitchOffset } from './surface-kits.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
@@ -30,7 +30,8 @@ import { supplyPanel, updateSupply } from './supply-panel.js';
 import { millPanel, updateMillPanel } from './mill-panel.js';
 import { SAVE_KEY, readFarmSave, validSeason } from './season.js';
 import { sessionClock } from './session-clock.js';
-import { snapshotSlice, scheduleSeason, bootSlice, tickSlice, prepField, plantCrop, requestIrrigate, dockOf, dropDrive, adoptBought, recallRig, resumeRig, rigStandby, dispatchBoard, syncOwnedFields, trussWallEta } from './b-bind.js';
+import { CONTRACT } from './contract.js';
+import { withContract, snapshotSlice, scheduleSeason, bootSlice, tickSlice, prepField, plantCrop, requestIrrigate, dockOf, dropDrive, adoptBought, recallRig, resumeRig, rigStandby, dispatchBoard, syncOwnedFields, trussWallEta } from './b-bind.js';
 import { PLANT_CROPS, PREP_RECIPES, FIELD_BLOCKS, JOBS, stageDisplayStops } from './framework-b.js';
 import { HUD_VERSION } from './version.js';
 import {
@@ -441,6 +442,10 @@ const sun = new THREE.DirectionalLight('#ffd9b0', 3.6);
 sun.castShadow = true; sun.shadow.mapSize.set(4096, 4096); sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.6;
 scene.add(sun, sun.target);
 const hemi = new THREE.HemisphereLight('#5f7480', '#2a2622', 0.42); scene.add(hemi);
+// 代收机近景的工作灯只照亮割台周围，沿用卫星原本的昼夜时刻。
+const harvestLamp = new THREE.PointLight('#ffdfad', 0, 26, 2);
+harvestLamp.visible = false;
+scene.add(harvestLamp);
 { // 用天空本身生成一张 PMREM 环境图，给金属和玻璃一点天空反射
   const pm = new THREE.PMREMGenerator(R); const es = new THREE.Scene(); const sk = sky.clone(); sk.material = sky.material.clone(); es.add(sk);
   scene.environment = pm.fromScene(es, 0, 0.1, 1000).texture; scene.environmentIntensity = 0.45;
@@ -524,6 +529,7 @@ uniform float uTime, uSunTan, uCarto, uMap, uNight, uCamDist, uCutOn, uSelOn, uO
 ${Object.keys(GC).map(k => 'uniform vec3 g_' + k + ';').join('\n')}
 ${NOISE}
 ${FARM}
+${SWEEP_FRAGMENT}
 uniform sampler2D uPotTint;
 uniform sampler2D uPotRidge;
 uniform float uPotOn;
@@ -1170,7 +1176,7 @@ vec3 wallAlbedo(){
 })();
 
 // ---------------- 近景单株（只在镜头附近的窗口里实例化；生长 / 收割由着色器读田块纹理决定） ----------------
-const SHAPES = ['ear', 'stalk', 'bush', 'tuft', 'rosette', 'stubble'];
+const SHAPES = ['ear', 'stalk', 'bush', 'tuft', 'rosette', 'tuber', 'stubble'];
 const PLANT_CAP = 60000;
 function plantPatch(s, depth, stub) {
   Object.assign(s.uniforms, U);
@@ -1178,7 +1184,7 @@ function plantPatch(s, depth, stub) {
   const gate = stub
     ? 'gg = straw ? 1.0 : 0.0;'
     : 'gg = (straw || visG < 1.5) ? 0.0 : smoothstep(1.6, 4.2, visG);';
-  const stubScale = stub ? 'hs = 1.0 * sc * edge; ws = 1.15 * sc * edge;' : '';
+  const stubScale = stub ? 'hs = (isTuber(d.r) ? 0.29 : 1.0) * sc * edge; ws = (isTuber(d.r) ? 0.55 : 1.15) * sc * edge;' : '';
   const strawTint = stub ? 'vec3(0.86, 0.68, 0.32)' : 'mix(uBStraw, vec3(0.93, 0.86, 0.62), 0.45)';
   const sway = stub ? '' : `float sw = sin(uTime * 1.6 + io.x * 0.31 + io.z * 0.17) + 0.5 * sin(uTime * 2.7 + io.x * 0.9);
   transformed.x += sw * 0.06 * position.y * hs; transformed.z += sw * 0.03 * position.y * hs;`;
@@ -1289,28 +1295,6 @@ stubDepth.onBeforeCompile = s => {
   s.vertexShader = s.vertexShader.replace(CURVE_PROJECT, '#include <project_vertex>');
 };
 const plantMeshes = {};
-const boardMat = new THREE.MeshStandardMaterial({ color: 0xd7c48a, roughness: 0.55, metalness: 0, side: THREE.DoubleSide, vertexColors: true });
-boardMat.onBeforeCompile = (shader) => {
-  shader.uniforms.uCurve = U.uCurve;
-  shader.vertexShader = shader.vertexShader
-    .replace('#include <common>', `#include <common>\n${CURVE_DECL}`)
-    .replace('#include <project_vertex>', `
-      vec4 bbWorld = modelMatrix * instanceMatrix * vec4(0.0, 0.0, 0.0, 1.0);
-      vec3 bbView = (viewMatrix * curveWorld(bbWorld)).xyz;
-      float bbW = length(vec3(instanceMatrix[0][0], instanceMatrix[1][0], instanceMatrix[2][0]));
-      float bbH = length(vec3(instanceMatrix[0][1], instanceMatrix[1][1], instanceMatrix[2][1]));
-      vec4 mvPosition = vec4(bbView + vec3(position.x * bbW, position.y * bbH, 0.0), 1.0);
-      gl_Position = projectionMatrix * mvPosition;
-    `);
-};
-const tuberBoard = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1), boardMat, PLANT_CAP);
-tuberBoard.count = 0;
-tuberBoard.frustumCulled = false;
-tuberBoard.castShadow = false;
-tuberBoard.receiveShadow = false;
-tuberBoard.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(PLANT_CAP * 3), 3);
-scene.add(tuberBoard);
-plantMeshes.board = tuberBoard;
 for (const sh of SHAPES) {
   const stub = sh === 'stubble';
   const im = new THREE.InstancedMesh(plantGeometry(sh), stub ? stubMat : MAT.crop, PLANT_CAP);
@@ -1332,7 +1316,7 @@ function ownedLookSig() {
 }
 function rebuildPlants(cx, cz, W) {
   plantWin = { x: cx, z: cz, w: W, sig: ownedLookSig() };
-  const counts = { board: 0 }; for (const s of SHAPES) counts[s] = 0;
+  const counts = {}; for (const s of SHAPES) counts[s] = 0;
   const fi0 = Math.max(0, Math.floor((cx - W - L.X0) / (L.BP / L.PER)) - 1), fi1 = Math.min(NFX - 1, Math.floor((cx + W - L.X0) / (L.BP / L.PER)) + 1);
   const fj0 = Math.max(0, Math.floor((cz - W - L.Z0) / (L.BP / L.PER)) - 1), fj1 = Math.min(NFZ - 1, Math.floor((cz + W - L.Z0) / (L.BP / L.PER)) + 1);
   const potDraw = potatoDrawLooks();
@@ -1354,7 +1338,7 @@ function rebuildPlants(cx, cz, W) {
     const xa = Math.max(f.x0, cx - W), xb = Math.min(f.x0 + L.FIELD, cx + W), za = Math.max(f.z0, cz - W), zb = Math.min(f.z0 + L.FIELD, cz + W);
     if (xa >= xb || za >= zb) continue;
     for (const shape of shapes) {
-      const drawShape = bActive && cropId === 'tuber' && shape !== 'stubble' ? 'board' : shape;
+      const drawShape = bActive && cropId === 'tuber' && shape !== 'stubble' ? 'tuber' : shape;
       const cr = bActive
         ? { id: cropId || 'lastika', shape: drawShape, tex: vis.tex, row: vis.row, along: vis.along }
         : CROPS[f.crop];
@@ -1395,20 +1379,19 @@ function rebuildPlants(cx, cz, W) {
           const s = 0.8 + hr() * 0.4;
           const yj = 0.85 + hr() * 0.3;
           const rowAng = f.dir === 0 ? 0 : Math.PI / 2;
-          const scv = shape === 'stubble' ? 1 : (drawShape === 'board' ? 1.15 * s : s);
-          const scy = shape === 'stubble' ? 1 : (drawShape === 'board' ? 1.7 * s : s * yj);
-          const scz = drawShape === 'board' ? 1 : scv;
-          tmpM.compose(tmpP.set(x, drawShape === 'board' ? 0.85 : 0, z), tmpQ.setFromAxisAngle(UP, bWhole && drawShape !== 'board' ? rowAng : hr() * 6.283), tmpS.set(scv, scy, scz));
+          const scv = shape === 'stubble' ? 1 : s;
+          const scy = shape === 'stubble' ? 1 : s * yj;
+          const ang = drawShape === 'tuber' ? rowAng + (hr() - .5) * .68 : bWhole ? rowAng : hr() * 6.283;
+          tmpM.compose(tmpP.set(x, 0, z), tmpQ.setFromAxisAngle(UP, ang), tmpS.set(scv, scy, scv));
           im.setMatrixAt(n, tmpM);
           if (shape === 'stubble') im.instanceColor.setXYZ(n, 1, 0.94, 0.72);
-          else if (drawShape === 'board') im.instanceColor.setXYZ(n, 0.55 + hr() * 0.15, 0.62 + hr() * 0.12, 0.22);
           else { const j = 0.9 + hr() * 0.2; im.instanceColor.setXYZ(n, j, j * (0.97 + hr() * 0.06), j); }
           counts[cr.shape] = n + 1;
         }
       }
     }
   }
-  for (const s of [...SHAPES, 'board']) { const im = plantMeshes[s]; if (!im) continue; im.count = counts[s] || 0; im.instanceMatrix.needsUpdate = true; im.instanceColor.needsUpdate = true; }
+  for (const s of SHAPES) { const im = plantMeshes[s]; if (!im) continue; im.count = counts[s] || 0; im.instanceMatrix.needsUpdate = true; im.instanceColor.needsUpdate = true; }
   return Object.values(counts).reduce((a, b) => a + b, 0);
 }
 
@@ -4408,10 +4391,10 @@ function updateLabels(d) {
   }
   const showRigs = !camS.deck && (labelMode === 0 || labelMode === 2);
   if (showRigs && ops) for (const h of nearH.slice(0, 6)) if (h.mode === 'cut' || h.mode === 'turn') want.push({ x: h.x, z: h.z, y: 8, pr: 3, a: Math.min(1, (260 - d) / 60) * Math.min(1, (d - 60) / 30), html: `<b>H-${String(h.id).padStart(3, '0')}</b><span>作业</span>`, cls: 'veh' });
-  if (!camS.deck && labelMode !== 3) for (const r of rigs) {
+  if (!camS.deck && labelMode !== 3) for (const r of withContract(rigs)) {
     if (r.kind === 'plow') continue;
     const st = r.bDrive ? rigStandby(r) : null;
-    const pace = (r.kind === 'omni' || r.machineId === 'omni') && r.busy ? '1 格宽 · 32 格/分' : '';
+    const pace = r.kind === CONTRACT.id ? (r.busy ? CONTRACT.cells + ' 格宽 · 跨区代收' : '跨区服务') : (r.kind === 'omni' || r.machineId === 'omni') && r.busy ? '1 格宽 · 32 格/分' : '';
     const mark = r.navFail ? r.navFail : st?.standby ? `待机剩余: ${st.clock}` : st?.waiting ? '完成当前作业后待机' : pace;
     if (!showRigs && !mark) continue;
     const html = mark ? `<b>${r.label}</b><span>${mark}</span>` : `<b>${r.label}</b>`;
@@ -4562,7 +4545,8 @@ function drainLog() {
 }
 function paintKpi() {
   let act = 0;
-  for (const r of rigs) if (r.busy) act++;
+  const machines = withContract(rigs);
+  for (const r of machines) if (r.busy) act++;
   const el = $('kpi-rev');
   el.textContent = fmt(economy.revenue);
   if (economy.revenue !== shownRev) {
@@ -4572,7 +4556,7 @@ function paintKpi() {
   $('kpi-act').textContent = String(act);
   paintWorldClock();
   const fleetN = $('kpi').querySelector('em');
-  if (fleetN) fleetN.textContent = `/ ${rigs.length}`;
+  if (fleetN) fleetN.textContent = `/ ${machines.length}`;
 }
 function worldClockParts() {
   const day = Math.floor(worldDay);
@@ -5405,6 +5389,24 @@ const plotPanel = installPlotPanel({
     camT.z = mesh.z0 + L.FIELD / 2;
     camT.d = Math.min(780, Math.max(220, camT.d));
   },
+  inspect(service) {
+    const before = { x:camT.x, z:camT.z, d:camT.d, yaw:camT.yaw, pOff:camT.pOff };
+    holdCamera();
+    camLock = false;
+    lockFocus = null;
+    setPaused(true);
+    paintPause();
+    saveNow();
+    const yaw = Math.PI / 2 - service.ang + 0.92;
+    const shift = Math.min(.24, 170 / innerWidth) * 24;
+    Object.assign(camT, { x:service.x + Math.cos(yaw)*shift, z:service.z - Math.sin(yaw)*shift,
+      d:Math.max(26, 36 - innerWidth / 140), yaw, pOff:-0.06 });
+    document.body.classList.add('contract-view');
+    return () => {
+      document.body.classList.remove('contract-view');
+      Object.assign(camT, before);
+    };
+  },
   clock: runClock,
   speed: () => ({ paused, rate: economy.timeScale }),
   setSpeed(rate) {
@@ -5539,13 +5541,23 @@ function frame(now) {
     setInst(set, i, x, 0, z, ang, 1);
     rigCounts[id] = i + 1;
   };
-  if (rigShown) for (const r of rigs) {
+  harvestLamp.visible = false;
+  if (rigShown) for (const r of withContract(rigs)) {
     if (inCut(r.x, r.z, 8)) continue;
     if (r.kind === 'plow') continue;
     if (r.bDrive) {
       r.va = r.ang;
-      const mesh = r.kind === 'tractor' ? 'tractor_gen' : 'omni';
+      const mesh = r.kind === CONTRACT.id ? 'harvester_potato' : r.kind === 'tractor' ? 'tractor_gen' : 'omni';
       showRig(mesh, r.x, r.z, r.va);
+      if (r.kind === CONTRACT.id) {
+        const open = r.bRead?.phase === 'work' || r.bRead?.phase === 'turn';
+        showRig(open ? 'contract_open' : 'contract_fold', r.x, r.z, r.va);
+        if (d < 180 && r.busy && Math.hypot(r.x - camS.x, r.z - camS.z) < 230) {
+          harvestLamp.position.set(r.x + 2.6*Math.cos(r.va), 7.4, r.z + 2.6*Math.sin(r.va));
+          harvestLamp.intensity = (42 + 240 * nt) * (1 - THREE.MathUtils.smoothstep(d, 120, 180));
+          harvestLamp.visible = true;
+        }
+      }
       if (mesh === 'tractor_gen' && r.impl && hitchOffset[r.impl] != null) {
         const ox = hitchOffset[r.impl];
         showRig(r.impl, r.x + ox * Math.cos(r.va), r.z + ox * Math.sin(r.va), r.va);

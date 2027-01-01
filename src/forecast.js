@@ -1,4 +1,5 @@
-import { planBatch } from './plot-plan.js';
+import { bookBatch } from './plot-plan.js';
+import { CONTRACT } from './contract.js';
 import { harvestWindow, PLANT_CROPS } from './framework-b.js';
 import { DAY_SECONDS } from './world-clock.js';
 
@@ -45,8 +46,8 @@ export async function avoidConflict(days, get, stale) {
 
 // 仅观察副本，按真实工单记下阶段边界。每隔一小段交回控制权，长计划可取消。
 export function* forecast(source, ids, offsets, cropId = 'lastika') {
-  const { farm, step } = source();
-  if (!farm.preview || !planBatch(farm, ids, offsets, cropId)) throw new Error('单元已不可排种');
+  const { farm, step, hire, wallet, pad } = source();
+  if (!farm.preview || !bookBatch(farm, ids, offsets, cropId, hire, wallet, pad)) throw new Error('单元已不可排种');
   const draft = new Set(ids);
   // 空闲单元不参与派机，已有作物和作业必须保留，才能看见与旧计划的冲突。
   for (const [id, u] of farm.fields) {
@@ -81,7 +82,10 @@ export function* forecast(source, ids, offsets, cropId = 'lastika') {
         }
       }
       if (farm.queue.some(q => q.fieldId === row.id && q.reserved)) row.waits = true;
-      if (order?.jobId === 'harvest') row.cut ??= day;
+      if (order?.jobId === 'harvest') {
+        row.cut ??= day;
+        row.lifter = order.machineId === CONTRACT.id;
+      }
       if (field.lastSeason && row.result === 'pending') {
         row.result = field.lastSeason.outcome;
         row.liters = field.lastSeason.liters;

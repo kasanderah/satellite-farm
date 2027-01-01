@@ -425,6 +425,12 @@ export function plantGeometry(shape) {
     P.push(blob(new THREE.CylinderGeometry(0.025, 0.04, 1, 5), [1, 1, 1], 0.5, 0.75));
     for (let i = 0; i < 4; i++) P.push(leaf(0.09, 0.5, 0.35, i * 1.7 + 0.4, 0.5, 0.25 + i * 0.16, 0.5, 1.0));
     P.push(blob(new THREE.ConeGeometry(0.05, 0.16, 5), [1, 1, 1], 1.0, 1.15));
+  } else if (shape === 'tuber') { // 短季薯：三对侧叶托一簇新叶，随实际株行距铺开。
+    for (let tier=0; tier<3; tier++) for (const turn of [0, Math.PI]) {
+      const yaw = turn + .56 + tier * 1.12;
+      P.push(leaf(.175 - tier*.012, .5 - tier*.035, .085, yaw, .67 - tier*.15, .035 + tier*.15, .43, .91+tier*.09));
+    }
+    P.push(leaf(.145, .49, .044, 1.3, .1, .43, .65, 1.2));
   } else if (shape === 'bush') {  // 豆/薯：低矮叶簇
     for (let i = 0; i < 7; i++) P.push(leaf(0.22, 0.45 + (i % 3) * 0.12, 0.25, i * 0.9, 0.7, 0.05, 0.45, 1.0));
     P.push(blob(new THREE.IcosahedronGeometry(0.22, 0), [1, 0.8, 1], 0.55, 0.85));

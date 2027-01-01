@@ -397,6 +397,25 @@ body.underground #dock{display:none}
 #forecast header small{color:var(--fc-dim);letter-spacing:.17em}
 #forecast #fc-close{font-size:19px;border:none;margin-left:auto;padding:3px 6px}
 .fc-tools{margin:12px 0 9px}
+.fc-fleet{display:flex;align-items:center;gap:12px;padding:9px 11px;background:#1c2329;border-left:2px solid #667077;margin:10px 0;font-variant-numeric:tabular-nums}
+.fc-fleet.booked{background:#1c3030;border-color:var(--data)}
+.fc-fleet svg{width:69px;height:35px;color:#b4bdb3;flex-shrink:0}
+.fc-fleet.booked svg{color:var(--data)}
+.fc-fleet div{display:grid;gap:3px}
+.fc-fleet small{color:var(--fc-dim);font-size:12px}
+.fc-fleet #fc-tally{margin-left:auto;text-align:right}
+.fc-fleet #fc-net{font-size:13px;color:var(--data)}
+.fc-fleet #fc-net.cost{color:var(--fc-warn)}
+#forecast .fc-fleet button{padding:7px 10px;min-width:106px}
+#forecast .fc-fleet button[aria-pressed=true]{background:#264443}
+.fc-bars .fc-lifter{background:repeating-linear-gradient(120deg,var(--data) 0 3px,#397b78 3px 5px)}
+.fc-row .fc-lifter-tag{color:var(--data);font-size:10px;margin-left:4px}
+#plot-service{display:flex;justify-content:space-between;align-items:center;gap:4px;border-left:2px solid var(--data);color:var(--data);font-size:12px;line-height:1.6;padding:4px 7px;background:#18333299;margin:6px 0}
+#plot-service[hidden]{display:none}
+#plot-map #plot-spot{padding:5px 7px;font-size:11px;white-space:nowrap}
+body.contract-view #dock,body.contract-view .lbl.fld,body.contract-view .lbl.veh{display:none}
+@media(max-width:800px){.fc-fleet{flex-wrap:wrap;gap:6px}.fc-fleet svg{display:none}.fc-fleet #fc-tally{order:3;width:100%;display:flex;gap:9px}.fc-fleet button{margin-left:auto}}
+@media(max-height:775px){.fc-fleet{margin:5px 0;padding:5px 8px}.fc-fleet svg{height:30px}#forecast .fc-row{height:31px}}
 #fc-label{color:var(--fc-olive);font-size:14px}
 #fc-compare{margin-left:auto;color:var(--fc-dim);font-size:12px}
 #fc-choices:not([hidden]){display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:6px;margin-bottom:12px}
@@ -450,6 +469,16 @@ body.underground #dock{display:none}
 </style></head><body>
 <dialog id="forecast" aria-labelledby="fc-title">
   <header><b id="fc-title">排种推演</b><small>SEASON PLAN　/　<span id="fc-count"></span></small><button id="fc-close" aria-label="关闭推演">×</button></header>
+  <section class="fc-fleet" id="fc-fleet" aria-label="本批收割方式">
+    <svg viewBox="0 0 82 40" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linejoin="round" aria-hidden="true">
+      <path d="M1 36H81M4 32h12l13-7M4 28l11 1 12-9M8 24l3 5m2-6 3 5M23 25V12l5-5h12v13h30v8h-6m-11 0H39M37 7v12H24M42 8h27l-3 11H45zM49 10v7m6-7v7m6-7v7M34 5V2h5v3M63 6l8-4h8v3h-7l-4 3"/>
+      <circle cx="32" cy="28" r="7.6"/><circle cx="32" cy="28" r="3.5"/><circle cx="59" cy="29" r="6.5"/><circle cx="59" cy="29" r="2.6"/>
+      <path opacity=".6" stroke-dasharray="2 3" d="M2 5h18M8 9h9M77 17v16M1 15h8"/>
+    </svg>
+    <div><span id="fc-team"></span><small id="fc-fee"></small></div>
+    <div id="fc-tally" title="相同开工日，只计本批原料直售价差和代收费，不含补给、加工和后续轮作"><small id="fc-change"></small><span id="fc-net"></span></div>
+    <button id="fc-hire" type="button" aria-pressed="false">试算代收</button>
+  </section>
   <div class="fc-tools"><span id="fc-label"></span><small id="fc-compare"></small><button id="fc-best" title="选本批预计入仓量最高的方案，同产量时选更早收拾完的一组">选总量最高</button><button id="fc-efficient" title="预计入仓量除以本批从现在到收拾完的世界日数">选日均最高</button></div>
   <div id="fc-choices" role="group" aria-label="按开工间隔对比总量和日均，青色为养护增产"></div>
   <div class="fc-stats"><div><small>本批预计入仓</small><b id="fc-yield"></b></div><div><small>本批日均</small><b id="fc-daily"></b></div><div><small>全部收拾完</small><b id="fc-time"></b></div><div><small id="fc-rate"></small><b id="fc-wall"></b></div><span id="fc-delta"></span></div>
@@ -470,7 +499,7 @@ body.underground #dock{display:none}
   <div class="plot-legend">沿环方向 → <span id="plot-tally"></span></div>
   <div id="plot-grid"></div>
   <div id="plot-result"></div>
-  <span id="plot-note"></span><div id="plot-detail" hidden></div><button id="plot-drop" hidden>撤回此单元</button>
+  <div id="plot-service" hidden><span id="plot-fleet"></span><button id="plot-spot" title="保持田间图打开，专机开始收割时自动暂停并拉近镜头">到田暂停</button></div><span id="plot-note"></span><div id="plot-detail" hidden></div><button id="plot-drop" hidden>撤回此单元</button>
   <div class="plot-line sowing"><button data-sow="lastika">拉斯提卡<small>加工</small></button><button data-sow="tuber">短季薯<small>补给</small></button></div>
   <div class="plot-line"><button id="plot-row">选本行</button><button id="plot-clear">清空选择</button><button id="plot-now">并行</button><button id="plot-gap">错峰</button></div>
   <span id="plot-hint"></span><div class="plot-line"><button id="plot-forecast" disabled>排种推演 ›</button><button id="plot-submit" disabled>排种拉斯提卡</button></div>

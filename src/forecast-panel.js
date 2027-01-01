@@ -1,7 +1,8 @@
 import { PLANT_CROPS } from './framework-b.js';
-import { supplyWatch } from './_shared.js';
+import { CONTRACT, contractDelta } from './contract.js';
+import { economy, supplyWatch } from './_shared.js';
 import { SUPPLY, supplyArrival } from './supply.js';
-import { trialSource, fieldKey } from './b-bind.js';
+import { activeContract, trialSource, fieldKey } from './b-bind.js';
 import { project, uniformDays, INTERVALS, dailyYield, bestPlan, meanGrade, avoidConflict } from './forecast.js';
 import { DAY_SECONDS } from './world-clock.js';
 
@@ -15,6 +16,11 @@ export function openForecast(meshes, numbers, gap, speed, commit, clock, cropId 
   const ids = meshes.map(fieldKey);
   clock();
   const source = trialSource();
+  const fee = ids.length * CONTRACT.fee;
+  const busy = activeContract();
+  const affordable = economy.revenue >= fee;
+  const extra = !busy && affordable ? trialSource(true) : null;
+  let hire = false;
   const short = cropId === 'tuber';
   const offer = short ? supplyWatch() : null;
   const goal = short ? 'grade' : 'total';
@@ -23,7 +29,8 @@ export function openForecast(meshes, numbers, gap, speed, commit, clock, cropId 
   bestButton.title = short ? '先选总产量最高的方案，再按每升平均品质挑选' : '先看本批入仓量，同产量选更早收拾完的一组';
   $('fc-care').textContent = short ? '入仓日' : '追肥';
   dialog.classList.toggle('short-season', short);
-  const memo = new Map();
+  const own = new Map(), outsourced = new Map();
+  let memo = own;
   let days = uniformDays(ids.length, gap);
   let result = null, revision = 0, timer;
   const cancel = () => { clearTimeout(timer); revision++; };
@@ -53,6 +60,32 @@ export function openForecast(meshes, numbers, gap, speed, commit, clock, cropId 
     choices.appendChild(button);
     return { offsets, button };
   }) : [];
+  const hireButton = $('fc-hire');
+  hireButton.disabled = !extra;
+  function paintTeam() {
+    $('fc-fleet').classList.toggle('booked', hire);
+    hireButton.setAttribute('aria-pressed', String(hire));
+    hireButton.textContent = hire ? '改回自收' : busy ? '专机在途' : !affordable ? '余额不足' : '试算代收';
+    $('fc-team').textContent = hire ? '自有机队 ＋ 跨区代收机' : '自有机队';
+    $('fc-fee').textContent = busy ? '代收机' + busy.doing + ' · 上批还剩 ' + busy.remaining + ' 个单元' :
+      CONTRACT.cells + ' 格宽专机 · ' + fmt(CONTRACT.fee) + ' × ' + ids.length + ' 单元 ＝ ' + fmt(fee);
+    apply.textContent = hire ? '签约并排种　−' + fmt(fee) : '按此方案排种';
+    $('fc-change').textContent = extra ? '正在比较同期开工的两种机队…' : '';
+    $('fc-net').textContent = '';
+  }
+  async function showDifference(get, stale) {
+    if (!extra) return;
+    await get(days, !hire);
+    if (stale()) return;
+    const diff = contractDelta(own.get(days.join()), outsourced.get(days.join()));
+    const number = n => (n < 0 ? '−' : n > 0 ? '+' : '') + fmt(Math.abs(n));
+    const speed = !diff || Math.abs(diff.days) < .05 ? '用时相同' :
+      (diff.days < 0 ? '早 ' : '晚 ') + Math.abs(diff.days).toFixed(1) + ' 日收拾完';
+    $('fc-change').textContent = !diff ? '有方案未完成，无法比较' :
+      '同排期 · ' + (diff.liters ? '代收 ' + number(diff.liters) + ' L' : '入仓量相同') + ' · ' + speed;
+    $('fc-net').classList.toggle('cost', !!diff && diff.money < 0);
+    $('fc-net').textContent = !diff ? '' : '代收对比自收 · 直售扣费差额 ' + number(diff.money);
+  }
   function paintChoices() {
     const complete = options.filter(o => o.data && !o.data.incomplete);
     const peak = Math.max(1, ...complete.map(o => o.data.liters));
@@ -116,15 +149,22 @@ export function openForecast(meshes, numbers, gap, speed, commit, clock, cropId 
       const {row, slider} = sliders[i];
       slider.max = Math.min(360, ceiling);
       slider.style.width = pct(+slider.max);
+      row.firstChild.textContent = numbers[i];
+      if (r.lifter) {
+        const mark = document.createElement('small');
+        mark.className = 'fc-lifter-tag';
+        mark.textContent = '代';
+        row.firstChild.appendChild(mark);
+      }
       const tight = r.cut != null && r.close != null && r.close - r.cut < 0.25;
       row.classList.toggle('risk', tight || r.result !== 'stored');
       row.querySelector('.fc-bars').innerHTML =
         block('fc-ground', r.start, r.green ?? r.done ?? data.days) +
         block('fc-grow', r.green, r.cut ?? r.stored ?? data.days) +
         block('fc-finish', r.stored, r.done) +
-        block('fc-window', r.open, r.close) + block('fc-cut', r.cut, r.stored) +
+        block('fc-window', r.open, r.close) + block(r.lifter ? 'fc-cut fc-lifter' : 'fc-cut', r.cut, r.stored) +
         (offer && !offer.filled && offer.remaining <= ceiling ? '<i class="fc-deadline" style="left:' + pct(offer.remaining) + '"></i>' : '');
-      const care = row.querySelector('small');
+      const care = row.querySelector(':scope > small');
       care.textContent = short ? (r.result === 'stored' ? '+' + r.stored.toFixed(1) : '—') : Number.isFinite(r.topdress) ? Math.round(r.topdress * 100) + '%' : '—';
       row.querySelector('.fc-grade').textContent = Number.isFinite(r.quality) ? r.quality.toFixed(2) : '—';
       care.title = short ? '预计入仓的世界日，从现在算起' : r.result === 'stored' ? '基础 ' + fmt(r.baseLiters) + ' L · 养护增产 ' + fmt(r.liters - r.baseLiters) + ' L' : '';
@@ -152,6 +192,7 @@ export function openForecast(meshes, numbers, gap, speed, commit, clock, cropId 
       notes.push('追肥覆盖 ' + data.rows.filter(r => r.topdress > 0).length + ' / ' + ids.length + ' 个单元');
       notes.push('养护增产 ' + fmt(data.gain) + ' L');
     }
+    if (hire) notes.push('专机预计收 ' + data.rows.filter(r => r.lifter).length + ' 个单元 · 未开工可撤回退费');
     if (offer) {
       const first = supplyArrival(offer, data.rows);
       const deadline = offer.remaining.toFixed(1);
@@ -186,13 +227,14 @@ export function openForecast(meshes, numbers, gap, speed, commit, clock, cropId 
   }
   async function calculate(token, compare) {
     const stale = () => token !== revision || !dialog.open;
-    const get = async offsets => {
+    const get = async (offsets, use = hire) => {
+      const cache = use ? outsourced : own;
       const key = offsets.join();
-      if (!memo.has(key)) {
-        const value = await project(source, ids, offsets, stale, cropId);
-        if (value) memo.set(key, value);
+      if (!cache.has(key)) {
+        const value = await project(use ? extra : source, ids, offsets, stale, cropId);
+        if (value) cache.set(key, value);
       }
-      return memo.get(key);
+      return cache.get(key);
     };
     try {
       await get(uniformDays(ids.length, 0));
@@ -215,6 +257,8 @@ export function openForecast(meshes, numbers, gap, speed, commit, clock, cropId 
         if (stale()) return;
         render(data);
       }
+      if (!compare || compare === 'avoid') await showDifference(get, stale);
+      if (stale()) return;
       for (const option of options) {
         if (option.data) continue;
         const value = await get(option.offsets);
@@ -229,6 +273,7 @@ export function openForecast(meshes, numbers, gap, speed, commit, clock, cropId 
         if (stale()) return;
         updateHandles();
         render(data);
+        await showDifference(get, stale);
       }
     } catch (error) {
       if (!stale()) { status.textContent = '推演中断，请返回田间图重新选择'; console.error(error); }
@@ -237,6 +282,7 @@ export function openForecast(meshes, numbers, gap, speed, commit, clock, cropId 
   function queue(delay = 0, compare = false) {
     cancel();
     result = null;
+    paintTeam();
     apply.disabled = avoid.disabled = true;
     $('fc-rows').classList.add('pending');
     status.textContent = compare === 'avoid' ? '试排中，整批顺延最多 5 日…' : '正在推演…';
@@ -248,11 +294,26 @@ export function openForecast(meshes, numbers, gap, speed, commit, clock, cropId 
   $('fc-best').disabled = $('fc-efficient').disabled = !multi;
   $('fc-best').onclick = () => queue(0,goal);
   $('fc-efficient').onclick = () => queue(0,'daily');
+  hireButton.onclick = () => {
+    if (!extra) return;
+    hire = !hire;
+    memo = hire ? outsourced : own;
+    for (const option of options) {
+      delete option.data;
+      const b = option.button;
+      b.querySelector('em').textContent = '';
+      b.querySelector('strong').textContent = b.querySelector('small').textContent = '—';
+      b.removeAttribute('style');
+      b.removeAttribute('title');
+    }
+    if (multi) paintChoices();
+    queue();
+  };
   avoid.onclick = () => queue(0,'avoid');
   apply.onclick = () => {
     if (!result || result.incomplete) return;
     close();
-    commit(days.slice(), result.rows.map(row => row.liters));
+    commit(days.slice(), result.rows.map(row => row.liters), hire);
   };
   queue();
 }

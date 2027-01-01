@@ -349,6 +349,7 @@ export const harvesters = [];
 export const rigs = [];
 let nextRigId = 0;
 let garageOrigin = { x: 0, z: 0 };
+export const contractPad = () => ({ x: garageOrigin.x, z: garageOrigin.z - 14 });
 export function setTimeScale(v) {
   const n = Number(v);
   if (!Number.isFinite(n) || n <= 0) return;

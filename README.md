@@ -2,6 +2,16 @@
 
 环穗 (Ringsheaf) is a browser farm on the inner surface of a colony ring. This slice is one person's plot on the test satellite 农神VIII: about 3.9 km along the ring by the full width of the band. 农神VIII is the satellite, not the title of the game. The rest of the ring is a frozen neighbor backdrop, so the curl, the walls, and the parent planet still read the way the v3.1 art sample does. Nothing here is multiplayer. Your farm is one JSON document that can later be saved or handed over as a neighbor snapshot.
 
+## 平行版 v6.42-gpt.6 · 跨区代收
+
+按 G，选本行 → 短季薯 → 排种推演。顶部比较相同开工日下的自有机队和增加一台三格宽代收机的结果。直售扣费差额只计本批原料牌价变化和服务费，不含补给加价、加工、其他田或更早腾田的收益。点「试算代收」看专机分工与六种间隔，点「改回自收」可切回。确认前不扣钱。
+
+「签约并排种」每单元预付 1,600。专机从中枢出发，展开割台后每趟覆盖 3 格，作业速度 24 格/分。只接本批收割，原有农机也可支援。不占私人车位，同一时刻限一份委托。未开工的单元可逐格撤回退款，开工后按预订收费，不保证全部收获。最后一格收获或失收后返程，回到接驳位才可再签。G 田间图里点「到田暂停」并保持田间图打开，开始收割时暂停并拉近镜头。关闭田间图、改选单元或刷新会取消这次看车预约。作业本身可续存。
+
+默认新档暂停，05 号拉斯提卡设 +1 日，06 号短季薯设 +12 日。自收推演失收，试排避让免费顺延 1 日可收 80 L 但赶不上本期补给。保持 +12 日请代收，可在本期内收 80 L。按直售比原地失收多 6,400。换一整行并行短季薯则同收 320 L，花 6,400 约早 13.5 日收拾完。其他订单和机队会改变实际结果。费用为试玩参数。
+
+同地址优先读取本版 v5，首次还会尝试从平行版 v4 至 v1 复制存档。旧版不写回。新增 test/contract.test.mjs 和 tools/contract-check.mjs，覆盖委托、退款、机具尺寸、推演、在途读档、昼夜特写。修复了作物近景顶点与阴影着色器误用屏幕导数的问题。
+
 ## 平行版 v6.41-gpt.5 · 鲜薯补给
 
 完整解压后双击 Start-Ringsheaf.cmd，保留启动窗口。按 G → 选本行 → 短季薯 → 480× → 排种推演。「保产选优质」先比较本批预计入仓量，同产量再看平均品质。短季薯的短条显示品质，青色为培土带来的提升。虚线标出本期补给截止时间，备齐时间只统计现货和本批预计收成。确认前可改日期。如预测到失收，点「试排避让」，最多向后试 5 天，保留旧订单和批内间隔。只比较推演期内能观察到的结果，插单和施工仍可能改变实际收成。
