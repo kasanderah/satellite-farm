@@ -258,9 +258,9 @@ export function plotReports(meshes) {
     return cellReport(farm, unit, active.find(r => r.job.fieldId === id), order && rigFor(order.machineId)?.navFail);
   });
 }
-export function submitPlot(meshes, spaced, expected) {
+export function submitPlot(meshes, spaced, expected, cropId = 'lastika') {
   if (plotReports(meshes).some(r => !r.ready)) return false;
-  const ok = planBatch(farm, meshes.map(fieldKey), spaced);
+  const ok = planBatch(farm, meshes.map(fieldKey), spaced, cropId);
   if (ok) meshes.forEach((mesh, i) => {
     const unit = farm.fields.get(fieldKey(mesh));
     if (Number.isFinite(expected?.[i])) unit.estimate = expected[i];
@@ -279,8 +279,8 @@ export function snapshotSlice() {
   return captureSeason(farm, ctx.rigs, listRigs());
 }
 
-export function scheduleSeason(f) {
-  const result = startSeason(farm, fieldKey(f));
+export function scheduleSeason(f, cropId = 'lastika') {
+  const result = startSeason(farm, fieldKey(f), cropId);
   syncFields();
   return result;
 }
@@ -772,7 +772,7 @@ export function dockOf(f) {
   desc.canSchedule = !!sim && !sim.defer && !sim.plant && !sim.prep && !sim.nextCrop && !active && !waiting && !pending && !wet
     && (sim.ground === 'raw' || PLANT_CROPS.lastika.grounds.includes(sim.ground));
   if (sim.defer) {
-    desc.advice = sim.defer.seconds > 0 ? '错峰开工 · ' + formatWallEta(sim.defer.seconds) : '等待整地机具';
+    desc.advice = PLANT_CROPS[sim.defer.cropId ?? 'lastika'].name + (sim.defer.seconds > 0 ? ' · 错峰开工 · ' + formatWallEta(sim.defer.seconds) : ' · 等待整地机具');
     desc.actions.forEach(a => { a.enabled = false; });
   } else if (active) {
     const phase = active.phase === 'cruise' ? '赶往田间' : active.phase === 'turn' ? '地头转弯' : JOBS[active.jobId]?.name;

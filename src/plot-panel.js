@@ -1,3 +1,4 @@
+import { PLANT_CROPS } from './framework-b.js';
 import { openForecast } from './forecast-panel.js';
 import { GAP_DAYS } from './plot-plan.js';
 import { plotReports, submitPlot, cancelPlotUnit } from './b-bind.js';
@@ -11,6 +12,13 @@ export function installPlotPanel({ group, current, visit, save, notify, canShow,
   const panel = $('plot-map');
   const opener = $('plot-toggle');
   const draft = new Set();
+  let cropId = 'lastika';
+  const crops = panel.querySelectorAll('[data-sow]');
+  for (const button of crops) button.onclick = () => {
+    cropId = button.dataset.sow;
+    layer = 'work';
+    paint();
+  };
   let meshes = [], rows = [], spaced = false, layer = 'work', last = -Infinity;
   const buttons = Array.from({ length: 16 }, (_, i) => {
     const button = document.createElement('button');
@@ -67,7 +75,9 @@ export function installPlotPanel({ group, current, visit, save, notify, canShow,
       button.classList.toggle('picked', picked);
       button.setAttribute('aria-pressed', String(rank >= 0));
       button.disabled = r.tone === 'off';
-      button.children[0].textContent = number(i + 1) + (rank >= 0 ? '  /  +' + (rank + 1) : '');
+      const planted = result ? r.record?.crop : r.cropId;
+      const mark = planted === 'tuber' ? ' 薯' : planted === 'lastika' ? ' 拉' : '';
+      button.children[0].textContent = number(i + 1) + (rank >= 0 && !result ? '  /  +' + (rank + 1) : mark);
       button.children[1].textContent = text;
       button.children[2].style.width = Math.round(100 * Math.max(0, Math.min(1, value || 0))) + '%';
       button.title = '单元 ' + number(i + 1) + ' · ' + (meshes[i].unitName || r.text) + (r.ready && layer === 'work' ? ' · 点击切换排种' : ' · 点击定位');
@@ -82,11 +92,13 @@ export function installPlotPanel({ group, current, visit, save, notify, canShow,
     $('plot-result').textContent = '各单元最近一季   /   已收 ' + completed + '   ·   失收 ' + losses + '   ·   ' + fmt(liters) + ' L';
     $('plot-drop').hidden = !detail?.deferred;
     const report = detail?.record;
+    const crop = PLANT_CROPS[cropId];
+    for (const button of crops) button.setAttribute('aria-pressed', String(cropId === button.dataset.sow));
     const delta = report?.liters - report?.estimate;
     const comparison = Number.isFinite(delta) ? ' · 推演 ' + fmt(report.estimate) + ' L · 差 ' +
       (delta > 0 ? '+' : '') + fmt(delta) + ' L' : '';
-    $('plot-note').textContent = detail?.deferred ? number(idx + 1) + ' 号 · 尚未开工'
-      : layer === 'yield' && report ? number(idx + 1) + ' 号 · ' + (report.outcome === 'rot' ? '曾错过收获窗口' : fmt(report.liters) + ' L · 品质 ' + report.quality) + comparison
+    $('plot-note').textContent = detail?.deferred && layer !== 'yield' ? number(idx + 1) + ' 号 · ' + PLANT_CROPS[detail.cropId].name + '尚未开工'
+      : layer === 'yield' && report ? (PLANT_CROPS[report.crop]?.name ?? '上季') + ' · ' + (report.outcome === 'rot' ? '曾错过收获窗口' : fmt(report.liters) + ' L · 品质 ' + report.quality) + comparison
       : layer !== 'work' ? '点格查看单元，切回作业图可选择排种。'
       : '点空闲格加入排种，再点移除。点作业格定位。';
     const detailLine = $('plot-detail');
@@ -97,8 +109,10 @@ export function installPlotPanel({ group, current, visit, save, notify, canShow,
     }
     $('plot-submit').disabled = !draft.size;
     $('plot-forecast').disabled = !draft.size;
-    $('plot-submit').textContent = '排种拉斯提卡  /  ' + draft.size;
-    $('plot-hint').textContent = spaced
+    $('plot-submit').textContent = '排种' + crop.name + '  /  ' + draft.size;
+    $('plot-hint').textContent = cropId === 'tuber'
+      ? '生长 ' + crop.growDays + ' 日 · 培土提质 · 可交鲜薯补给' + (spaced ? ' · 隔 ' + GAP_DAYS + ' 日' : '')
+      : spaced
       ? '按点选顺序，每隔 ' + GAP_DAYS + ' 世界日开工，留出养护时间。'
       : '同时派单，较早完成。机具紧张时优先收割。';
     panel.querySelectorAll('[data-layer-key]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.layerKey === layer)));
@@ -123,12 +137,12 @@ export function installPlotPanel({ group, current, visit, save, notify, canShow,
   };
   function submit(batch, plan, expected) {
     if (!batch.length) return;
-    if (submitPlot(batch, plan, expected)) {
+    if (submitPlot(batch, plan, expected, cropId)) {
       draft.clear();
       layer = 'work';
       visit(batch[0]);
       save();
-      notify((Array.isArray(plan) ? '按推演方案' : spaced ? '错峰' : '并行') + '排种 · ' + batch.length + ' 个单元');
+      notify((Array.isArray(plan) ? '按推演方案' : spaced ? '错峰' : '并行') + '排种' + PLANT_CROPS[cropId].name + ' · ' + batch.length + ' 个单元');
     } else notify('单元状态已变化，请重新选择');
     paint();
   }
@@ -136,7 +150,7 @@ export function installPlotPanel({ group, current, visit, save, notify, canShow,
   $('plot-forecast').onclick = () => {
     const batch = [...draft];
     openForecast(batch, batch.map(m => number(meshes.indexOf(m) + 1)), spaced ? GAP_DAYS : 0,
-      speed(), (offsets, expected) => submit(batch, offsets, expected), clock);
+      speed(), (offsets, expected) => submit(batch, offsets, expected), clock, cropId);
   };
   panel.querySelectorAll('[data-layer-key]').forEach(b => b.onclick = () => { layer = b.dataset.layerKey; paint(); });
   function label(mesh) {

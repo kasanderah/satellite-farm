@@ -25,6 +25,8 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { CULT_EMPTY } from './lab-catalog.js';
 import { makeColony } from './colony-art.js';
 import { installPlotPanel } from './plot-panel.js';
+import { supplyWatch, deliverSupply } from './_shared.js';
+import { supplyPanel, updateSupply } from './supply-panel.js';
 import { millPanel, updateMillPanel } from './mill-panel.js';
 import { SAVE_KEY, readFarmSave, validSeason } from './season.js';
 import { sessionClock } from './session-clock.js';
@@ -103,6 +105,9 @@ const U = {
   uBKnot3: { value: C('#787c32') },
   uBStop: { value: new THREE.Vector4(2, 8, 12, 12) },
   uBCover: { value: new THREE.Vector4(0.16, 0.42, 0.72, 0.95) },
+  uTuber: { value: CROPS.findIndex(c => c.id === 'tuber') },
+  uTKnots: { value: Array.from({length:4}, () => new THREE.Vector4()) },
+  uTStop: { value: new THREE.Vector3() },
   uBCrop: { value: CROPS.findIndex(c => c.id === 'lastika') },
   uGndRow: { value: new THREE.Vector4(0.7, 1.05, 0, 0) },
   uGndAmp: { value: new THREE.Vector4(0.16, 0.46, 0, 0) },
@@ -198,6 +203,8 @@ function syncPotatoPaint() {
 const B_STAGE_GLSL = `
 uniform vec3 uBKnot0, uBKnot1, uBKnot2, uBKnot3, uBRot;
 uniform vec4 uBStop, uBCover;
+uniform vec4 uTKnots[4];
+uniform vec3 uTStop;
 vec3 bStageColor(float age) {
   float a = clamp(age, 0.0, max(uBStop.z, 0.001));
   if (a <= uBStop.x) return mix(uBKnot0, uBKnot1, a / max(uBStop.x, 1e-4));
@@ -210,8 +217,29 @@ float bStageCover(float age) {
   if (a <= uBStop.y) return mix(uBCover.y, uBCover.z, (a - uBStop.x) / max(uBStop.y - uBStop.x, 1e-4));
   return mix(uBCover.z, uBCover.w, (a - uBStop.y) / max(uBStop.z - uBStop.y, 1e-4));
 }
+// 使用各自的阶段色阶和冠层覆盖率。g 在两种作物中都是归一化的生长进度。
+vec4 stageSample(float id, float g) {
+  float f = clamp((g - 2.0) / 3.0, 0.0, 1.0);
+  if (!isTuber(id)) {
+    float age = f * uBStop.z;
+    return vec4(bStageColor(age), bStageCover(age));
+  }
+  float a = f * uTStop.z;
+  if (a <= uTStop.x) return mix(uTKnots[0], uTKnots[1], a / max(uTStop.x, 1e-4));
+  if (a <= uTStop.y) return mix(uTKnots[1], uTKnots[2], (a - uTStop.x) / max(uTStop.y - uTStop.x, 1e-4));
+  return mix(uTKnots[2], uTKnots[3], (a - uTStop.y) / max(uTStop.z - uTStop.y, 1e-4));
+}
 `;
 function syncLastikaPaint() {
+  const tuber = PLANT_CROPS.tuber;
+  const short = stageDisplayStops(tuber);
+  U.uTStop.value.fromArray(short.stops);
+  short.colors.forEach((hex,i) => {
+    const c = C(hex);
+    U.uTKnots.value[i].set(c.r,c.g,c.b,short.covers[i]);
+  });
+  const v = tuber.visual;
+  U.uCropP.value[U.uTuber.value].set(v.height, v.row, TEX_ID[v.tex], v.along);
   const paints = PLANT_CROPS.lastika.paints;
   const general = FIELD_BLOCKS.general;
   const deep = FIELD_BLOCKS.deepridge;
@@ -260,10 +288,10 @@ function writeFields() {
       const orient = v.dir > 0.5 ? 1 : 0;
       const kept = Math.max(0, Math.min(0.015, (v.s || 0) / 1000));
       alpha = orient + 0.37 + kept;
-    } else if (v.fromG != null && v.mask != null && v.mask <= -5 && CROPS[v.crop]?.id === 'lastika') {
+    } else if (v.fromG != null && v.mask != null && v.mask <= -5 && PLANT_CROPS[CROPS[v.crop]?.id]) {
       const orient = v.dir > 0.5 ? 1 : 0;
       alpha = orient + Math.max(0, Math.min(0.099, v.fromG / 100));
-    } else if (v.next != null && v.mask > 20 && CROPS[v.crop]?.id === 'lastika') {
+    } else if (v.next != null && v.mask > 20 && PLANT_CROPS[CROPS[v.crop]?.id]) {
       const orient = v.dir > 0.5 ? 1 : 0;
       alpha = orient + (Math.round(v.next) % 100) / 100;
     }
@@ -668,7 +696,7 @@ vec3 farmAlbedo(vec2 p){
     vec2 uv = d.a > .5 ? loc.yx : loc;              // u 沿作物行，v 跨行
     vec2 acrossW = d.a > .5 ? vec2(1., 0.) : vec2(0., 1.);
     // 拉斯提卡按作物号认。空闲整块一色；作业中 d.b 是幅宽进度，扫过的部分换成下一道，不进商品薯阶梯。
-    bool bField = abs(d.r - uBCrop) < 0.25;
+    bool bField = isFarmCrop(d.r);
     bool stageFade = bField && d.b <= -5.0 && d.b > -6.02;
     bool bWhole = bField && d.b < -0.5 && (fract(d.a) < 0.0004 || stageFade);
     bool bSweep = bField && d.b >= 20.0;
@@ -690,7 +718,7 @@ vec3 farmAlbedo(vec2 p){
       float pst = floor(g + 0.001);
       // hold 犁地：0.37 只是哨兵。底色始终是开局冠层；扫过的部分再按目标田块叠上土垄。
       // 垄相位的屏幕导数必须在分支外先算完，否则交界上的 2×2 块会算出乱法线，沿犁缝闪成一溜点。
-      bool holdPlow = abs(d.r - uBCrop) > 0.25 && d.b >= 20.0 && abs(fract(d.a) - 0.37) < 0.02;
+      bool holdPlow = !isFarmCrop(d.r) && d.b >= 20.0 && abs(fract(d.a) - 0.37) < 0.02;
       float rowFromH = gndRowOf(d.r);
       float rowSpH = max(rowFromH > 0.0 ? rowFromH : max(uGndRow.x, 0.05), 0.05);
       float rowPhH = uv.y / rowSpH;
@@ -715,11 +743,11 @@ vec3 farmAlbedo(vec2 p){
       vec3 soilB = g_soil * (0.86 + 0.08 * profB * rowSeeB) * (1.0 + patchy) * mix(1.0, 0.82 + 0.18 * profB, clamp(gainB - 1.0, 0.0, 1.0));
       // 未整地、幼苗、成熟、残茬读拉斯提卡文档。一般田地仍是犁地后的深土，不从种植链里取。
       vec3 rawSoil = uBRaw * (0.98 + 0.04 * profB * rowSeeB) * (1.0 + patchy * 0.35);
-      float ageB = clamp((visG - 2.0) / 3.0, 0.0, 1.0) * max(uBStop.z, 0.001);
+      vec4 stageB = stageSample(d.r, visG);
       float brushAmt = d.b < -1.5 && d.b > -3.5 ? clamp(-d.b - 2.0, 0.0, 1.0) : 0.0;
       float stageAmt = stageFade ? clamp(-d.b - 5.0, 0.0, 1.0) : 0.0;
-      vec3 cropB = bStageColor(ageB);
-      float coverB = bStageCover(ageB);
+      vec3 cropB = stageB.rgb;
+      float coverB = stageB.a;
       if (brushAmt > 0.0) {
         cropB = mix(cropB, uBRipe, brushAmt);
         coverB = mix(coverB, 1.0, brushAmt * 0.45);
@@ -756,9 +784,9 @@ vec3 farmAlbedo(vec2 p){
       }
       if (stageAmt > 0.0) {
         float fromG = fract(d.a) * 100.0;
-        float ageOld = clamp((fromG - 2.0) / 3.0, 0.0, 1.0) * max(uBStop.z, 0.001);
-        vec3 oldCrop = bStageColor(ageOld) * (1.0 + patchy * 0.35);
-        float oldCover = bStageCover(ageOld);
+        vec4 oldStage = stageSample(d.r, fromG);
+        vec3 oldCrop = oldStage.rgb * (1.0 + patchy * 0.35);
+        float oldCover = oldStage.a;
         float wOld = mix(0.16, 0.62, oldCover);
         vec3 gapOld = mix(soilB, oldCrop * 0.55, oldCover * 0.35);
         float bandOld = smoothstep(1.0 - wOld - 0.12, 1.0 - wOld + 0.12, profB);
@@ -1169,7 +1197,7 @@ varying vec3 vCropCol;`).replace('#include <begin_vertex>', `#include <begin_ver
     d = texelFetch(uField, fij, 0); c = int(d.r + .5);
     uv = d.a > .5 ? loc.yx : loc;
     if (d.r >= 0.) {
-      bool holdPlow = abs(d.r - uBCrop) > 0.25 && d.b >= 20.0 && abs(fract(d.a) - 0.37) < 0.02;
+      bool holdPlow = !isFarmCrop(d.r) && d.b >= 20.0 && abs(fract(d.a) - 0.37) < 0.02;
       bool holdSwept = holdPlow && jobSwept(uv, d.b);
       if (holdPlow && !holdSwept) {
         float keptS = max(fract(d.a) - 0.37, 0.0) * 1000.0;
@@ -1177,7 +1205,7 @@ varying vec3 vCropCol;`).replace('#include <begin_vertex>', `#include <begin_ver
         d.a = d.a > 0.5 ? 1.0 : 0.0;
       }
       stage = floor(d.g + 0.001);
-      bool bField = abs(d.r - uBCrop) < 0.25;
+      bool bField = isFarmCrop(d.r);
       bool bSweep = bField && d.b >= 20.0;
       float visG = d.g;
       if (bSweep && jobSwept(uv, d.b)) visG = floor(fract(d.a) * 100.0 + 0.5);
@@ -1211,13 +1239,12 @@ varying vec3 vCropCol;`).replace('#include <begin_vertex>', `#include <begin_ver
   float hs = P.x * pow(max(sc, 0.), 0.85) * edge, ws = P.w * 2.4 * (0.35 + 0.65 * sc) * edge;
   ${stubScale}
   transformed.xz *= ws; transformed.y *= hs;
-  bool bPlant = abs(d.r - uBCrop) < 0.25;
+  bool bPlant = isFarmCrop(d.r);
   float visCol = d.g;
   if (bPlant && d.b >= 20.0 && jobSwept(uv, d.b)) visCol = floor(fract(d.a) * 100.0 + 0.5);
   bool strawCol = bPlant && visCol >= 6.5 && visCol < 7.5;
-  float ageB = clamp((visCol - 2.0) / 3.0, 0.0, 1.0) * max(uBStop.z, 0.001);
   float brushAmt = d.b < -1.5 && d.b > -3.5 ? clamp(-d.b - 2.0, 0.0, 1.0) : 0.0;
-  vec3 stageCol = bStageColor(ageB);
+  vec3 stageCol = stageSample(d.r, visCol).rgb;
   if (brushAmt > 0.0 && !strawCol) stageCol = mix(stageCol, uBRipe, brushAmt);
   vCropCol = bPlant
     ? (visCol >= 7.5 ? uBRot : (strawCol ? ${strawTint} : stageCol))
@@ -1225,8 +1252,7 @@ varying vec3 vCropCol;`).replace('#include <begin_vertex>', `#include <begin_ver
   if (bPlant && d.b <= -5.0 && d.b > -6.02) {
     float stageAmtP = clamp(-d.b - 5.0, 0.0, 1.0);
     float fromG = fract(d.a) * 100.0;
-    float ageOld = clamp((fromG - 2.0) / 3.0, 0.0, 1.0) * max(uBStop.z, 0.001);
-    vCropCol = mix(vCropCol, bStageColor(ageOld), stageAmtP);
+    vCropCol = mix(vCropCol, stageSample(d.r, fromG).rgb, stageAmtP);
   }
   if (bPlant) {
     // 冠层色已经按拉斯提卡写好。不要再掉进下面的杀秧锈色，也不混商品薯赭黄。
@@ -1330,7 +1356,7 @@ function rebuildPlants(cx, cz, W) {
     for (const shape of shapes) {
       const drawShape = bActive && cropId === 'tuber' && shape !== 'stubble' ? 'board' : shape;
       const cr = bActive
-        ? { id: cropId || 'lastika', shape: drawShape, tex: vis.tex, row: potDraw.workshop ? potDraw.row : vis.row, along: potDraw.workshop ? potDraw.along : vis.along }
+        ? { id: cropId || 'lastika', shape: drawShape, tex: vis.tex, row: vis.row, along: vis.along }
         : CROPS[f.crop];
       const im = plantMeshes[cr.shape];
       if (!im) continue;
@@ -3091,16 +3117,16 @@ function planOpts() {
   return { cycle: planCycle, autoBuy: planBuy };
 }
 function planCropButtons(disabled) {
-  return `<button type="button" class="sell" data-plan="lastika"${disabled ? ' disabled' : ''}>拉斯提卡</button>`;
+  return Object.values(PLANT_CROPS).map(c => `<button type="button" class="sell" data-plan="${c.id}"${disabled ? ' disabled' : ''}>${c.name}</button>`).join('');
 }
 function planTicks() {
-  return '<p class="note">先整地，清地的目标是一般田地。再种拉斯提卡。播种做完才开始生长。这一季不扣种薯。</p>';
+  return '<p class="note">先整地，清地的目标是一般田地。再选作物。播种做完才开始生长。这一季不扣种薯。</p>';
 }
 function plantWhy(reason) {
   if (reason === 'machine') return '缺少可执行任务的机械';
   if (reason === 'ground') return '要先整地。清地的目标是一般田地。';
   if (reason === 'lock') return '这块田还在作业';
-  if (reason === 'busy' || reason === 'planting') return '这块正在种拉斯提卡';
+  if (reason === 'busy' || reason === 'planting') return '这块田正在种植';
   return '不能播种';
 }
 function prepWhy(reason) {
@@ -3189,18 +3215,18 @@ function applyFieldPick(list, shift) {
   else if (!pickedFields.size) selectField(null);
   if (mode === 'scheme') paintSheet();
 }
-function planSelected() {
+function planSelected(cropId = 'lastika') {
   closePlanMenu();
   let n = 0;
   let why = '';
   for (const idx of pickedFields) {
     const f = fields[idx];
     if (!f?.owned) continue;
-    const r = plantCrop(f);
+    const r = plantCrop(f, cropId);
     if (r.ok) n++;
     else if (!why) why = plantWhy(r.reason);
   }
-  if (n) toast(`已种 ${n} 块拉斯提卡`);
+  if (n) { toast(`已种 ${n} 块${PLANT_CROPS[cropId].name}`); saveSoon(); }
   else toast(why || '没有种上');
   paintSheet();
 }
@@ -3728,14 +3754,15 @@ function millSite() {
   return cell && !cell.hub ? { ...cell, x, z, fi: f.i % L.PER, fj: f.j % L.PER } : null;
 }
 let storeStamp = '', storeNext = 0;
-function stockStamp(watch) {
-  return [watch.state, warehouse.length, economy.revenue, stores.peel, selected?.i, selected?.j].join('/');
+function stockStamp(watch, offer) {
+  return [watch.state, offer.cycle, offer.filled, warehouse.length, economy.revenue, stores.peel, selected?.i, selected?.j].join('/');
 }
 function refreshStore(now) {
   if (now < storeNext) return;
   storeNext = now + 130;
   const watch = millWatch();
-  if (storeStamp !== stockStamp(watch)) {
+  const offer = supplyWatch();
+  if (storeStamp !== stockStamp(watch, offer)) {
     const pct = $('sell-pct')?.value;
     const previous = pickedStack;
     paintSheet();
@@ -3743,7 +3770,10 @@ function refreshStore(now) {
       $('sell-pct').value = pct;
       $('sell-pct-lab').textContent = pct + '%';
     }
-  } else updateMillPanel($('mill-panel'), watch, paused);
+  } else {
+    updateMillPanel($('mill-panel'), watch, paused);
+    updateSupply($('supply'), offer);
+  }
 }
 function paintSheet() {
   const el = $('sheet');
@@ -3753,12 +3783,15 @@ function paintSheet() {
   if (mode === 'plan' || mode === 'look') { el.classList.remove('on'); el.innerHTML = ''; return; }
   el.classList.add('on');
   if (mode === 'crops') {
-    const rows = CROPS.map(c => ({ key: c.id, name: c.name, sub: c.plantable ? '可种' : '邻区' }));
+    const rows = CROPS.map(c => ({ key: c.id, name: c.name, sub: PLANT_CROPS[c.id] ? '可排种' : '参考' }));
     const d = cropDossier(cropPick) || cropDossier('potato');
     const stages = d.stages.length
       ? d.stages.map(s => `<div class="stage"><span><i style="background:${s.color}"></i>${s.name}</span><span>${s.days} 日${s.machine ? ' · ' + s.machine + ' 第 ' + s.machineAt + ' 日' : ''}</span></div><p class="note">${s.effect}</p>`).join('')
       : `<p class="note">${d.yieldNote}</p>`;
-    const head = d.plantable
+    const live = PLANT_CROPS[d.id];
+    const head = live
+      ? `<div class="who"><b>${live.name}</b><span>生长 ${live.growDays} 世界日 · 标准产量 ${live.yieldBase} L</span></div><p class="note">${d.id === 'tuber' ? '短周期，培土提高品质。仓库可按期交付鲜薯补给或直接出售。' : '追肥增产，培土提质。可制粉、冻干或直售。'}按 G 在田间图排种。</p>`
+      : d.plantable
       ? `<div class="who"><b>${d.name}</b><span>${d.analog} · ${d.days} 日</span></div><p class="note">${d.yieldNote}</p>${stages}`
       : `<div class="who"><b>${d.name}</b><span>${d.analog} · 参考 ${d.days} 日</span></div><p class="note">${d.yieldNote}</p>`;
     el.innerHTML = `<div class="split"><div><div class="who"><b>作物</b><span>点一种看阶段</span></div>${stackSlots(rows, d.id, 'data-cropid')}</div><div>${head}</div></div>`;
@@ -3811,7 +3844,10 @@ function paintSheet() {
     const watch = millWatch();
     const site = millSite();
     el.insertAdjacentHTML('beforeend', millPanel(watch, warehouse, economy.revenue, stores.peel, site && fieldCode(site)));
-    storeStamp = stockStamp(watch);
+    const offer = supplyWatch();
+    $('mill-panel').insertAdjacentHTML('beforebegin', supplyPanel(offer));
+    updateSupply($('supply'), offer);
+    storeStamp = stockStamp(watch, offer);
     updateMillPanel($('mill-panel'), watch, paused);
     const pct = $('sell-pct');
     if (pct) pct.addEventListener('input', () => { const lab = $('sell-pct-lab'); if (lab) lab.textContent = pct.value + '%'; });
@@ -3980,6 +4016,14 @@ $('sheet').addEventListener('click', e => {
   const tankRow = e.target.closest('[data-tank]');
   if (tankRow) { deckTank = +tankRow.dataset.tank; paintSheet(); return; }
   const spawn = e.target.closest('[data-spawn]');
+  if (e.target.id === 'supply-send') {
+    const sale = deliverSupply();
+    if (sale.ok) saveNow();
+    else toast(sale.reason === 'filled' ? '本期已经交付' : '短季薯库存不足');
+    paintSheet();
+    paintKpi();
+    return;
+  }
   if (e.target.id === 'mill-open') { pickedStack = 'lastika|L'; setMode('store'); return; }
   if (e.target.id === 'mill-build') {
     const site = millSite();
@@ -4720,7 +4764,8 @@ function updateDock() {
   $('crop-sum').parentElement.hidden = fieldOne && !f.equip && !desc?.crop && !desc?.nextName;
   season.hidden = !fieldOne || !desc || f.equip;
   if (!season.hidden) {
-    const stock = warehouse.filter(lot => lot.fieldId === f.i + ':' + f.j && lot.crop === 'lastika');
+    const stock = warehouse.filter(lot => lot.fieldId === f.i + ':' + f.j && PLANT_CROPS[lot.crop]);
+    $('season-stock').dataset.stack = stock.at(-1)?.crop || 'lastika';
     $('advice').textContent = (paused ? '已暂停 · ' : '') + desc.advice;
     $('season-run').hidden = !desc.canSchedule;
     $('season-rate').textContent = economy.timeScale >= 120 ? '全场 1×' : '全场 120×';
@@ -4930,7 +4975,7 @@ $('season-rate').onclick = () => {
   setTimeScale(economy.timeScale >= 120 ? 1 : 120);
   paintRates(); paintWorldClock(); updateDock(); saveSoon();
 };
-$('season-stock').onclick = () => { pickedStack = 'lastika|L'; setMode('store'); };
+$('season-stock').onclick = () => { pickedStack = $('season-stock').dataset.stack + '|L'; setMode('store'); };
 $('dock').addEventListener('pointerdown', (e) => {
   const recipe = e.target.closest('[data-recipe]');
   const cropBtn = e.target.closest('[data-crop]');

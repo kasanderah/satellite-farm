@@ -2,6 +2,7 @@
 // 土豆牌价 29701 = round(1.6384 ha × 44000 L/ha × 412 / 1000)，和田块 quote 是同一个数。
 
 export const PRODUCTS = [
+  { id: 'tuber', nameZh: '短季薯', tier: 1, tag: '鲜货', sellPrice: 8000, unit: 'L' },
   { id: 'lastika', nameZh: '拉斯提卡', tier: 1, tag: '原料', sellPrice: 12000, unit: 'L' },
   { id: 'lastika-flour', nameZh: '精制薯粉', tier: 2, tag: '商品', sellPrice: 14200, unit: 'kg' },
   { id: 'ration', nameZh: '远航口粮', tier: 2, tag: '商品', sellPrice: 13200, unit: '盒', note: '每批按入料品质加价，品质 1 到 2 之间线性增加，最高加 4,000' },

@@ -7,12 +7,21 @@ export const INTERVALS = [0, 2, 5, 10, 12, 15];
 // 以本批从现在到全部收拾完为一轮。未完的方案没有可比较的日均。
 export const dailyYield = data => data.incomplete || !(data.days > 0) ? null : data.liters / data.days;
 
+export const meanGrade = data => data.liters > 0
+  ? data.rows.reduce((sum, r) => sum + (r.quality ?? 1) * r.liters, 0) / data.liters
+  : 0;
+
 export function bestPlan(options, goal) {
   const score = data => goal === 'daily' ? dailyYield(data) : data.liters;
   let best = null;
   for (const option of options) {
     const { data } = option;
     if (data.incomplete || !(data.days > 0)) continue;
+    // 短季薯不靠追肥增产，先保住入仓量，再挑按升数加权的最高品质。
+    if (goal === 'grade' && best && data.liters === best.data.liters && meanGrade(data) !== meanGrade(best.data)) {
+      if (meanGrade(data) > meanGrade(best.data)) best = option;
+      continue;
+    }
     if (!best || score(data) > score(best.data) ||
         (score(data) === score(best.data) && data.days < best.data.days)) best = option;
   }
@@ -21,17 +30,30 @@ export function bestPlan(options, goal) {
 
 export const uniformDays = (count, gap) => Array.from({ length: count }, (_, n) => n * gap);
 
+// 整批顺延，保留批内间距和旧工单。只返回最早未发现失收的完整推演。
+export async function avoidConflict(days, get, stale) {
+  for (let delay = 1; delay <= 5; delay++) {
+    if (stale()) return null;
+    const offsets = days.map(day => day + delay);
+    if (offsets.some(day => day > 360)) break;
+    const data = await get(offsets);
+    if (stale() || !data) return null;
+    if (!data.incomplete && !data.losses && !data.otherLosses) return { offsets, data, delay };
+  }
+  return null;
+}
+
 // 仅观察副本，按真实工单记下阶段边界。每隔一小段交回控制权，长计划可取消。
-export function* forecast(source, ids, offsets) {
+export function* forecast(source, ids, offsets, cropId = 'lastika') {
   const { farm, step } = source();
-  if (!farm.preview || !planBatch(farm, ids, offsets)) throw new Error('单元已不可排种');
+  if (!farm.preview || !planBatch(farm, ids, offsets, cropId)) throw new Error('单元已不可排种');
   const draft = new Set(ids);
   // 空闲单元不参与派机，已有作物和作业必须保留，才能看见与旧计划的冲突。
   for (const [id, u] of farm.fields) {
     if (!draft.has(id) && !u.defer && !u.prep && !u.plant && !u.nextCrop && !u.manual?.length &&
       !farm.orders.some(o => o.fieldId === id) && !farm.queue.some(o => o.fieldId === id)) farm.fields.delete(id);
   }
-  const window = harvestWindow(PLANT_CROPS.lastika);
+  const window = harvestWindow(PLANT_CROPS[cropId]);
   const rows = ids.map((id, i) => {
     delete farm.fields.get(id).lastSeason;
     return { id, start: offsets[i], sow: null, green: null, open: null, close: null, cut: null,
@@ -73,7 +95,7 @@ export function* forecast(source, ids, offsets) {
     if ((seconds / stride) % 16 === 0) yield seconds / horizon;
   }
   return {
-    rows, days: seconds / DAY_SECONDS, liters: rows.reduce((s, r) => s + r.liters, 0),
+    cropId, rows, days: seconds / DAY_SECONDS, liters: rows.reduce((s, r) => s + r.liters, 0),
     gain: rows.reduce((sum, r) => sum + (r.result === 'stored' ? r.liters - r.baseLiters : 0), 0),
     incomplete: rows.filter(r => r.done == null).length,
     losses: rows.filter(r => r.result === 'rot').length,
@@ -83,8 +105,8 @@ export function* forecast(source, ids, offsets) {
   };
 }
 
-export async function project(source, ids, offsets, cancelled) {
-  const iterator = forecast(source, ids, offsets);
+export async function project(source, ids, offsets, cancelled, cropId = 'lastika') {
+  const iterator = forecast(source, ids, offsets, cropId);
   while (!cancelled()) {
     const end = performance.now() + 8;
     do {

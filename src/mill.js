@@ -3,11 +3,11 @@ import { MILL_BATCH_L, RECIPES, productById, utilityCost } from './products.js';
 
 export const lines = RECIPES.filter(r => r.device === 'mill' && r.inputs[0]?.id === 'lastika');
 
-export function millInput(lots) {
-  let left = MILL_BATCH_L, quality = 0, value = 0;
+export function selectStock(lots, crop, amount) {
+  let left = amount, quality = 0, value = 0;
   const parts = [];
   for (const lot of lots) {
-    if (lot.crop !== 'lastika' || !(lot.liters > 0) || (lot.unit && lot.unit !== 'L')) continue;
+    if (lot.crop !== crop || !(lot.liters > 0) || (lot.unit && lot.unit !== 'L')) continue;
     const liters = Math.min(left, lot.liters);
     const price = lot.listPrice * (liters / lot.liters);
     parts.push({ lot, liters, price });
@@ -16,8 +16,10 @@ export function millInput(lots) {
     left -= liters;
     if (left < 1e-8) break;
   }
-  return { parts, value, missing: left < 1e-8 ? 0 : left, quality: quality / MILL_BATCH_L };
+  return { parts, value, missing: left < 1e-8 ? 0 : left, quality: quality / amount };
 }
+
+export const millInput = lots => selectStock(lots, 'lastika', MILL_BATCH_L);
 
 export function millQuote(recipe, input) {
   const [out, side] = recipe.outputs;
@@ -29,7 +31,7 @@ export function millQuote(recipe, input) {
     gain: input.missing ? null : Math.round(price - cost - input.value) };
 }
 
-export function takeMillInput(warehouse, input) {
+export function takeStock(warehouse, input) {
   if (input.missing) return;
   for (const { lot, liters, price } of input.parts) {
     lot.liters -= liters;

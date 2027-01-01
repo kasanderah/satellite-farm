@@ -91,7 +91,7 @@ test('旧版淀粉配方和没有工艺编号的在制品继续有效',()=>{
   assert.equal(stores.peel,4);
 });
 
-test('新存档先读取平行版 v2，保留旧版和原版，已有 v3 时不再迁入',()=>{
+test('新存档先读取上一平行版，保留旧版和原版，已有新档时不再迁入',()=>{
   const data = new Map([['ringsheaf.gpt.parallel.farm.v1','old'],['ringsheaf.nongshen8.v1','orig']]);
   const storage = { getItem:key=>data.get(key) };
   assert.equal(readFarmSave(storage),'old');

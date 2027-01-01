@@ -2,6 +2,14 @@
 
 环穗 (Ringsheaf) is a browser farm on the inner surface of a colony ring. This slice is one person's plot on the test satellite 农神VIII: about 3.9 km along the ring by the full width of the band. 农神VIII is the satellite, not the title of the game. The rest of the ring is a frozen neighbor backdrop, so the curl, the walls, and the parent planet still read the way the v3.1 art sample does. Nothing here is multiplayer. Your farm is one JSON document that can later be saved or handed over as a neighbor snapshot.
 
+## 平行版 v6.41-gpt.5 · 鲜薯补给
+
+完整解压后双击 Start-Ringsheaf.cmd，保留启动窗口。按 G → 选本行 → 短季薯 → 480× → 排种推演。「保产选优质」先比较本批预计入仓量，同产量再看平均品质。短季薯的短条显示品质，青色为培土带来的提升。虚线标出本期补给截止时间，备齐时间只统计现货和本批预计收成。确认前可改日期。如预测到失收，点「试排避让」，最多向后试 5 天，保留旧订单和批内间隔。只比较推演期内能观察到的结果，插单和施工仍可能改变实际收成。
+
+短季薯生长期 5 日，进入生长后第 4 到 5 日间派机收割。每单元标准收成 80 L，直接出售 8,000。每 24 世界日可在仓库手动交一单 80 L 鲜薯，按入仓顺序取货，结算 12,000 加品质奖励，最多 15,000。过期不扣货，可留到下期。新作物不占用加工厂，拉斯提卡保留原有两条工艺。以上均为试玩参数。
+
+首次尝试从同浏览器同地址的 v3、v2、v1 顺序读取，之后单独写入 ringsheaf.gpt.parallel.farm.v4。旧预约默认为拉斯提卡。新增 npm test 中的补给、混种、取消和读档检查，以及 node tools/supply-check.mjs 浏览器流程。
+
 ## 平行版 v6.40-gpt.4 · 从田间到加工厂
 
 Windows 完整解压，双击 Start-Ringsheaf.cmd，保留黑色窗口。按 G 打开田间图，选本行 → 480× → 排种推演。六个间隔自动比较。可按本批总量或本批日均选方案，也可手调。日均按从当前时刻到收拾完的世界日数计算，不包含加工。追肥按实际完成度增产，培土提高品质。上季收成可以核对推演和入仓量。

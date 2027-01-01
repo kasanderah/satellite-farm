@@ -75,6 +75,15 @@ body.nohud .hud,body.nohud #labels{opacity:0!important}
 #sheet.store-mode .slots{grid-template-columns:repeat(3,1fr)}
 #sheet.store-mode .slot{background:#ffffff04;border:1px solid var(--line);color:var(--fg);cursor:pointer;font:inherit}
 #sheet.store-mode .slot.on,#sheet.store-mode .slot:hover{border-color:var(--data);color:var(--data)}
+#supply{color:#99dbcf;display:grid;grid-template-columns:68px 1fr auto;gap:8px 15px;position:relative;align-items:center;padding:11px 15px;margin-top:10px;font-size:12px;letter-spacing:.06em;background:linear-gradient(105deg,#233639,#1b282e);border:1px solid #4d6667}
+#supply.sent{color:#b3b8a1;background:#222b2e}
+#supply b{font-weight:500;font-size:14px}
+#supply small{display:block;color:#c0c4bc;margin-top:4px;font-size:11px}
+.supply-action{text-align:right;min-width:130px}
+#sheet .supply-action .sell{margin-top:5px;font-size:13px;background:#9ee4d6;color:#19272b;font-weight:500}
+.supply-track{position:absolute;bottom:0;left:0;right:0;height:2px;background:#161b21}
+.supply-track i{display:block;height:100%;background:currentColor}
+@media(max-width:600px){#supply{grid-template-columns:1fr}#supply svg{display:none}}
 #mill-panel{margin-top:13px;padding-top:10px;border-top:1px solid var(--line);font-size:12px;letter-spacing:.045em;font-variant-numeric:tabular-nums}
 #mill-panel b{font-weight:500;letter-spacing:.08em}
 .mill-head,.mill-action{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
@@ -423,6 +432,12 @@ body.underground #dock{display:none}
 .fc-rail input{display:block;position:absolute;top:0;bottom:0;margin:0;padding:0;width:100%;height:100%;background:transparent;appearance:none;cursor:ew-resize}
 .fc-rail input::-webkit-slider-thumb{appearance:none;width:6px;height:23px;border:1px solid #fcf4df;background:#ede0c9;box-shadow:0 0 0 1px #191f24}
 .fc-rail input::-moz-range-thumb{width:6px;height:23px;background:#ede0c9;border:none;border-radius:0}
+.fc-bars .fc-deadline{top:0;bottom:0;height:auto;min-width:0;border-left:1px dashed #ffc390;z-index:1;pointer-events:none}
+#forecast.short-season #fc-choices strong{font-size:15px;margin:6px 0}
+#plot-map .sowing{margin:8px 0}
+@media(max-height:850px){#plot-map #plot-grid button{height:clamp(34px,5.6vh,48px)}#plot-map{padding:10px;max-height:calc(100vh - 178px)}#plot-map header{margin-bottom:5px}#plot-note,#plot-hint{margin:4px 0}#plot-result{padding:6px 0}}
+#plot-map .sowing button{display:flex;align-items:center;justify-content:space-between;gap:2px}
+#plot-map .sowing small{font-size:10px;opacity:.8}
 #fc-rows.pending .fc-bars,#fc-rows.pending small,#fc-rows.pending strong{opacity:.22}
 #fc-status{margin:10px 0 6px;color:var(--data)}
 #forecast .risk,#forecast .risk b{color:var(--fc-warn)}
@@ -439,11 +454,11 @@ body.underground #dock{display:none}
   <div id="fc-choices" role="group" aria-label="按开工间隔对比总量和日均，青色为养护增产"></div>
   <div class="fc-stats"><div><small>本批预计入仓</small><b id="fc-yield"></b></div><div><small>本批日均</small><b id="fc-daily"></b></div><div><small>全部收拾完</small><b id="fc-time"></b></div><div><small id="fc-rate"></small><b id="fc-wall"></b></div><span id="fc-delta"></span></div>
   <div class="fc-key"><i class="fc-ground">整地至播完</i><i class="fc-grow">生长</i><i class="fc-window">收割窗口</i><i class="fc-cut">收割</i><i class="fc-finish">收拾</i><span>拖动白色标记调整开工日</span></div>
-  <div class="fc-axis"><div>单元</div><div id="fc-axis"></div><span>开工</span><span>追肥</span><span>品质</span><span>收成</span></div>
+  <div class="fc-axis"><div>单元</div><div id="fc-axis"></div><span>开工</span><span id="fc-care">追肥</span><span>品质</span><span>收成</span></div>
   <div id="fc-rows"></div>
   <div id="fc-status" role="status"></div>
   <div class="fc-copy" id="fc-explain"></div>
-  <footer><span class="fc-copy">推演时农场暂停，退出后恢复原状态</span><button id="fc-back">返回田间图</button><button id="fc-start" disabled>按此方案排种</button></footer>
+  <footer><span class="fc-copy">推演时农场暂停，退出后恢复原状态</span><button id="fc-avoid" title="整批顺延最多 5 日，旧订单不动" hidden>试排避让</button><button id="fc-back">返回田间图</button><button id="fc-start" disabled>按此方案排种</button></footer>
 </dialog>
 <div id="app"></div>
 <div id="labels"></div>
@@ -456,6 +471,7 @@ body.underground #dock{display:none}
   <div id="plot-grid"></div>
   <div id="plot-result"></div>
   <span id="plot-note"></span><div id="plot-detail" hidden></div><button id="plot-drop" hidden>撤回此单元</button>
+  <div class="plot-line sowing"><button data-sow="lastika">拉斯提卡<small>加工</small></button><button data-sow="tuber">短季薯<small>补给</small></button></div>
   <div class="plot-line"><button id="plot-row">选本行</button><button id="plot-clear">清空选择</button><button id="plot-now">并行</button><button id="plot-gap">错峰</button></div>
   <span id="plot-hint"></span><div class="plot-line"><button id="plot-forecast" disabled>排种推演 ›</button><button id="plot-submit" disabled>排种拉斯提卡</button></div>
   <div class="plot-line plot-time"><span>全场</span><button id="plot-pause">暂停</button><button data-speed="1">1×</button><button data-speed="120">120×</button><button data-speed="480">480×</button></div>

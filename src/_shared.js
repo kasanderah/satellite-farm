@@ -3,7 +3,8 @@
 //  _shared.js —— 色板 / 作物参数 / 农场布局 / 自动化模拟（纯数据与逻辑，不含渲染）
 // =====================================================================
 import { productById, recipeById, deviceById, shopRows, utilityCost, LOOP_OFFSETS } from './products.js';
-import { lines, millInput, millQuote, takeMillInput, validMillJob } from './mill.js';
+import { supplyOffer } from './supply.js';
+import { lines, millInput, millQuote, takeStock, validMillJob } from './mill.js';
 import { SAVE_VERSION } from './save-contract.js';
 import { fieldShader, PLANT_CROPS, setHarvestSink } from './framework-b.js';
 import { WORLD_MIN_PER_REAL_MIN, DAY_SECONDS } from './world-clock.js';
@@ -60,6 +61,7 @@ export const CROPS = [
   { id: 'feed_barley', name: '饲料大麦', analog: '大麦', family: 'grain', young: 'olive', ripe: 'straw', stub: 'ochre', height: 0.9, row: 0.4, along: 0.28, tex: 'drill', shape: 'ear', grow: 240, season: 65, plantable: true, yieldL: 5200, price: 180, weight: 0, days: 57 },
   // 权重 0：不进邻区抽选，旧作物下标不变。尺寸来自框架 B 的拉斯提卡，不跟商品薯。
   { id: 'lastika', name: '拉斯提卡', analog: '拉斯提卡', family: 'green', young: 'oliveDp', ripe: 'olive', stub: 'straw', height: PLANT_CROPS.lastika.visual.height, row: PLANT_CROPS.lastika.visual.row, along: PLANT_CROPS.lastika.visual.along, tex: PLANT_CROPS.lastika.visual.tex, shape: PLANT_CROPS.lastika.visual.shape, grow: 1, season: 1, plantable: false, weight: 0 },
+  { id: 'tuber', name: '短季薯', analog: '短季薯', family: 'green', young: 'oliveDp', ripe: 'olive', stub: 'straw', ...PLANT_CROPS.tuber.visual, grow: 1, season: 1, plantable: false, weight: 0 },
 ];
 export const TEX_ID = { drill: 0, wide: 1, ridges: 2, paddy: 3, beds: 4 };
 
@@ -144,7 +146,7 @@ export const HUB_SITES = (() => {
 export function quote(crop) {
   const c = CROPS[crop];
   // 平行版试行牌价，按标准一季计价。拉斯提卡由新种植系统管理。
-  if (c?.id === 'lastika') return productById(c.id).sellPrice;
+  if (c?.id === 'lastika' || c?.id === 'tuber') return productById(c.id).sellPrice;
   if (!c?.plantable) return 0;
   const listed = productById(c.id)?.sellPrice;
   if (listed != null) return listed;
@@ -294,6 +296,17 @@ export let paused = false;
 export function setPaused(v) { paused = !!v; }
 export let simTime = 0;
 export let worldDay = 0;
+let suppliedCycle = -1;
+export function supplyWatch() { return supplyOffer(warehouse, worldDay, suppliedCycle); }
+export function deliverSupply() {
+  const offer = supplyWatch();
+  if (!offer.ready) return { ok: false, reason: offer.filled ? 'filled' : 'stock' };
+  takeStock(warehouse, offer.input);
+  suppliedCycle = offer.cycle;
+  economy.revenue += offer.price;
+  log.push({ type: 'sale', pay: offer.price, crop: 'tuber', name: '鲜薯补给', t: worldDay });
+  return { ok: true, pay: offer.price };
+}
 export function setWorldDay(day) {
   worldDay = +day || 0;
   simTime = worldDay;
@@ -672,9 +685,9 @@ function stageBlend(def, day) {
 export function fieldVisual(f) {
   const shade = f?.bUnit ? fieldShader(f.bUnit) : null;
   if (shade && !shade.keep) {
-    const lastika = CROPS.findIndex(c => c.id === 'lastika');
+    const cropId = f.bUnit.cropId || 'lastika';
     return {
-      crop: lastika, g: shade.g, s: 0, dir: f.dir, mask: shade.mask, next: shade.next, fromG: shade.fromG,
+      crop: CROPS.findIndex(c => c.id === cropId), g: shade.g, s: 0, dir: f.dir, mask: shade.mask, next: shade.next, fromG: shade.fromG,
       ground: f.bUnit?.paintGround || f.bUnit?.ground || '', ridgeScale: f.bUnit?.ridgeScale || 1,
     };
   }
@@ -2240,7 +2253,7 @@ export function orderProcess(recipeId = 'starch-mill') {
     const quote = millQuote(line, input);
     const util = payUtility(line.utilities, true);
     if (!util.ok) return util;
-    takeMillInput(warehouse, input);
+    takeStock(warehouse, input);
     watch.mill.job = { startedAt: worldDay, doneAt: worldDay + line.timeDays,
       recipe: recipeId, quality: input.quality, price: quote.price };
     return { ok: true, doneAt: watch.mill.job.doneAt, cost: util.cost };
@@ -2413,6 +2426,7 @@ export function resetGame() {
   economy.revenue = START_REVENUE;
   paused = false;
   worldDay = 0;
+  suppliedCycle = -1;
   simTime = 0;
   setTimeScale(1);
   stores.seed = SEED_PER_FIELD;
@@ -2680,7 +2694,7 @@ export function exportSnapshot() {
     kind: 'farm-snapshot',
     plotId: PLOT.id,
     simTime: worldDay,
-    worldDay,
+    worldDay, suppliedCycle,
     revenue: economy.revenue,
     modulus: MODULUS_ID,
     land: exportLand(),
@@ -2785,6 +2799,7 @@ export function applySnapshot(data) {
   if (!data || data.schema !== 2 || data.plotId !== PLOT.id || !Array.isArray(data.fields)) return false;
   // 没有模数或模数不是这一版：世界尺度对不上，拒绝读入，调用方清档。
   if (data.modulus !== MODULUS_ID) return false;
+  if (data.suppliedCycle != null && (!Number.isSafeInteger(data.suppliedCycle) || data.suppliedCycle < -1)) return false;
   if ((data.devices || []).some(d => d.kind === 'mill' && !validMillJob(d.job))) return false;
   loadLand(data.land);
   loadWorks(data.works);
@@ -2880,6 +2895,7 @@ export function applySnapshot(data) {
     }
   } else blankTanks();
   worldDay = +(data.worldDay ?? data.simTime) || 0;
+  suppliedCycle = data.suppliedCycle ?? -1;
   simTime = worldDay;
   rebuildDemo();
   restoreFleet(data.fleet, data.starterIds);

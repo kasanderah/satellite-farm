@@ -4,20 +4,21 @@ import { startSeason } from './season.js';
 import { DAY_SECONDS } from './world-clock.js';
 
 export const GAP_DAYS = 15;
-export function readyToPlant(farm, field) {
+export function readyToPlant(farm, field, cropId = 'lastika') {
   if (!field || field.defer || field.prep || field.plant || field.nextCrop || field.lock || field.manual?.length) return false;
-  if (field.ground !== 'raw' && !PLANT_CROPS.lastika.grounds.includes(field.ground)) return false;
+  if (!Object.hasOwn(PLANT_CROPS, cropId)) return false;
+  if (!PLANT_CROPS[cropId].grounds.includes(field.ground === 'raw' ? 'general' : field.ground)) return false;
   return !farm.orders.some(o => o.fieldId === field.id) && !farm.queue.some(q => q.fieldId === field.id);
 }
 
-export function planBatch(farm, ids, spaced) {
+export function planBatch(farm, ids, spaced, cropId = 'lastika') {
   const offsets = Array.isArray(spaced) ? spaced : ids.map((_, i) => spaced ? i * GAP_DAYS : 0);
   if (offsets.length !== ids.length || offsets.some(day => !Number.isInteger(day) || day < 0 || day > 360)) return false;
-  if (!ids.length || new Set(ids).size !== ids.length || ids.some(id => !readyToPlant(farm, farm.fields.get(id)))) return false;
+  if (!ids.length || new Set(ids).size !== ids.length || ids.some(id => !readyToPlant(farm, farm.fields.get(id), cropId))) return false;
   const batch = farm.seq++;
   ids.forEach((id, index) => {
     const unit = farm.fields.get(id);
-    unit.defer = { batch, index, seconds: offsets[index] * DAY_SECONDS };
+    unit.defer = { batch, index, cropId, seconds: offsets[index] * DAY_SECONDS };
   });
   runBatch(farm, 0);
   return true;
@@ -38,7 +39,7 @@ export function runBatch(farm, dt) {
   for (const unit of ready) {
     const ticket = unit.defer;
     delete unit.defer;
-    const result = startSeason(farm, unit.id);
+    const result = startSeason(farm, unit.id, ticket.cropId ?? 'lastika');
     if (!result.ok) unit.defer = ticket;
   }
 }
@@ -82,7 +83,9 @@ export function cellReport(farm, field, truss, blocked) {
   if (due <= DAY_SECONDS && !order) { text = '待抢收'; tone = 'harvest'; }
   if (blocked) { text = '路阻'; tone = 'loss'; }
   return {
-    id, text, tone, level, due, record, deferred: !!field.defer,
+    id, text, tone, level, due, record,
+    cropId: field.plant?.cropId || field.nextCrop || (field.defer ? field.defer.cropId ?? 'lastika' : null),
+    deferred: !!field.defer,
     moisture: field.soil.moisture, ready: !truss && readyToPlant(farm, field),
     running: !!(field.prep || field.plant || field.defer || field.nextCrop || active || queued),
   };
