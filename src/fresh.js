@@ -1,0 +1,65 @@
+// 鲜菜柜按一批货占位。期限只限制上柜，普通仓储的牌价不随本模块改变。
+export const FRESH=Object.freeze({window:4,days:12,capacity:96,premium:7200});
+const EPS=1e-9;
+const eligible=lot=>lot.crop==='cabbage' && (!lot.unit||lot.unit==='L') && Number.isFinite(lot.t) && lot.liters>1e-8;
+const bonus=qty=>Math.round(FRESH.premium*qty/FRESH.capacity);
+export function emptyFresh(){return {run:null,last:null};}
+export function validFresh(state){
+  const valid=r=>r===null || !!r && Number.isSafeInteger(r.id) && r.id>0 &&
+    Number.isFinite(r.start) && Number.isFinite(r.harvest) &&
+    r.harvest<=r.start+EPS && r.start<r.harvest+FRESH.window-EPS &&
+    Number.isFinite(r.liters) && r.liters>1e-8 && r.liters<=FRESH.capacity &&
+    Number.isFinite(r.base) && r.base>=0 && r.pay===Math.round(r.base)+bonus(r.liters);
+  return !!state && valid(state.run) && valid(state.last) &&
+    (!state.run || !state.last || state.last.start+FRESH.days<=state.run.start+EPS);
+}
+export function freshBoard(state,lots,day){
+  const {run,last}=state;
+  const due=run ? run.start+FRESH.days : null;
+  const left=run?Math.max(0,due-day):0;
+  const batches=lots.filter(eligible);
+  const retail=batches.filter(l=>l.t+FRESH.window<=day+EPS);
+  const fresh=batches.filter(l=>l.t<=day+EPS && l.t+FRESH.window>day+EPS)
+    .sort((a,b)=>a.t-b.t||a.id-b.id);
+  const first=fresh[0];
+  const qty=first?Math.min(first.liters,FRESH.capacity):0;
+  const base=first?first.listPrice*(qty/first.liters):0;
+  const closes=first?first.t+FRESH.window:null;
+  const back=!!last && last.start+FRESH.days>day+EPS;
+  return {run,last,due,left,closes,back,ready:!!first&&!run&&!back,
+    qty,base,extra:bonus(qty),pay:Math.round(base)+bonus(qty),
+    first:first?.id,old:retail.length,fresh:fresh.length,
+    ordinary:retail.map(l=>l.id),direct:retail.reduce((sum,l)=>sum+l.listPrice,0),
+    waiting:fresh.filter(l=>l.t+FRESH.window>day+left+EPS).length};
+}
+export function consignFresh(state,lots,day,id){
+  const b=freshBoard(state,lots,day);
+  if(!b.ready || b.first!==id)return false;
+  const i=lots.findIndex(l=>l.id===id);
+  const l=lots[i];
+  state.run={id,start:day,harvest:l.t,liters:b.qty,base:b.base,pay:b.pay};
+  if(l.liters<=b.qty)lots.splice(i,1);
+  else {l.liters-=b.qty;l.listPrice-=b.base;}
+  return true;
+}
+export function settleFresh(state,day){
+  if(!state.run || state.run.start+FRESH.days>day+EPS)return null;
+  state.last=state.run;
+  state.run=null;
+  return state.last;
+}
+// 只推演选中的田。假定玩家能及时手动交接，按入仓次序优先处理即将过期的批次。
+export function freshPlan(rows,free=0){
+  const placements=new Map();
+  let extra=0,liters=0;
+  for(const r of rows.filter(x=>x.result==='stored' && x.liters>0 && Number.isFinite(x.stored)).sort((a,b)=>a.stored-b.stored)){
+    const start=Math.max(free,r.stored);
+    if(start>=r.stored+FRESH.window-EPS)continue;
+    placements.set(r,start);
+    const qty=Math.min(r.liters,FRESH.capacity);
+    extra+=bonus(qty);
+    liters+=qty;
+    free=start+FRESH.days;
+  }
+  return {placements,extra,liters,count:placements.size,free};
+}

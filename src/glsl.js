@@ -40,7 +40,12 @@ uniform vec3 uCropStub[NCROP];
 uniform float uBCrop, uTuber, uBarley;
 bool isBarley(float id) { return abs(id-uBarley) < 0.25; }
 bool isTuber(float id) { return abs(id-uTuber) < 0.25; }
-bool isFarmCrop(float id) { return abs(id-uBCrop) < 0.25 || isTuber(id) || isBarley(id); }
+// 甘蓝也出现在旧邻区。只有带本场整地类型小数位的单元才走玩家的生长着色。
+bool isHeading(float id) {
+  float code=id-${f(CROPS.findIndex(c=>c.id==='cabbage'))};
+  return code>.055 && code<.25;
+}
+bool isFarmCrop(float id) { return abs(id-uBCrop) < 0.25 || isTuber(id) || isBarley(id) || isHeading(id); }
 // kind: 0 环壁下的检修带 / 1 田间路 / 2 主干走廊 / 3 田块 / 4 中枢硬化场地
 const vec3 CRATERS[${CRATERS.length}] = vec3[](${CRATERS.map(c => `vec3(${c.map(v => v.toFixed(1)).join(',')})`).join(',')});
 float craterD(vec2 p, out vec3 cr){ float best = 1e9; for (int i = 0; i < ${CRATERS.length}; i++){ float d = length(p - CRATERS[i].xy) / CRATERS[i].z; if (d < best){ best = d; cr = CRATERS[i]; } }

@@ -2,6 +2,13 @@
 
 环穗 (Ringsheaf) is a browser farm on the inner surface of a colony ring. This slice is one person's plot on the test satellite 农神VIII: about 3.9 km along the ring by the full width of the band. 农神VIII is the satellite, not the title of the game. The rest of the ring is a frozen neighbor backdrop, so the curl, the walls, and the parent planet still read the way the v3.1 art sample does. Nothing here is multiplayer. Your farm is one JSON document that can later be saved or handed over as a neighbor snapshot.
 
+## 平行版 v6.49-gpt.13 · 结球甘蓝与鲜菜柜
+
+- G 田间图可排结球甘蓝。每格用一份外购甘蓝苗与一份底肥，允许回料抵肥。移栽、生长与收获由现有机队模拟。生长满 48 日后可在当地正午观察三层抱叶和球心，56 至 66 日进入收获窗口。单格常规田 96 L。
+- 一个鲜菜柜一次接一个批次，最多 96 L。手动接收最早到期的新菜，上柜需早于采后第 4 日。满柜比直售多 7,200，12 日后自动结款。不能撤回，未上柜的普通库存保留直售价值。仅售超期批会留下新菜。菜单中的计量、价格、时限和设备能力均是试玩参数，暂未模拟冷链能耗和配送。
+- 推演选择「保产多上柜」会在总产量相同的预案中优先选鲜柜加价较多的方案。只计本次田、已有寄售占用和及时手动轮换。新档选 05 与 06 可对比并行和相隔 10 日的两种排期。T 快进一项可在结球时点田间图看近景，快进到交接可在收获和柜位释放时转入仓库。到船期也会暂停一次。
+- 独立 v12 存档接续同源 v11 至 v1。新增 test/fresh.test.mjs 和 node tools/fresh-check.mjs，覆盖苗款退还、时限、推演、寄售跨档、两次结款和实机近景。
+
 ## 平行版 v6.48-gpt.12 · 生产值班台
 
 - 按 T 或点击顶栏「值班台」。左侧五个等距图标由代码生成，直接前往田间图、加工车间、蛋白培育、仓库和联供。右侧显示未来 72 日的已知节点与最近 16 条交班记录。田间作业只按实际收成记录，不承诺预计入仓时间。

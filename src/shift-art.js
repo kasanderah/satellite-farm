@@ -46,6 +46,8 @@ export function timeChart(s) {
   const diamond=(day,y,c)=>`<path d="M${x(day)} ${y-4}l4 4-4 4-4-4z" stroke="${c}" fill="#19252c"/>`;
   const mark=(day,y,c)=>`<path d="M56 ${y}H${x(day)}" stroke="${c}" stroke-width="2"/><circle cx="${x(day)}" cy="${y}" r="3" fill="${c}"/>`;
   let marks=mark(s.ship.due,90,s.ship.chosen&&!s.ship.ready?amber:color);
+  if(s.fresh?.run)marks+=mark(s.fresh.due,69,color);
+  if(s.fresh?.ready)marks+=mark(s.fresh.closes,69,amber);
   if(s.mill.job) marks+=mark(s.mill.job.doneAt,27,color);
   else if(s.mill.state==='build') marks+=mark(s.mill.readyAt,27,amber);
   s.slots.forEach((t,i)=>{marks+=mark(t.end,48+(i-(s.slots.length-1)/2)*4,s.duty===t.slot?color:amber);});

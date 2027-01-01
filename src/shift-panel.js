@@ -3,6 +3,7 @@ import { shiftFields } from './b-bind.js';
 import { shiftEvents, runShift, slotName, stations, restoreLedger } from './shift.js';
 import { recipeById, utilityCost } from './products.js';
 import { stationArt, timeChart } from './shift-art.js';
+import { freshWatch } from './_shared.js';
 
 const $=id=>document.getElementById(id);
 const fmt=n=>Math.round(n).toLocaleString('en-US');
@@ -27,12 +28,15 @@ function read() {
   for(const l of warehouse) stock[l.crop]=(stock[l.crop]||0)+l.liters;
   return {day:worldDay,fields:shiftFields(),stock,slots,duty:cultureDuty().slot,
     mill:{state:mill.state,readyAt:plant?.readyAt,job:plant?.job,next:plant?.next,left:mill.left},
-    ship:freightWatch(),offer:supplyWatch()};
+    ship:freightWatch(),offer:supplyWatch(),fresh:freshWatch()};
 }
 function describe(s) {
   const {mill:m,slots,stock,offer,ship}=s, cargo=ship.chosen;
   const active=s.fields.filter(f=>f.active).length;
+  const heads=s.fields.find(f=>f.heading);
   const supply=offer.ready;
+  const f=s.fresh;
+  const cabinet=f.ready?'甘蓝可上柜 · 剩 '+days(f.closes-s.day):f.run?'鲜菜柜 · '+days(f.left)+' 后结款':f.old?'甘蓝已过上柜期 · 可直售':'';
   const c=slots[0], task=slots.find(t=>t.ready);
   const missing=cargo?.items.filter(i=>i.missing>1e-8).map(i=>i.name).join('、');
   const late=cargo && !ship.ready && ship.remaining<=1+1e-9;
@@ -46,16 +50,17 @@ function describe(s) {
       economy.revenue<utilityCost(next.utilities)?'缺水电款':'等开机');
   }else if(m.state==='ready') process='工位空闲 · 可制粉、冻干或制料';
   const rows=[
-    [active,active?active+' 个单元 · 农机按排期作业':'选择田块 · 可先推演收成与交期',active?'作业中':'去排种'],
+    [active,heads?heads.plot+' · 甘蓝结球':active?active+' 个单元 · 农机按排期作业':'选择田块 · 可先推演收成与交期',heads?'近看甘蓝':active?'作业中':'去排种'],
     [m.state==='none'?0:1,process,m.job||m.state==='build'?(next?'已约下批':'可预约'):next?'待投料':m.state==='none'?'建厂':'选产线'],
     [slots.length,c?slotName(c.slot)+' '+c.name+(task?' 可手动收获':' · '+days(c.end-s.day)+' 后成熟'):'四槽空闲 · 饲料 '+stores.feed+' 份',task?'待收获':slots.length+' / 4 槽',!!task],
-    [warehouse.length,supply?'鲜薯补给可交付  +'+fmt(offer.price):'在仓 '+warehouse.length+' 批 · 鲜薯补给'+(offer.filled?'已交':'缺 '+Math.ceil(offer.input.missing)+' L'),supply?'去交付':'查库存',supply],
+    [warehouse.length,supply&&f.ready?'鲜薯可交 · '+cabinet:supply?'鲜薯补给可交付  +'+fmt(offer.price):cabinet||'在仓 '+warehouse.length+' 批 · 鲜薯补给'+(offer.filled?'已交':'缺 '+Math.ceil(offer.input.missing)+' L'),f.ready?'去上柜':supply?'去交付':'查库存',supply||f.ready],
     [cargo?cargo.items.filter(i=>i.missing<1e-8).length*2:0,cargo?cargo.name+' · '+(ship.ready?'已装齐':'缺'+missing):'一舱两选 · 第 '+ship.due+' 日开航',cargo?'剩 '+days(ship.remaining):'选货单',!!late],
   ];
-  const alert=late?'联供缺货':task?slotName(task.slot)+'待收':supply?'鲜薯可交':null;
+  const alert=late?'联供缺货':task?slotName(task.slot)+'待收':f.ready?'甘蓝可上柜':supply?'鲜薯可交':null;
   const soonest=[
     m.job||m.state==='build'?[m.left,m.job?'车间完工':'建厂完成']:null,
     c?[c.end-s.day,slotName(c.slot)+'成熟']:null,
+    f.run?[f.left,'鲜柜结款']:null,
     cargo?[ship.remaining,'开航']:null
   ].filter(Boolean).sort((a,b)=>a[0]-b[0])[0];
   return {rows,alert,slot:task?.slot??c?.slot,brief:alert||(soonest?days(soonest[0])+' · '+soonest[1]:active?'等待收成':'全站日程')};
@@ -69,7 +74,10 @@ export function installShift({clock,step,hold,go,save,refresh,history}) {
     button.type='button';
     button.dataset.station=id;
     button.innerHTML=`<span></span><span><b>${names[i]} <i>${keys[i]}</i></b><small></small></span><em></em><strong>›</strong>`;
-    button.onclick=()=>{ if(!run){close();go(id,target);} };
+    button.onclick=()=>{ if(!run){
+      const field=state.fields.find(f=>f.heading)?.id;
+      close();go(id,target,field);
+    }};
     $('sh-stations').append(button);
     return button;
   });

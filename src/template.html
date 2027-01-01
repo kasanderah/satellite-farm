@@ -477,7 +477,22 @@ body.contract-view #dock,body.contract-view .lbl.fld,body.contract-view .lbl.veh
 .fc-rail input::-moz-range-thumb{width:6px;height:23px;background:#ede0c9;border:none;border-radius:0}
 .fc-bars .fc-deadline{top:0;bottom:0;height:auto;min-width:0;border-left:1px dashed #ffc390;z-index:1;pointer-events:none}
 #forecast.short-season #fc-choices strong{font-size:15px;margin:6px 0}
-#plot-map .sowing{margin:8px 0}
+#plot-map .sowing{margin:8px 0;display:grid;grid-template-columns:1fr 1fr}
+#fresh{display:grid;grid-template-columns:102px 1fr auto;align-items:center;gap:4px 12px;margin-top:10px;padding:8px 12px;background:#16242a;border:1px solid #485c5e}
+#fresh[hidden]{display:none}
+#fresh.ready{border-color:#89ceb6}
+#fresh svg{width:102px;height:78px;opacity:.4}
+#fresh.ready svg,#fresh.busy svg{opacity:1}
+#fs-state{font-size:15px;font-weight:500;color:#acf1d7}
+#fresh small{display:block;font-size:12px;color:#c1d2cb;margin-top:5px;line-height:1.4}
+.fs-action{display:grid;gap:7px;justify-items:end;color:#edbc86;font-size:12px}
+#fresh #fs-send{min-width:144px;padding:9px 12px}
+#fresh.ready #fs-send{color:#142a26;background:#a0e8d2}
+#fresh.ready #fs-send:hover{background:#d0fff2}
+#fresh .fs-foot{grid-column:1/-1;font-size:11px;color:#afbfbe;border-top:1px solid #35474a;margin:0;padding-top:6px;display:flex;align-items:center;justify-content:space-between;gap:8px}
+#fresh #fs-direct{width:auto;white-space:nowrap;padding:6px 10px;color:#efbd8b}
+#fresh #fs-direct[hidden]{display:none}
+@media(max-width:700px){#fresh{grid-template-columns:1fr auto}#fresh svg{display:none}}
 @media(max-height:850px){#plot-map #plot-grid button{height:clamp(34px,5.6vh,48px)}#plot-map{padding:10px;max-height:calc(100vh - 178px)}#plot-map header{margin-bottom:5px}#plot-note,#plot-hint{margin:4px 0}#plot-result{padding:6px 0}}
 #plot-map .sowing button{padding:7px 5px;display:flex;align-items:center;justify-content:space-between;gap:2px}
 #plot-map .sowing small{font-size:10px;opacity:.8}
@@ -746,10 +761,11 @@ body.pb-scene #pb-scene{display:block}
   #shift-toggle{width:min(178px,calc(100vw - 946px))}
 }
 @media(max-width:1045px){
-  #shift-toggle{top:77px;left:20px;height:33px;width:194px}#shift-toggle small{display:inline;margin-left:9px}
+  #shift-toggle{top:77px;left:106px;height:33px;width:194px}#shift-toggle small{display:inline;margin-left:9px}
   #admin{top:116px}
 }
-@media(max-width:935px){#shift-toggle{left:182px}}
+@media(max-width:935px){#freight-toggle{left:106px}#shift-toggle{left:248px}}
+@media(max-width:800px){#shift-toggle{width:88px}#shift-toggle small{display:none}}
 @media(max-width:1000px),(max-height:680px){
   #sh-body{padding:10px;gap:10px}#sh-stations button{gap:6px;min-height:68px}#shift header,#shift footer{padding:10px}
   #sh-stations small{font-size:11px}#sh-list{min-height:106px}#shift header small{display:none}
@@ -897,7 +913,7 @@ body.pb-scene #pb-scene{display:block}
   <div id="plot-grid"></div>
   <div id="plot-result"></div>
   <div id="plot-service" hidden><span id="plot-fleet"></span><button id="plot-spot" title="保持田间图打开，专机开始收割时自动暂停并拉近镜头">到田暂停</button></div><span id="plot-note"></span><div id="plot-detail" hidden></div><button id="plot-drop" hidden>撤回此单元</button>
-  <div class="plot-line sowing"><button data-sow="lastika">拉斯提卡<small>加工</small></button><button data-sow="tuber">短季薯<small>补给</small></button><button data-sow="feed_barley">饲料大麦<small>制料</small></button></div>
+  <div class="plot-line sowing"><button data-sow="lastika">拉斯提卡<small>加工</small></button><button data-sow="tuber">短季薯<small>补给</small></button><button data-sow="feed_barley">饲料大麦<small>制料</small></button><button data-sow="cabbage">结球甘蓝<small>鲜柜</small></button></div>
   <div class="plot-line"><button id="plot-row">选本行</button><button id="plot-clear">清空选择</button><button id="plot-now">并行</button><button id="plot-gap">错峰</button></div>
   <span id="plot-hint"></span><div class="plot-line"><button id="plot-forecast" disabled>排种推演 ›</button><button id="plot-submit" disabled>排种拉斯提卡</button></div>
   <div class="plot-line plot-time"><span>全场</span><button id="plot-pause">暂停</button><button data-speed="1">1×</button><button data-speed="120">120×</button><button data-speed="480">480×</button></div>

@@ -26,6 +26,8 @@ import { CULT_EMPTY } from './lab-catalog.js';
 import { makeColony } from './colony-art.js';
 import { installPlotPanel } from './plot-panel.js';
 import { supplyWatch, deliverSupply } from './_shared.js';
+import { freshWatch, sendFresh } from './_shared.js';
+import { freshPanel, paintFresh } from './fresh-panel.js';
 import { cultureDuty } from './_shared.js';
 import { installProtein } from './culture-panel.js';
 import { installWorkshop } from './workshop-panel.js';
@@ -117,6 +119,8 @@ const U = {
   uBarley: { value: CROPS.findIndex(c => c.id === 'feed_barley') },
   uGrainKnots: { value: Array.from({length:4}, () => new THREE.Vector4()) },
   uGrainStop: { value: new THREE.Vector3() },
+  uLeafKnots: { value: Array.from({length:4}, () => new THREE.Vector4()) },
+  uLeafStop: { value: new THREE.Vector3() },
   uTuber: { value: CROPS.findIndex(c => c.id === 'tuber') },
   uTKnots: { value: Array.from({length:4}, () => new THREE.Vector4()) },
   uTStop: { value: new THREE.Vector3() },
@@ -217,6 +221,8 @@ uniform vec3 uBKnot0, uBKnot1, uBKnot2, uBKnot3, uBRot;
 uniform vec4 uBStop, uBCover;
 uniform vec4 uGrainKnots[4];
 uniform vec3 uGrainStop;
+uniform vec4 uLeafKnots[4];
+uniform vec3 uLeafStop;
 uniform vec4 uTKnots[4];
 uniform vec3 uTStop;
 vec3 bStageColor(float age) {
@@ -234,6 +240,12 @@ float bStageCover(float age) {
 // 使用各自的阶段色阶和冠层覆盖率。g 是归一化的生长进度。
 vec4 stageSample(float id, float g) {
   float f = clamp((g - 2.0) / 3.0, 0.0, 1.0);
+  if (isHeading(id)) {
+    float a=f*uLeafStop.z;
+    if(a<=uLeafStop.x) return mix(uLeafKnots[0],uLeafKnots[1],a/max(1e-4,uLeafStop.x));
+    if(a<=uLeafStop.y) return mix(uLeafKnots[1],uLeafKnots[2],(a-uLeafStop.x)/max(1e-4,uLeafStop.y-uLeafStop.x));
+    return mix(uLeafKnots[2],uLeafKnots[3],(a-uLeafStop.y)/max(1e-4,uLeafStop.z-uLeafStop.y));
+  }
   if (isBarley(id)) {
     float a = f * uGrainStop.z;
     if (a <= uGrainStop.x) return mix(uGrainKnots[0], uGrainKnots[1], a / max(uGrainStop.x, 1e-4));
@@ -251,6 +263,12 @@ vec4 stageSample(float id, float g) {
 }
 `;
 function syncLastikaPaint() {
+  const leaf=stageDisplayStops(PLANT_CROPS.cabbage);
+  U.uLeafStop.value.fromArray(leaf.stops);
+  leaf.colors.forEach((hex,i)=>{
+    const c=C(hex);
+    U.uLeafKnots.value[i].set(c.r,c.g,c.b,leaf.covers[i]);
+  });
   const grain = stageDisplayStops(PLANT_CROPS.feed_barley);
   U.uGrainStop.value.fromArray(grain.stops);
   grain.colors.forEach((hex,i) => {
@@ -1201,7 +1219,7 @@ vec3 wallAlbedo(){
 })();
 
 // ---------------- 近景单株（只在镜头附近的窗口里实例化；生长 / 收割由着色器读田块纹理决定） ----------------
-const SHAPES = ['ear', 'stalk', 'bush', 'tuft', 'rosette', 'tuber', 'barley', 'stubble'];
+const SHAPES = ['ear', 'stalk', 'bush', 'tuft', 'rosette', 'tuber', 'barley', 'stubble','heading'];
 const PLANT_CAP = 60000;
 function plantPatch(s, depth, stub) {
   Object.assign(s.uniforms, U);
@@ -1282,6 +1300,13 @@ varying float vGrainLight;`).replace('#include <begin_vertex>', `#include <begin
     ? (visCol >= 7.5 ? uBRot : (strawCol ? ${strawTint} : stageCol))
     : mix(uCropYoung[c], uCropRipe[c], smoothstep(0.45, 1.0, gg));
   vGrainLight = 0.;
+  if (isHeading(d.r) && !strawCol && visCol<6.5) {
+    float head=smoothstep(.26,.80,position.y);
+    float age=smoothstep(2.60,4.23,visCol);
+    transformed.y*=mix(1.,.42+.58*age,head);
+    vGrainLight=.08+.20*head;
+    vCropCol*=mix(vec3(.55,.84,.84),vec3(1.64,1.46,.84),head*age);
+  }
   if (isBarley(d.r) && !strawCol) {
     vGrainLight = .065 + .18 * smoothstep(.34, .97, position.y);
     float gold = smoothstep(3.5, 4.6, visCol);
@@ -1372,14 +1397,14 @@ function rebuildPlants(cx, cz, W) {
     if (xa >= xb || za >= zb) continue;
     for (const shape of shapes) {
       const drawShape = !bActive || shape === 'stubble' ? shape :
-        cropId === 'feed_barley' ? 'barley' : cropId === 'tuber' ? 'tuber' : shape;
+        cropId === 'cabbage' ? 'heading' : cropId === 'feed_barley' ? 'barley' : cropId === 'tuber' ? 'tuber' : shape;
       const cr = bActive
         ? { id: cropId || 'lastika', shape: drawShape, tex: vis.tex, row: vis.row, along: vis.along }
         : CROPS[f.crop];
       const im = plantMeshes[cr.shape];
       if (!im) continue;
       const ridge = bActive && f.bUnit?.row > 0 ? f.bUnit.row : cr.row;
-      const rowS = ridge * (cr.tex === 'beds' ? 1.1 : 1), al = cr.along;
+      const rowS = ridge * (cr.tex === 'beds' && !bActive ? 1.1 : 1), al = cr.along;
       const potRow = cr.id === 'potato' && potDraw.workshop;
       const bWhole = bActive;
       let crestT = 0.5;
@@ -1415,7 +1440,7 @@ function rebuildPlants(cx, cz, W) {
           const rowAng = f.dir === 0 ? 0 : Math.PI / 2;
           const scv = shape === 'stubble' ? 1 : s;
           const scy = shape === 'stubble' ? 1 : s * yj;
-          const ang = drawShape === 'barley' ? rowAng + (hr() - .5) * 1.35 : drawShape === 'tuber' ? rowAng + (hr() - .5) * .68 : bWhole ? rowAng : hr() * 6.283;
+          const ang = drawShape==='heading' ? hr()*6.283 : drawShape === 'barley' ? rowAng + (hr() - .5) * 1.35 : drawShape === 'tuber' ? rowAng + (hr() - .5) * .68 : bWhole ? rowAng : hr() * 6.283;
           tmpM.compose(tmpP.set(x, 0, z), tmpQ.setFromAxisAngle(UP, ang), tmpS.set(scv, scy, scv));
           im.setMatrixAt(n, tmpM);
           if (shape === 'stubble') im.instanceColor.setXYZ(n, 1, 0.94, 0.72);
@@ -3826,6 +3851,7 @@ function refreshStore(now) {
   } else {
     updateMillPanel($('mill-panel'), watch, paused);
     updateSupply($('supply'), offer);
+    paintFresh(freshWatch(),worldDay);
   }
 }
 function paintSheet() {
@@ -3843,7 +3869,7 @@ function paintSheet() {
       : `<p class="note">${d.yieldNote}</p>`;
     const live = PLANT_CROPS[d.id];
     const head = live
-      ? `<div class="who"><b>${live.name}</b><span>生长 ${live.growDays} 世界日 · 标准产量 ${live.yieldBase} L</span></div><p class="note">${d.id === 'feed_barley' ? live.tip : d.id === 'tuber' ? '短周期，培土提高品质。仓库可按期交付鲜薯补给或直接出售。' : '追肥增产，培土提质。可制粉、冻干或直售。'}按 G 在田间图排种。</p>`
+      ? `<div class="who"><b>${live.name}</b><span>生长 ${live.growDays} 世界日 · 标准产量 ${live.yieldBase} L</span></div><p class="note">${d.id === 'feed_barley' || d.id === 'cabbage' ? live.tip : d.id === 'tuber' ? '短周期，培土提高品质。仓库可按期交付鲜薯补给或直接出售。' : '追肥增产，培土提质。可制粉、冻干或直售。'}按 G 在田间图排种。</p>`
       : d.plantable
       ? `<div class="who"><b>${d.name}</b><span>${d.analog} · ${d.days} 日</span></div><p class="note">${d.yieldNote}</p>${stages}`
       : `<div class="who"><b>${d.name}</b><span>${d.analog} · 参考 ${d.days} 日</span></div><p class="note">${d.yieldNote}</p>`;
@@ -3900,7 +3926,8 @@ function paintSheet() {
     $('mill-panel').insertAdjacentHTML('beforeend', returnPanel(returnRoute(watch.mill), secName) +
       '<button type="button" id="pb-open">蛋白培育　B　·　四槽排期 / 机械臂值守　›</button>');
     const offer = supplyWatch();
-    $('mill-panel').insertAdjacentHTML('beforebegin', '<button id="freight-reminder" type="button" hidden></button>' + supplyPanel(offer));
+    $('mill-panel').insertAdjacentHTML('beforebegin', freshPanel()+'<button id="freight-reminder" type="button" hidden></button>' + supplyPanel(offer));
+    paintFresh(freshWatch(),worldDay);
     updateSupply($('supply'), offer);
     storeStamp = stockStamp(watch, offer);
     updateMillPanel($('mill-panel'), watch, paused);
@@ -4073,6 +4100,21 @@ $('sheet').addEventListener('click', e => {
   if (tankRow) { deckTank = +tankRow.dataset.tank; paintSheet(); return; }
   const spawn = e.target.closest('[data-spawn]');
   if (e.target.id === 'freight-reminder') { freightPanel.open(); return; }
+  if (e.target.id === 'fs-direct') {
+    const ids=new Set(e.target.dataset.ids.split(',').map(Number));
+    runClock();
+    for(const id of freshWatch().ordinary)if(ids.has(id))sellLot(id);
+    saveNow();paintSheet();paintKpi();
+    return;
+  }
+  if (e.target.id === 'fs-send') {
+    const id=Number(e.target.dataset.lot);
+    runClock();
+    if(sendFresh(id)){saveNow();toast('结球甘蓝已上柜，12 日后自动入账');}
+    else toast('批次或柜位已变化，请重新确认');
+    paintSheet();paintKpi();
+    return;
+  }
   if (e.target.id === 'supply-send') {
     const sale = deliverSupply();
     if (sale.ok) saveNow();
@@ -5522,6 +5564,9 @@ const plotPanel = installPlotPanel({
     if (service.barley) Object.assign(camT, {
       x:service.x, z:service.z, d:7.2, yaw:-1.40, pOff:-.31, lookUp:6.5, fovAdd:4,
     });
+    if (service.cabbage) Object.assign(camT, {
+      x:service.x,z:service.z,d:6.6,yaw:-1.02,pOff:-.14,lookUp:3.1,fovAdd:0,
+    });
     document.body.classList.add('contract-view');
     return () => {
       document.body.classList.remove('contract-view');
@@ -5637,14 +5682,17 @@ shiftBoard=installShift({
     try {step(seconds/480,t,480);}
     finally {setPaused(true);}
   },
-  go(dest,slot){
+  go(dest,slot,field){
     if(dest==='freight')return freightPanel.open();
     if(dest==='workshop')return workshop.open();
     if(dest==='protein')return protein.open(slot);
     if(dest==='fields'){
       if(cut.on)setCut(false);
       setMode('look');
+      const head=field && fieldAt(...field.split(':').map(Number));
+      if(head?.owned)selectOnlyField(head);
       plotPanel.toggle(true);
+      if(head?.owned)plotPanel.inspectCabbage();
     } else {
       plotPanel.toggle(false);
       setMode('store');

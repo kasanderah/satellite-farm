@@ -3,6 +3,7 @@
 
 export const PRODUCTS = [
   { id: 'feed_barley', nameZh: '饲料大麦', tier: 1, tag: '原料', sellPrice: 7200, unit: 'L' },
+  { id: 'cabbage', nameZh: '结球甘蓝', tier: 1, tag: '鲜货', sellPrice: 10800, unit: 'L' },
   { id: 'tuber', nameZh: '短季薯', tier: 1, tag: '鲜货', sellPrice: 8000, unit: 'L' },
   { id: 'lastika', nameZh: '拉斯提卡', tier: 1, tag: '原料', sellPrice: 12000, unit: 'L' },
   { id: 'lastika-flour', nameZh: '精制薯粉', tier: 2, tag: '商品', sellPrice: 14200, unit: 'kg' },
@@ -108,13 +109,13 @@ export const RECIPES = [
     nameZh: '结球甘蓝一茬',
     device: 'field',
     timeDays: 66,
-    stub: true,
-    utilities: { water: 36 },
+    utilities: {},
     inputs: [
       { id: 'seedling_cabbage', qty: 1 },
       { id: 'fertilizer', qty: 1 },
     ],
-    outputs: [{ id: 'cabbage', qty: 1, unit: '仓批' }],
+    outputs: [{ id: 'cabbage', qty: 96, unit: 'L' }],
+    offsets: ['frassToFert'],
   },
   {
     id: 'starch-mill',

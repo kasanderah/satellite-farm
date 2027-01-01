@@ -2,6 +2,7 @@
 import { DAY_SECONDS } from './world-clock.js';
 import { productById, recipeById } from './products.js';
 import { routes, FREIGHT_DAYS } from './freight.js';
+import { FRESH } from './fresh.js';
 
 const eps = 1e-9;
 const line = id => recipeById(id || 'starch-mill')?.nameZh || '加工';
@@ -17,8 +18,10 @@ export function shiftEvents(a,b) {
     events.push({day:at,station,label,stop,slot});
   };
   for (const field of b.fields) {
+    const previous=a.fields.find(f=>f.id===field.id);
+    if(field.heading && !previous?.heading)add('fields',field.plot+' 甘蓝结球 · 可近看');
     const result=field.last;
-    if (!result || result===a.fields.find(f=>f.id===field.id)?.last) continue;
+    if (!result || result===previous?.last) continue;
     const failed=result.outcome==='rot';
     const name=product(result.crop);
     // 直接进舱或随即投料的批次仍要入账，但不用为它单独停机。
@@ -51,6 +54,17 @@ export function shiftEvents(a,b) {
   if(b.offer.ready && (!a.offer.ready || b.offer.cycle!==a.offer.cycle))
     add('warehouse','鲜薯补给可交付  +'+fmt(b.offer.price),true);
   if(!a.offer.filled && b.offer.filled) add('warehouse','鲜薯补给已交付  +'+fmt(a.offer.price));
+  const f=b.fresh, prevFresh=a.fresh;
+  if(f && prevFresh){
+    if(f.run && f.run!==prevFresh.run)
+      add('warehouse','甘蓝上柜 '+f.run.liters+' L · 寄售中',false,f.run.start);
+    if(f.last && f.last!==prevFresh.last)
+      add('warehouse','鲜菜柜结款 +'+fmt(f.last.pay),true,f.last.start+FRESH.days);
+    if(f.ready && f.first===prevFresh.first && prevFresh.closes-a.day>1+eps && f.closes-b.day<=1+eps)
+      add('warehouse','甘蓝上柜剩最后一日',true,f.closes-1);
+    if(prevFresh.ready && !f.run && prevFresh.closes<=b.day+eps)
+      add('warehouse','甘蓝已过上柜期 · 可直售',false,prevFresh.closes);
+  }
   const ship=b.ship, prev=a.ship;
   if (prev.chosen && ship.chosen && !prev.ready && ship.ready)
     add('freight',ship.chosen.name+' 装齐待发');
@@ -73,6 +87,8 @@ export function restoreLedger(data) {
 // 只截短正常模拟步，不跳改日期。在成熟、完工、换单和开航边界前切分。
 export function shiftSeconds(s,until) {
   const times=[until,s.ship.due,s.offer.next];
+  if(s.fresh?.run)times.push(s.fresh.due);
+  if(s.fresh?.ready)times.push(s.fresh.closes-1,s.fresh.closes);
   if(s.ship.chosen && !s.ship.ready) times.push(s.ship.due-1);
   if(s.mill.state==='build') times.push(s.mill.readyAt);
   if(s.mill.job) times.push(s.mill.job.doneAt);

@@ -1,0 +1,117 @@
+import puppeteer from 'puppeteer-core';
+import assert from 'node:assert/strict';
+import { pathToFileURL } from 'node:url';
+
+const browser = await puppeteer.launch({headless:true,
+  executablePath:process.env.CHROME || 'C:/Program Files/Google/Chrome/Application/chrome.exe',
+  args:['--enable-unsafe-swiftshader','--disable-background-networking']});
+try {
+  const page = await browser.newPage();
+  const errors = [];
+  page.on('pageerror', e=>{console.error(e.message);errors.push(e.message);});
+  page.on('console', e=>{
+    if (/车间三维视图不可用|Shader Error|VALIDATE_STATUS|GL_INVALID_OPERATION/.test(e.text())) {
+      errors.push(e.text().slice(0,400)); console.error(e.text().slice(0,400));
+    }
+  });
+  await page.setViewport({width:1280,height:800});
+  const ready=()=>page.waitForFunction(()=>window.__ready && window.__stats,{timeout:60000});
+  const click=s=>page.click(s);
+  const wait=s=>page.waitForSelector(s,{timeout:15000});
+  const read=()=>page.evaluate(()=>__farm.snapshot());
+  const cap=async name=>{
+    await new Promise(r=>setTimeout(r,400));
+    if(process.env.CAPTURE) await page.screenshot({path:'../'+name+'.jpg',quality:94});
+  };
+  const url=process.argv[2] || pathToFileURL(process.cwd()+'/index.html').href;
+  const label=selector=>page.$eval(selector,e=>e.textContent);
+  const key=k=>page.keyboard.press(k);
+  const enter=async()=>{await key('t');await wait('#shift[open]');};
+  const station=s=>click('[data-station="'+s+'"]');
+  const run=async (which='skip')=>{
+    await click('#sh-'+which);
+    await page.waitForFunction(()=>!document.querySelector('#shift').classList.contains('running'),{timeout:60000});
+    const data=await read();
+    console.log('stop',data.worldDay,await label('#sh-notice'));
+    assert.ok(data.paused);
+    return data;
+  };
+  const advance=days=>page.evaluate(d=>{__farm.setPaused(false);__farm.advance(d*1.5,480);__farm.setPaused(true);},days);
+  await page.goto(url);await ready();
+  await page.evaluate(()=>__farm.setPaused(true));
+  const cabbage='[data-sow="cabbage"]';
+  const pick=n=>click('#plot-grid button:nth-child('+n+')');
+  await click('#plot-toggle');await click(cabbage);await pick(5);await pick(6);
+  await cap('plan13');
+  await click('#plot-forecast');
+  await page.waitForFunction(()=>document.querySelector('#fc-compare').textContent.includes('6 组对比'),{timeout:40000});
+  assert.match(await label('#fc-status'),/上柜 1 批.*7,200/);
+  await cap('parallel13');
+  await click('#fc-best');
+  await wait('#fc-start:enabled');
+  assert.match(await label('#fc-status'),/上柜 2 批.*14,400/);
+  assert.match(await label('#fc-seed'),/甘蓝苗.*2/);
+  assert.equal(await label('#fc-yield'),'192 L');
+  assert.match(await label('#fc-start'),/3,700/);
+  await cap('forecast13');
+  await click('#fc-start');
+  const start=await read();
+  assert.equal(start.revenue,996300);
+  assert.equal(start.stores.seed,1);
+  assert.equal(start.stores.fertilizer,0);
+  assert.ok(start.season.fields.some(f=>f.defer?.seconds===7200));
+  await enter();
+  const looked=await run('next');
+  assert.match(await label('#sh-notice'),/甘蓝结球/);
+  assert.ok(looked.worldDay<56);
+  await station('fields');
+  await wait('body.contract-view');
+  await page.waitForFunction(()=>__farm.camera.d<6.7,{timeout:30000});
+  await cap('head13');
+  assert.match(await label('#plot-fleet'),/05.*结球甘蓝/);
+  await click('#plot-spot');await click('#plot-close');
+  await enter();
+  const first=await run();
+  assert.equal(first.warehouse[0].liters,96);
+  assert.equal(first.warehouse[0].listPrice,10800);
+  await cap('shift13');
+  await station('warehouse');
+  await cap('fresh13');
+  assert.match(await label('#fs-state'),/可上柜/);
+  await click('#fs-send');await cap('rack13');
+  const listed=await read();
+  assert.equal(listed.revenue,start.revenue);
+  assert.equal(listed.fresh.run.pay,18000);
+  assert.equal(listed.warehouse.length,0);
+  await page.reload();await ready();
+  assert.deepEqual((await read()).fresh,listed.fresh);
+  await enter();
+  assert.equal((await run()).worldDay,72);
+  const second=await run();
+  assert.ok(second.fresh.run && second.warehouse[0].id!==second.fresh.run.id);
+  await station('warehouse');
+  assert.ok(await page.$('#fs-send:disabled'));
+  assert.match(await label('#fs-lots'),/仍有新菜/);
+  await cap('wait13');
+  await enter();
+  const paid=await run();
+  assert.ok(Math.abs(paid.worldDay-first.worldDay-12)<1e-6);
+  assert.equal(paid.revenue,start.revenue+18000);
+  await station('warehouse');
+  await cap('second13');
+  assert.ok(await page.$('#fs-send:enabled'));
+  await click('#fs-send');
+  await enter();
+  const done=await run();
+  console.log(done.shiftLog.map(e=>e.label));
+  assert.equal(done.revenue,1032300);
+  assert.equal(done.warehouse.length,0);
+  assert.equal(done.fresh.run,null);
+  assert.equal(done.shiftLog.filter(e=>e.label.includes('鲜菜柜结款')).length,2);
+  await cap('paid13');
+  await page.reload();await ready();
+  assert.equal((await read()).revenue,done.revenue);
+  assert.deepEqual((await read()).shiftLog,done.shiftLog);
+  assert.deepEqual(errors,[]);
+  console.log('PASS plant → inspect → first consignment → reload → wait for shelf → second consignment → payout');
+}finally {await browser.close();}

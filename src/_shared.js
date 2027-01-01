@@ -6,6 +6,7 @@ import { clearWatch, validWatch } from './culture.js';
 import { basalPlan } from './inputs.js';
 import { productById, recipeById, deviceById, shopRows, utilityCost, LOOP_OFFSETS } from './products.js';
 import { emptyFreight, validFreight, freightBoard, bookFreight, unloadFreight, advanceFreight } from './freight.js';
+import { emptyFresh, validFresh, freshBoard, consignFresh, settleFresh, FRESH } from './fresh.js';
 import { supplyOffer } from './supply.js';
 import { grainBalance, feedLine, lines, plannedLine, millInput, millQuote, takeStock, validMillJob } from './mill.js';
 import { SAVE_VERSION } from './save-contract.js';
@@ -300,6 +301,18 @@ export function setPaused(v) { paused = !!v; }
 export let simTime = 0;
 export let worldDay = 0;
 let suppliedCycle = -1;
+let fresh=emptyFresh();
+export function freshWatch(){return freshBoard(fresh,warehouse,worldDay);}
+function checkFresh(){
+  const sale=settleFresh(fresh,worldDay);
+  if(!sale)return;
+  economy.revenue+=sale.pay;
+  log.push({type:'sale',crop:'cabbage',name:'鲜菜柜 · 寄售结清',pay:sale.pay,t:sale.start+FRESH.days});
+}
+export function sendFresh(id){
+  checkFresh();
+  return consignFresh(fresh,warehouse,worldDay,id);
+}
 let freight = emptyFreight();
 export function freightWatch() { return freightBoard(freight,warehouse,worldDay); }
 function checkFreight() {
@@ -332,6 +345,7 @@ export function setWorldDay(day) {
   worldDay = +day || 0;
   simTime = worldDay;
   collectDuty();
+  checkFresh();
   checkFreight();
 }
 // 昼区中心在环向上的角。一世界日走一整圈，加速时跟这口钟，不跟墙钟。
@@ -2524,6 +2538,7 @@ export function resetGame() {
   paused = false;
   worldDay = 0;
   suppliedCycle = -1;
+  fresh=emptyFresh();
   freight = emptyFreight();
   simTime = 0;
   setTimeScale(1);
@@ -2793,6 +2808,7 @@ export function exportSnapshot() {
     plotId: PLOT.id,
     simTime: worldDay,
     worldDay, suppliedCycle, freight: structuredClone(freight),
+    fresh:structuredClone(fresh),
     revenue: economy.revenue,
     modulus: MODULUS_ID,
     land: exportLand(),
@@ -2901,6 +2917,7 @@ export function applySnapshot(data) {
   if (data.duty !== undefined && (!validWatch(data.duty,data.tanks,CULTURES) ||
       data.tanks.length!==tanks.length || data.tanks.some((t,i)=>t?.id!==i))) return false;
   if (data.freight !== undefined && !validFreight(data.freight, data.warehouse || [])) return false;
+  if (data.fresh !== undefined && !validFresh(data.fresh)) return false;
   if (data.suppliedCycle != null && (!Number.isSafeInteger(data.suppliedCycle) || data.suppliedCycle < -1)) return false;
   if ((data.devices || []).some(d => d.kind === 'mill' && (!validMillJob(d.job) || (d.next != null && !plannedLine(d.next))))) return false;
   loadLand(data.land);
@@ -3000,6 +3017,8 @@ export function applySnapshot(data) {
   worldDay = +(data.worldDay ?? data.simTime) || 0;
   suppliedCycle = data.suppliedCycle ?? -1;
   freight = structuredClone(data.freight ?? emptyFreight());
+  fresh=structuredClone(data.fresh ?? emptyFresh());
+  for(const lot of [fresh.run,fresh.last]) if(lot)nextLot=Math.max(nextLot,lot.id+1);
   for (const l of freight.order?.cargo || []) nextLot = Math.max(nextLot, l.id + 1);
   simTime = worldDay;
   rebuildDemo();
@@ -3086,6 +3105,7 @@ export function step(dt, t, scale = 1) {
   simTime = worldDay;
   settleDevices();
   collectDuty();
+  checkFresh();
   stepHaulers(dt);
   stepDrones(t);
   if (afterStepHook && total > 0) afterStepHook(total);

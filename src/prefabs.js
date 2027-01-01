@@ -418,7 +418,41 @@ function finish(parts, biasUp = true) {
 }
 export function plantGeometry(shape) {
   const P = [];
-  if (shape === 'barley') {
+  if (shape === 'heading') {
+    // 三层螺旋抱叶。中脉沿径向抬升，两侧叶缘按高度内扣。
+    const pos=[],colors=[],index=[];
+    const tiers=[
+      [7,[.022,.145,.218,.234],[.05,.20,.32,.41],[.015,.071,.087,.026],.79],
+      [5,[.025,.118,.146,.111],[.09,.33,.51,.64],[.013,.077,.094,.036],1.02],
+      [4,[.028,.093,.095,.039],[.21,.45,.71,.79],[.018,.074,.078,.04],1.23],
+    ];
+    tiers.forEach(([count,r,h,width,tint],layer)=>{
+      for(let i=0;i<count;i++){
+        const angle=i*2*Math.PI/count+layer*2.4;
+        const start=pos.length/3;
+        for(let j=0;j<4;j++){
+          const a=angle+.08*j,rad=r[j]*(1+.067*Math.sin(11*i));
+          for(let k=-1;k<=1;k++){
+            const d=rad-Math.abs(k)*width[j]*.28;
+            const rise=k===0?0:width[j]*(j===3?-.5:.74);
+            pos.push(d*Math.cos(a)-width[j]*k*Math.sin(a),h[j]+rise+.021*Math.sin(17*i+j+k),
+              d*Math.sin(a)+width[j]*k*Math.cos(a));
+            const v=tint*(.48+j*.17)*(k===0?1.13:.94);
+            colors.push(v*(layer===0?.73:1),v,v*(layer===2?.64:1));
+          }
+          if(j)for(let k=0;k<2;k++){
+            const n=start+3*j+k;
+            index.push(n-3,n,n+1,n-3,n+1,n-2);
+          }
+        }
+      }
+    });
+    const g=new THREE.BufferGeometry();
+    g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));
+    g.setAttribute('color',new THREE.Float32BufferAttribute(colors,3));
+    g.setIndex(index);
+    P.push(g,blob(new THREE.IcosahedronGeometry(.098,1),[1,2.45,1],.545,1.18));
+  } else if (shape === 'barley') {
     // 两根错高的穗轴，长芒从穗尖扇出。叶片、秆和芒共用顶点色。
     for (let i=0; i<5; i++) P.push(leaf(.064, .72 - .05 * i, .26, 1.26*i, .12+i*.075, .06));
     for (const sign of [-1,1]) {

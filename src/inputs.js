@@ -1,10 +1,10 @@
-// 薯类和大麦各用自己的种料，底肥共用。预约只锁种薯和底肥，生长期间的追肥另从余库领取。
+// 各作物独立领苗、种子或种薯，底肥共用。生长期间的追肥另从余库领取。
 import { productById, recipeById, LOOP_OFFSETS } from './products.js';
 
 const fertPrice = productById('fertilizer').buyPrice;
 const fertNeed = recipeById('potato-field').inputs.find(i => i.id === 'fertilizer').qty;
 function seedFor(cropId) {
-  const recipe = recipeById(cropId === 'feed_barley' ? 'barley-field' : 'potato-field');
+  const recipe = recipeById(cropId === 'cabbage' ? 'cabbage-field' : cropId === 'feed_barley' ? 'barley-field' : 'potato-field');
   return recipe.inputs.find(i => i.id !== 'fertilizer');
 }
 const offset = LOOP_OFFSETS.frassToFert;

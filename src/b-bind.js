@@ -5,7 +5,7 @@ import {
   cycleDays, installPlayerMachine, removePlayerMachine, recallMachine, releaseStandby, standbyClock,
   settleSoft, irrigate,
 } from './framework-b.js';
-import { roadRoute, L, stores, economy, contractPad } from './_shared.js';
+import { roadRoute, L, stores, economy, contractPad, worldDay, RING } from './_shared.js';
 import { NAV_RETRY_S } from './build/nav.js';
 import { exportTruss, resumeTrusses, slotKey, claimJob, tickTrusses, syncSlots, trussSlots, tipOnce, listRigs, decideTrussClaim, SPRAY_NEED, FERT_NEED, TRUSS_POWER, TRUSS_SPEED } from './truss.js';
 import { releaseContract } from './contract.js';
@@ -299,11 +299,20 @@ export function cancelPlotUnit(mesh) {
 }
 
 // 只读取正在经营的地块和最近一次交割凭据，快进时不复制整份存档。
+// 观察节点取生长第 48 日后第一个本地正午。只选择镜头时机，不干预昼夜与种植模拟。
+export function cabbageView(age,mesh){
+  if(!mesh || age<48)return false;
+  const phase=worldDay-(age-48)-(mesh.x0+L.FIELD/2)/RING.CIRC;
+  return age>=48+Math.ceil(phase-1e-8)-phase-1e-8;
+}
 export function shiftFields() {
   const fields=[];
   for(const f of farm.fields.values()) {
     const active=!!(f.defer || f.nextCrop || f.prep || (f.plant && !f.plant.stored));
-    if(active || f.lastSeason) fields.push({id:f.id,plot:f.plot,active,last:f.lastSeason});
+    if(active || f.lastSeason) {
+      const age=f.plant?.cropId==='cabbage'?growthAge(f):0;
+      fields.push({id:f.id,plot:f.plot,active,last:f.lastSeason,heading:age<56 && !farm.contract && cabbageView(age,meshOf(f.id))});
+    }
   }
   return fields;
 }
