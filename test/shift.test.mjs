@@ -63,6 +63,15 @@ test('缺货在开航前最后一日预警，再推进才退仓。未接单也�
   assert.match(runShift(b,true).advance(()=>state(72,{ship:freightBoard(f,[],72)})).end,/退仓/);
   assert.match(runShift(state(71.99),true).advance(()=>state(72)).end,/新船期/);
 });
+test('恰在船期同刻成熟，摘要先报退仓，台账保留待收提示',()=>{
+  const f=voyage();
+  const a=state(71.99,{ship:freightBoard(f,[],71.99),slots:[{...tank(1),start:7,end:72}]});
+  advanceFreight(f,[],72);
+  const b=state(72,{ship:freightBoard(f,[],72),slots:[{...tank(1,true),start:7,end:72}]});
+  const result=runShift(a,true).advance(()=>b);
+  assert.match(result.end,/退仓/);
+  assert.ok(result.events.some(e=>e.label.includes('待收')));
+});
 test('补给每期可交时提醒一次，若还有余货则新一期再提醒',()=>{
   const offer=day=>supplyOffer([{crop:'tuber',liters:160,listPrice:16000}],day,-1);
   const s=day=>state(day,{offer:offer(day)});

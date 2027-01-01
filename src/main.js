@@ -3858,7 +3858,7 @@ function millSite() {
 let storeStamp = '', storeNext = 0;
 function stockStamp(watch, offer) {
   return [watch.state, watch.mill?.next, watch.mill?.job?.startedAt, offer.cycle, offer.filled, warehouse.length, economy.revenue, stores.peel, stores.frass, stores.feed,
-    returnRoute(watch.mill)?.left, selected?.i, selected?.j].join('/');
+    tanks.map(t=>t.request?.source||'-').join(''),returnRoute(watch.mill)?.left, selected?.i, selected?.j].join('/');
 }
 function refreshStore(now) {
   if (now < storeNext) return;
@@ -3978,7 +3978,7 @@ function paintSheet() {
     const rows = tanks.map(t => {
       const w = cultureWatch(t);
       const where = Number.isInteger(t.bi) ? secName(t.bi, t.bj) : '';
-      const line = w ? `${w.name}${where ? ' · ' + where : ''} · 第 ${Math.floor(w.day)} / ${w.days} 日${w.tended ? ' · 臂已照料' : ''}${w.ready ? ' · 可收' : ''}` : '空槽';
+      const line = w ? `${w.name}${where ? ' · ' + where : ''} · 第 ${Math.floor(w.day)} / ${w.days} 日${w.tended ? ' · 臂已照料' : ''}${w.ready ? ' · 可收' : ''}` : t.request?'已留位 · 按 B 查看':'空槽';
       return `<button type="button" class="rowbtn${deckTank === t.id ? ' on' : ''}" data-tank="${t.id}"><b>槽 ${t.id + 1}</b><small>${line}</small></button>`;
     }).join('');
     const { mill, line: millLine } = millStatusText();
@@ -4229,8 +4229,9 @@ $('sheet').addEventListener('click', e => {
   if (spawn) {
     if (!deckBlock) { toast(deckHub ? '中枢不养殖' : '先点一块非中枢的培育单元'); paintSheet(); return; }
     const here = tanks.find(t => t.species && t.bi === deckBlock.bi && t.bj === deckBlock.bj);
+    if(tanks.some(t=>t.request&&!t.species&&t.bi===deckBlock.bi&&t.bj===deckBlock.bj)){toast('此区已留给领料单，按 B 查看');return;}
     if (here) { deckTank = here.id; toast('这块已经在养'); paintSheet(); return; }
-    const free = tanks.find(t => !t.species);
+    const free = tanks.find(t => !t.species&&!t.request);
     if (!free) { toast('四个槽都在用'); paintSheet(); return; }
     deckTank = free.id;
     const started = startCulture(free.id, spawn.dataset.spawn, deckBlock);
@@ -4709,6 +4710,7 @@ let seenLog = 0, shownRev = -1;
 function drainLog() {
   for (; seenLog < log.length; seenLog++) {
     const e = log[seenLog];
+    if(e.type==='issue'){toast(e.name+(e.pay?'　−'+fmt(e.pay):''));saveSoon();syncCultureArt();placeTanks();continue;}
     if (e.type === 'batch') { toast(e.name + ' · 已自动投料　−' + fmt(e.pay)); saveSoon(); continue; }
     if (e.type === 'return') { toast(e.name); saveSoon(); continue; }
     if (e.type !== 'store' && e.type !== 'sale') continue;
@@ -6031,7 +6033,7 @@ function frame(now) {
     document.querySelectorAll('#sheet [data-tank] small').forEach(el => {
       const tank = tanks[+el.parentElement.dataset.tank];
       const w = cultureWatch(tank);
-      el.textContent = w ? `${w.name} · 第 ${Math.floor(w.day)} / ${w.days} 日${w.tended ? ' · 臂已照料' : ''}${w.ready ? ' · 可收' : ''}` : '空槽';
+      el.textContent = w ? `${w.name} · 第 ${Math.floor(w.day)} / ${w.days} 日${w.tended ? ' · 臂已照料' : ''}${w.ready ? ' · 可收' : ''}` : tank.request?'已留位 · 按 B 查看':'空槽';
     });
     const millEl = document.querySelector('#sheet [data-mill]');
     if (millEl) {

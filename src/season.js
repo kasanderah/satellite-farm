@@ -4,11 +4,11 @@ import { JOBS, PLANT_CROPS, PREP_RECIPES, requestPrep, setNextCrop } from './fra
 import { validReceipt } from './inputs.js';
 import { CONTRACT, makeContractRig } from './contract.js';
 
-export const SAVE_KEY = 'ringsheaf.gpt.parallel.farm.v13';
-export const PREVIOUS_SAVE = 'ringsheaf.gpt.parallel.farm.v12';
+export const SAVE_KEY = 'ringsheaf.gpt.parallel.farm.v14';
+export const PREVIOUS_SAVE = 'ringsheaf.gpt.parallel.farm.v13';
 export function readFarmSave(storage) {
   return storage.getItem(SAVE_KEY) ?? storage.getItem(PREVIOUS_SAVE) ??
-    storage.getItem('ringsheaf.gpt.parallel.farm.v11') ?? storage.getItem('ringsheaf.gpt.parallel.farm.v10') ??
+    storage.getItem('ringsheaf.gpt.parallel.farm.v12') ?? storage.getItem('ringsheaf.gpt.parallel.farm.v11') ?? storage.getItem('ringsheaf.gpt.parallel.farm.v10') ??
     storage.getItem('ringsheaf.gpt.parallel.farm.v9') ?? storage.getItem('ringsheaf.gpt.parallel.farm.v8') ??
     storage.getItem('ringsheaf.gpt.parallel.farm.v7') ??
     storage.getItem('ringsheaf.gpt.parallel.farm.v6') ??

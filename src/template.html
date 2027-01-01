@@ -633,6 +633,28 @@ body.contract-view #dock,body.contract-view .lbl.fld,body.contract-view .lbl.veh
 #protein button:disabled{cursor:default;color:#859497;border-color:var(--edge)}
 #protein [hidden]{display:none!important}
 #protein #pb-close{padding:0 5px;font-size:22px;background:none;border:none}
+#pb-tabs{display:flex;gap:4px;margin-left:20px}
+#protein #pb-tabs button{padding:6px 15px}
+#protein #pb-tabs [aria-pressed=true]{background:#203c3d}
+#pb-racks .pb-reserved .pb-foot small{color:#e9bc74}
+#pb-racks .pb-reserved .pb-drawing{background:repeating-linear-gradient(120deg,#d9b47806 0 2px,transparent 2px 9px)}
+#pb-sources{display:flex;gap:6px}
+#pb-sources button{flex:1;padding:6px}
+#protein #pb-sources [data-source=meal][aria-pressed=true]{color:#f1c583;border-color:#c19b61;background:#3c352b}
+#pb-issue-view{display:flex;flex-direction:column;gap:5px}
+#pb-diagram svg{display:block;width:100%;height:148px}
+#pb-issue-view small{font-size:12px}
+#protein #pb-extra{margin-top:auto;color:#e9bc74;border-color:#ae8c53;font-size:12px;padding:6px}
+#protein.issuing #pb-order{gap:7px}
+#protein.issuing #pb-pick button{padding:5px 9px}
+#protein.issuing #pb-help{min-height:0}
+#protein.issuing #pb-go[data-action=cancel]{background:transparent;border-color:var(--rust);color:var(--rust)}
+#protein.issuing #pb-go[data-action=cancel]:hover{background:#483329;color:#ffbf8d}
+#protein #pb-outlook{color:var(--ice);line-height:1.4}
+#protein #pb-outlook.late{color:#ffb279}
+@media(max-height:720px){#pb-diagram svg{height:118px}#protein.issuing #pb-order{gap:5px}}
+@media(max-width:980px){#pb-issue-view{grid-column:1/-1}}
+@media(max-width:650px){#pb-tabs{margin-left:0}#protein #pb-tabs button{padding:4px 5px}#protein header{flex-wrap:wrap}}
 #pb-racks{display:grid;grid-template-columns:repeat(4,1fr);gap:9px;margin:14px 0}
 #pb-racks button{--tone:#adb9c0;border-color:#40535d;padding:11px 12px;text-align:left;background:#1e2a32}
 #pb-racks button[data-kind=grub]{--tone:#e3b478}
@@ -810,7 +832,9 @@ body.pb-scene #pb-scene{display:block}
   </footer>
 </dialog>
 <dialog id="protein" aria-labelledby="pb-title">
-  <header><h2 id="pb-title">蛋白培育</h2><small>培育层　/　B</small><span id="pb-day"></span><button id="pb-close" aria-label="返回">×</button></header>
+  <header><h2 id="pb-title">蛋白培育</h2><small>培育层　/　B</small>
+    <div id="pb-tabs"><button id="pb-normal">四槽排期</button><button id="pb-issues">领料单</button></div>
+    <span id="pb-day"></span><button id="pb-close" aria-label="返回">×</button></header>
   <div id="pb-racks"></div>
   <div id="pb-lower">
     <section id="pb-location">
@@ -821,7 +845,9 @@ body.pb-scene #pb-scene{display:block}
     <section id="pb-order">
       <h3 id="pb-selected"></h3>
       <div id="pb-pick"></div>
+      <div id="pb-sources" hidden><button data-source="meal">仓库豆粕</button><button data-source="feed">库存饲料</button></div>
       <p id="pb-source"></p><p id="pb-target"></p>
+      <small id="pb-outlook" hidden></small>
       <div id="pb-commands">
         <button id="pb-go"></button><button id="pb-visit">到现场 ›</button>
       </div>
@@ -832,6 +858,12 @@ body.pb-scene #pb-scene{display:block}
       <div id="pb-chart"></div>
       <p id="pb-freight"></p>
       <small id="pb-duty"></small>
+    </section>
+    <section id="pb-issue-view" hidden>
+      <h3>跨层领料 <span id="pb-count"></span></h3>
+      <div id="pb-diagram" role="img" aria-label="仓库至培育槽的领料路线"></div>
+      <small id="pb-reserve"></small>
+      <button id="pb-extra" hidden></button>
     </section>
   </div>
   <div id="pb-stock"><span id="pb-inventory"></span><button id="pb-meal" hidden></button><button id="pb-buy"></button></div>

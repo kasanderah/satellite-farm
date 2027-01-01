@@ -2,6 +2,7 @@ import { log, warehouse, millWatch, economy, stores, worldDay, paused, freightWa
 import { pressLine, pressQuote, selectStock, grainBalance, millQuote, workshopLines, plannedLine } from './mill.js';
 import { productById, recipeById, utilityCost } from './products.js';
 import { makeWorkshop } from './workshop-art.js';
+import { issueWatch } from './_shared.js';
 
 const $=id=>document.getElementById(id);
 const fmt=n=>Math.round(n).toLocaleString('en-US');
@@ -94,7 +95,12 @@ export function installWorkshop({clock, site, save, refresh, rate, address, hold
     const due=target ? order.name+' · '+(active?(margin>0?'本批预计赶得上':'本批赶不上') :
       margin<=0?'本班已来不及':next&&next!==recipe?'另有预约，先撤约': margin<.1?'须立即备料':'备料余量约 '+(Math.floor(margin*10)/10).toFixed(1)+' 日') :
       feeding?'饲料留在站内，装舱优先取麦。':order?'本单无需再装这项，成品入仓。':'成品入仓，副产物留在站内。';
-    set('ws-due',error || (recipe===pressLine?'已扣水电，未摊建厂费。豆粕可卖，也可按 B 调入，少买饲料才有节省。':due));
+    const mat=recipe===pressLine?'meal':feeding?'feed':null;
+    const demand=mat&&issueWatch();
+    const orders=mat&&demand.count[mat];
+    const hint=orders?'B 有 '+orders+' 张领料单，最多需'+(feeding?'饲料':'豆粕')+' '+digits(demand.reserve[mat])+' 份，现有 '+digits(demand.have[mat])+' 份。按单开槽时扣料。':
+      recipe===pressLine?'已扣水电，未摊建厂费。豆粕可卖，也可按 B 调入，少买饲料才有节省。':due;
+    set('ws-due',error || hint);
     $('ws-due').classList.toggle('late',!!error||!!target && margin<=0);
     const action=!built?'build':next?'waiting':free?'run':'book';
     act.dataset.action=action;

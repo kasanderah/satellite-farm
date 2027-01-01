@@ -2,6 +2,13 @@
 
 环穗 (Ringsheaf) is a browser farm on the inner surface of a colony ring. This slice is one person's plot on the test satellite 农神VIII: about 3.9 km along the ring by the full width of the band. 农神VIII is the satellite, not the title of the game. The rest of the ring is a frozen neighbor backdrop, so the curl, the walls, and the parent planet still read the way the v3.1 art sample does. Nothing here is multiplayer. Your farm is one JSON document that can later be saved or handed over as a neighbor snapshot.
 
+## 平行版 v6.51-gpt.15 · 跨层领料与收后接班
+
+- B 切换到领料单，每槽可排一张，选择仓库豆粕或库存饲料。空槽能提前留分区等料，忙槽能在收获后原地接下一批。按实有薯皮抵料，指定来源和水电齐全才开槽。同一时刻按槽号先后核算。只执行一批，机械臂不随单续约。
+- 分料图显示库存和最高预留量。按不用薯皮的上限估计，避免多张单重复使用同一份薯皮。仅卖余粕会保留预计用量，普通出售与手动调料仍可动用。站内仅模拟库存交接，未加入实体货梯和运输损耗。
+- 交期提示假定上批及时收获、料款及时到位。恰在开航时成熟会错过该班。新档可先给 05 排大豆，K 建厂并约冻干，T 快进一项到建成再给 06 排拉斯提卡。冻干开机后约榨油，第 72 日接远航补给，空槽等豆粕开蛴螬，及时收获可赶第 144 日开航。
+- 独立存档 v14，兼容同源 v13 至 v1。自动测试见 test/issue.test.mjs。node tools/issue-check.mjs 测试按单留粕和自动接班，node tools/relay-check.mjs 测试错峰种植、豆粕分流和远航交付。
+
 ## 平行版 v6.50-gpt.14 · 大豆与双产物
 
 - G 田间图选大豆，常规田领一份种子和一份底肥，生长第 65 至 77 日可收 120 L。推演会显示整批榨油量，T 快进一项可在生长满 53 日后的本地正午进田看豆荚。

@@ -3,6 +3,7 @@ import { DAY_SECONDS } from './world-clock.js';
 import { productById, recipeById } from './products.js';
 import { routes, FREIGHT_DAYS } from './freight.js';
 import { FRESH } from './fresh.js';
+import { sourceName } from './requisitions.js';
 
 const eps = 1e-9;
 const line = id => recipeById(id || 'starch-mill')?.nameZh || '加工';
@@ -37,7 +38,8 @@ export function shiftEvents(a,b) {
     const out=recipeById(m.job.recipe || 'starch-mill')?.outputs[0];
     const loaded=s=>s.ship.chosen?.items.find(item=>item.crop===out?.id)?.loaded||0;
     const direct=out && loaded(b)-loaded(a)>=out.qty-1e-8;
-    add('workshop',line(m.job.recipe)+(direct?' 完工 · 已装舱':out?.id==='soy-oil'?' 完工 · 豆粕可调入培育层':' 完工'),!n.job && !n.next && !direct,m.job.doneAt);
+    const meal=out?.id==='soy-oil'?(b.stock['soy-meal']>1e-8?' · 余豆粕 '+Number(b.stock['soy-meal'].toFixed(3))+' 份':' · 豆粕已领完'):'';
+    add('workshop',line(m.job.recipe)+(direct?' 完工 · 已装舱':' 完工'+meal),!n.job && !n.next && !direct,m.job.doneAt);
   }
   if (n.job && n.job!==m.job)
     add('workshop',line(n.job.recipe)+(m.next===n.job.recipe?' 自动开机':' 开机'),false,n.job.startedAt);
@@ -46,10 +48,16 @@ export function shiftEvents(a,b) {
     const name=slotName(tank.slot)+' '+tank.name;
     if(now && now.start===tank.start && !tank.ready && now.ready)
       add('protein',name+' 待收',true,tank.end,tank.slot);
-    if(!now && tank.end<=b.day+eps) {
+    if((!now || now.start!==tank.start) && tank.end<=b.day+eps) {
       const auto=a.duty===tank.slot;
       add('protein',name+(auto?' 已代收':' 已收获'),false,auto?tank.end:b.day,tank.slot);
     }
+  }
+  for(const r of a.issues||[]){
+    const opened=b.slots.find(t=>t.slot===r.slot);
+    if(!opened || b.issues?.some(i=>i.slot===r.slot) ||
+        a.slots.some(t=>t.slot===r.slot && t.start===opened.start))continue;
+    add('protein',slotName(r.slot)+' 领'+sourceName(r.source)+' · '+opened.name+' 开槽',true,opened.start,r.slot);
   }
   if(b.offer.ready && (!a.offer.ready || b.offer.cycle!==a.offer.cycle))
     add('warehouse','鲜薯补给可交付  +'+fmt(b.offer.price),true);
@@ -108,7 +116,9 @@ export function runShift(initial,decisionsOnly) {
       const next=step(shiftSeconds(state,until));
       if (!(next.day>state.day)) return {events:[],end:'时间未推进，已停止'};
       const events=shiftEvents(state,next);
-      const stop=events.find(e=>e.stop) || (!decisionsOnly && events[0]);
+      // 恰在开航时成熟仍赶不上该班。交接摘要优先显示发运或退仓，台账保留全部事件。
+      const departure=events.find(e=>e.station==='freight'&&e.stop && Math.abs(e.day-state.ship.due)<eps);
+      const stop=departure || events.find(e=>e.stop) || (!decisionsOnly && events[0]);
       const boundary=next.ship.cycle!==state.ship.cycle && !state.ship.chosen;
       state=next;
       const end=stop?.label || (boundary?'新船期开放':next.day>=until-eps?'已推进一个船期':'');

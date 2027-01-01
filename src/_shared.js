@@ -3,6 +3,7 @@
 //  _shared.js —— 色板 / 作物参数 / 农场布局 / 自动化模拟（纯数据与逻辑，不含渲染）
 // =====================================================================
 import { clearWatch, validWatch } from './culture.js';
+import { validRequest, availableSite, validRequests, issueQuote, issueBalance, sourceName } from './requisitions.js';
 import { basalPlan } from './inputs.js';
 import { productById, recipeById, deviceById, shopRows, utilityCost, LOOP_OFFSETS } from './products.js';
 import { emptyFreight, validFreight, freightBoard, bookFreight, unloadFreight, advanceFreight } from './freight.js';
@@ -279,7 +280,7 @@ export const CULTURES = [
 ];
 export const DECK_CLIMATE = { temp: 30, rh: 70 };
 export const TANK_COUNT = 4;
-export const tanks = Array.from({ length: TANK_COUNT }, (_, id) => ({ id, species: null, startedAt: 0, tended: false }));
+export const tanks = Array.from({ length: TANK_COUNT }, (_, id) => ({ id, species: null, startedAt: 0, tended: false, request:null }));
 // 培育槽不放在中枢。四口槽排在中枢东侧那一区、同一排小格上，臂沿这排走。中枢只留设备。
 export const CULTURE_CELLS = Array.from({ length: TANK_COUNT }, (_, i) => ({ bi: L.HUBX + 1, bj: L.HUBZ, fi: i, fj: 1 }));
 export const BUILDING_KINDS = {
@@ -2211,7 +2212,7 @@ function collectDuty(){
 }
 function blankTanks() {
   duty=clearWatch();
-  for (const t of tanks) { t.species = null; t.startedAt = 0; t.tended = false; t.bi = null; t.bj = null; }
+  for (const t of tanks) { t.species = null; t.startedAt = 0; t.tended = false; t.bi = null; t.bj = null; t.request=null; }
 }
 export function tankSite(tank) {
   if (!tank) return null;
@@ -2221,7 +2222,7 @@ export function tankSite(tank) {
   return { bi: home.bi, bj: home.bj };
 }
 function blockCulturing(bi, bj) {
-  return tanks.some(t => t.species && tankSite(t)?.bi === bi && tankSite(t)?.bj === bj);
+  return tanks.some(t => (t.species||t.request) && tankSite(t)?.bi === bi && tankSite(t)?.bj === bj);
 }
 function potatoLiters() {
   let n = 0;
@@ -2376,6 +2377,7 @@ export function claimMeal() {
   takeStock(warehouse,input);
   stores.feed+=qty;
   log.push({type:'store',crop:'feed',name:'豆粕调入饲料 '+Number(qty.toFixed(3))+' 份',pay:0,listPrice:0,t:worldDay});
+  settleRequests();
   return qty;
 }
 function settleDevices() {
@@ -2448,7 +2450,55 @@ export function cultureWatch(tank) {
   const day = Math.max(0, worldDay - (tank.startedAt || 0));
   return { day, days: spec.days, ready: day >= spec.days - 1e-9, name: spec.name, id: spec.id, tended: !!tank.tended };
 }
-export function startCulture(tankId, speciesId, block) {
+export function issueWatch(){
+  return issueBalance(tanks,warehouse,stores);
+}
+export function sellExtraMeal(expected){
+  const {sale,extra,count}=issueWatch();
+  if(!count.meal || extra<=1e-8 || !Number.isFinite(expected) ||
+      Math.abs(expected-extra)>1e-8 || sale.missing)return false;
+  takeStock(warehouse,sale);
+  economy.revenue+=sale.value;
+  log.push({type:'sale',crop:'soy-meal',name:'余粕',pay:sale.value,t:worldDay});
+  settleRequests();
+  return true;
+}
+const issueHub={bi:L.HUBX,bj:L.HUBZ};
+export function requestCulture(slot,species,source,site){
+  const t=Number.isInteger(slot) && tanks[slot];
+  const r={species,source};
+  if(!t || t.request || !validRequest(r,CULTURES))return false;
+  const at=t.species?tankSite(t):site;
+  if(!availableSite(at,t,tanks,millWatch().mill,PLOT,issueHub))return false;
+  t.bi=at.bi;t.bj=at.bj;
+  t.request=r;
+  settleRequests();
+  return true;
+}
+export function cancelRequest(slot){
+  const t=Number.isInteger(slot) && tanks[slot];
+  if(!t?.request)return false;
+  t.request=null;
+  if(!t.species)t.bi=t.bj=null;
+  return true;
+}
+// 材料不互换，不垫水电。早到的先用，同一时刻按槽号，忙槽与缺料槽不堵后槽。
+function settleRequests(){
+  for(const t of tanks){
+    const r=t.request;
+    if(!r || t.species)continue;
+    const started=fillCulture(t.id,r.species,tankSite(t),r);
+    if(!started.ok)continue;
+    t.request=null;
+    log.push({type:'issue',slot:t.id,name:'0'+(t.id+1)+' 号槽 · '+sourceName(r.source)+'开槽 · '+started.name,
+      pay:started.utility,t:worldDay});
+  }
+}
+export function startCulture(tankId,speciesId,block){
+  if(tanks[tankId]?.request)return {ok:false,reason:'reserved'};
+  return fillCulture(tankId,speciesId,block,null);
+}
+function fillCulture(tankId, speciesId, block, request) {
   const tank = tanks[tankId];
   const spec = CULTURES.find(c => c.id === speciesId);
   if (!tank || !spec) return { ok: false, reason: 'tank' };
@@ -2457,13 +2507,16 @@ export function startCulture(tankId, speciesId, block) {
   if (site.hub || (site.bi === L.HUBX && site.bj === L.HUBZ)) return { ok: false, reason: 'hub' };
   const mill = devices.find(d => d.kind === 'mill');
   if (mill && mill.bi === site.bi && mill.bj === site.bj) return { ok: false, reason: 'mill' };
-  if (tanks.some(t => t !== tank && t.species && tankSite(t)?.bi === site.bi && tankSite(t)?.bj === site.bj)) return { ok: false, reason: 'busy' };
+  if (tanks.some(t => t !== tank && (t.species||t.request) && tankSite(t)?.bi === site.bi && tankSite(t)?.bj === site.bj)) return { ok: false, reason: 'busy' };
   const plan = cultureFeedPlan(spec.id);
-  if (stores.feed + 1e-9 < plan.fromShop) return { ok: false, reason: 'feed', need: plan.fromShop };
+  const quote=issueQuote(request||{source:'feed'},plan,stores,warehouse,economy.revenue);
+  if (quote.missing>1e-9) return { ok: false, reason: 'feed', need: plan.fromShop };
   const recipe = spec.id === 'grub' ? recipeById('grub-culture') : null;
-  // 营收够就扣水电。不够仍可开槽，避免开局和旧存档被挡住。加工厂那一批则必须先付。
-  const util = recipe ? payUtility(recipe.utilities, false) : { ok: true, cost: 0 };
-  stores.feed -= plan.fromShop;
+  // 旧手动入口保留原有赊账逻辑。领料单和车间均只在水电可付时启动。
+  const util = recipe ? payUtility(recipe.utilities, !!request) : { ok: true, cost: 0 };
+  if(!util.ok)return util;
+  if(quote.meal)takeStock(warehouse,quote.meal);
+  else stores.feed=Math.max(0,stores.feed-plan.fromShop);
   stores.peel -= plan.peel;
   tank.species = spec.id;
   tank.startedAt = worldDay;
@@ -2503,9 +2556,9 @@ function collectTank(tankId,at,auto) {
   tank.species = null;
   tank.startedAt = 0;
   tank.tended = false;
-  tank.bi = null;
-  tank.bj = null;
+  if(!tank.request)tank.bi=tank.bj=null;
   checkFreight();
+  if(!auto)settleRequests();
   return { ok: true, lot };
 }
 function restoreDecor(f, src, live) {
@@ -2687,6 +2740,7 @@ export function buyItem(id, qty) {
   economy.revenue -= cost;
   stores[item.id] += n;
   log.push({ type: 'buy', pay: cost, name: item.name, n, t: worldDay });
+  if(id==='feed')settleRequests();
   return { ok: true, cost, n, id: item.id, name: item.name, stock: stores[item.id] };
 }
 export function buySeed(qty) {
@@ -2839,6 +2893,7 @@ export function exportSnapshot() {
     duty: cultureDuty(),
     tanks: tanks.map(t => ({
       id: t.id, species: t.species, startedAt: t.startedAt || 0, tended: !!t.tended,
+      ...(t.request?{request:{...t.request}}:{}),
       bi: Number.isInteger(t.bi) ? t.bi : null, bj: Number.isInteger(t.bj) ? t.bj : null,
     })),
     fields: fields.filter(f => f.owned).map(f => ({
@@ -2926,6 +2981,7 @@ export function applySnapshot(data) {
   if (!data || data.schema !== 2 || data.plotId !== PLOT.id || !Array.isArray(data.fields)) return false;
   // 没有模数或模数不是这一版：世界尺度对不上，拒绝读入，调用方清档。
   if (data.modulus !== MODULUS_ID) return false;
+  if(!validRequests(data,CULTURES,TANK_COUNT,PLOT,issueHub))return false;
   if (data.duty !== undefined && (!validWatch(data.duty,data.tanks,CULTURES) ||
       data.tanks.length!==tanks.length || data.tanks.some((t,i)=>t?.id!==i))) return false;
   if (data.freight !== undefined && !validFreight(data.freight, data.warehouse || [])) return false;
@@ -3019,6 +3075,7 @@ export function applySnapshot(data) {
       if (!tank) continue;
       const spec = CULTURES.find(c => c.id === t.species);
       tank.species = spec ? spec.id : null;
+      tank.request=t.request?{species:t.request.species,source:t.request.source}:null;
       tank.startedAt = +t.startedAt || 0;
       tank.tended = !!t.tended;
       tank.bi = Number.isInteger(+t.bi) && t.bi != null && t.bi !== '' ? +t.bi : null;
@@ -3072,6 +3129,7 @@ export function step(dt, t, scale = 1) {
   const days = total / DAY_SECONDS;
   const start = worldDay;
   // 在值守槽成熟时分段，以免同一步内跨过开航日，错过提前完工的两种货。
+  if(total>0)settleRequests();
   const due=watchEnd();
   if (due!=null && total>0) {
     const left=(due-start)*DAY_SECONDS;
@@ -3083,7 +3141,7 @@ export function step(dt, t, scale = 1) {
     if(left<=1e-6) collectDuty();
   }
   // 大步跨过建成或前批完工时先结算到交接点，不能把后批白白推迟一整步。
-  const pending = devices.find(d=>d.kind==='mill' && d.next);
+  const pending = devices.find(d=>d.kind==='mill' && (d.next || d.job && tanks.some(t=>t.request)));
   if (pending && total>0) {
     const handoff = pending.job?.doneAt ?? pending.readyAt;
     const left = (handoff-start)*DAY_SECONDS;
@@ -3122,7 +3180,7 @@ export function step(dt, t, scale = 1) {
   stepDrones(t);
   if (afterStepHook && total > 0) afterStepHook(total);
   checkFreight();
-  if (total>0) runNextBatch();
+  if (total>0) {runNextBatch();settleRequests();}
 }
 let afterStepHook = null;
 export function onAfterStep(fn) { afterStepHook = typeof fn === 'function' ? fn : null; }

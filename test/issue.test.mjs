@@ -1,0 +1,152 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import * as g from '../src/_shared.js';
+import { DAY_SECONDS } from '../src/world-clock.js';
+import { vacantNeighbor } from '../src/return-panel.js';
+import { nextHarvest } from '../src/requisitions.js';
+const hub={bi:g.L.HUBX,bj:g.L.HUBZ};
+const at=(dx,dy=0)=>({bi:hub.bi+dx,bj:hub.bj+dy});
+const a=at(1), b=at(2), c=at(-1), d=at(0,1);
+const save=()=>JSON.parse(JSON.stringify(g.exportSnapshot()));
+const days=n=>g.step(n*DAY_SECONDS,0,1);
+const addMeal=(qty,id=99)=>g.warehouse.push({id,crop:'soy-meal',name:'豆粕',unit:'份',t:g.worldDay,liters:qty,listPrice:500*qty});
+const issue=(id,site,species='bsf',source='meal')=>g.requestCulture(id,species,source,site);
+const plant=()=>g.startMill({...a,fi:0,fj:0,x:400,z:10});
+const stock=()=>g.issueWatch().have.meal;
+const events=()=>g.log.filter(e=>e.type==='issue');
+
+test('上一批占槽时看最早收成，开航当刻成熟也来不及，手动拖延不能倒推开工日',()=>{
+  assert.deepEqual(nextHarvest(0,13,65,72),{first:78,possible:false,latest:7});
+  assert.equal(nextHarvest(0,7,65,72).possible,false);
+  assert.equal(nextHarvest(0,6.9,65,72).possible,true);
+  assert.equal(nextHarvest(19,13,65,72).first,84);
+  assert.equal(nextHarvest(72,null,65,144).possible,true);
+});
+
+test('空槽只留位置，阻止占址建厂、仓库转送和另行开槽，撤回不扣料款',()=>{
+  g.resetGame();const before=save();
+  assert.ok(!issue(0,hub));
+  assert.ok(!issue(0,at(50)));
+  assert.ok(!issue(0,b,'grub','invalid'));
+  assert.ok(issue(0,b,'grub'));
+  assert.ok(!issue(1,b));
+  assert.ok(!issue(0,c));
+  assert.equal(g.startCulture(0,'grub',a).reason,'reserved');
+  assert.equal(g.startCulture(1,'grub',b).reason,'busy');
+  assert.equal(plant().ok,true);
+  assert.ok(!issue(1,a));
+  assert.notDeepEqual(vacantNeighbor(a),b);
+  assert.ok(g.cancelRequest(0));
+  assert.ok(!g.cancelRequest(0));
+  assert.deepEqual(g.tanks[0].bi,null);
+  assert.deepEqual(g.stores,before.stores);
+  assert.ok(g.applySnapshot(before));
+  assert.ok(issue(0,a));
+  assert.equal(plant().reason,'grub');
+  assert.ok(g.cancelRequest(0));
+  assert.equal(g.economy.revenue,before.revenue);
+});
+test('机械臂收一批后只续一次，第二批不继承值守，重载不重复扣款',()=>{
+  g.resetGame();const cash=g.economy.revenue;
+  assert.ok(g.startCulture(0,'bsf',a).ok);
+  assert.ok(g.assignDuty(0));
+  assert.ok(issue(0,b,'grub','feed'));
+  assert.equal(g.stores.feed,1);
+  assert.equal(g.tanks[0].bi,a.bi);
+  assert.ok(g.applySnapshot(save()));days(14);
+  assert.equal(g.cultureDuty().slot,null);
+  assert.equal(g.cultureDuty().last.day,13);
+  assert.equal(g.tanks[0].startedAt,13);
+  assert.equal(g.tanks[0].species,'grub');
+  assert.equal(g.stores.feed,0);
+  assert.equal(g.economy.revenue,cash-160);
+  assert.ok(g.applySnapshot(save()));days(65);
+  assert.ok(g.cultureWatch(g.tanks[0]).ready);
+  assert.equal(g.warehouse.length,1);
+  assert.ok(g.harvestCulture(0).ok);
+  assert.equal(g.warehouse.length,2);
+  assert.equal(g.stores.frass,1);
+  assert.equal(g.tanks[0].species,null);
+  assert.equal(g.economy.revenue,cash-160);
+});
+test('排队等榨油，跨越完工日也在当天开槽。同日按槽号，第三张单保留',()=>{
+  g.resetGame();assert.ok(plant().ok);
+  g.warehouse.push({id:90,crop:'soy',liters:60,unit:'L',listPrice:6000,t:0});
+  assert.ok(g.bookProcess('soy-press'));
+  assert.ok(issue(3,c));assert.ok(issue(1,b));assert.ok(issue(2,d));
+  days(4);assert.ok(g.applySnapshot(save()));days(12);
+  assert.equal(g.tanks[1].startedAt,6);
+  assert.equal(g.tanks[2].startedAt,6);
+  assert.equal(g.tanks[3].request.source,'meal');
+  assert.equal(g.stores.feed,2);
+  assert.equal(stock(),0);
+  assert.deepEqual(events().slice(-2).map(e=>e.slot),[1,2]);
+  assert.equal(g.warehouse[0].crop,'soy-oil');
+  assert.ok(g.cancelRequest(3));
+});
+test('未收的槽不能抢料，现金不够不垫付，仓库可另卖，回款后再扣',()=>{
+  g.resetGame();assert.ok(g.startCulture(2,'bsf',b).ok);
+  assert.ok(issue(2,null));days(14);
+  g.economy.revenue=159;
+  addMeal(2);
+  assert.ok(issue(0,a,'grub'));
+  assert.equal(stock(),2);
+  assert.ok(!g.tanks[0].species);
+  assert.ok(issue(1,c));
+  assert.equal(g.tanks[1].species,'bsf');
+  assert.equal(stock(),1);
+  assert.ok(g.harvestCulture(2).ok);
+  assert.equal(g.tanks[2].species,'bsf');
+  assert.equal(g.tanks[0].request.species,'grub');
+  assert.equal(stock(),0);
+  g.sellStack('bsf');
+  addMeal(1);days(.5);
+  assert.equal(g.tanks[0].species,'grub');
+  assert.equal(g.economy.revenue,159+1400-160);
+});
+test('跨批余粕只卖未计划的份额，过时卖单拒绝，薯皮只抵一次',()=>{
+  g.resetGame();const cash=g.economy.revenue;
+  g.stores.peel=4;
+  for(const [i,site] of [[0,a],[1,b]]){
+    assert.ok(g.startCulture(i,'bsf',site).ok);
+    assert.ok(issue(i,null,'grub'));
+  }
+  addMeal(.25);addMeal(2.5,100);
+  assert.equal(g.issueWatch().reserve.meal,2);
+  assert.equal(g.issueWatch().extra,.75);
+  assert.ok(!g.sellExtraMeal(.5));
+  assert.ok(g.sellExtraMeal(.75));
+  assert.ok(!g.sellExtraMeal(.75));
+  assert.equal(g.economy.revenue,cash+375);
+  assert.equal(stock(),2);
+  days(13);assert.ok(g.harvestCulture(1).ok);assert.ok(g.harvestCulture(0).ok);
+  assert.equal(g.stores.peel,0);
+  assert.ok(Math.abs(stock()-.4)<1e-8);
+  assert.equal(g.stores.feed,0);
+  assert.equal(g.economy.revenue,cash+375-320);
+});
+test('饲料单可由大麦制料触发，也可用商店购买补齐，豆粕单不抢普通料',()=>{
+  g.resetGame();assert.ok(plant().ok);g.stores.feed=0;
+  assert.ok(issue(0,b));
+  assert.ok(issue(1,c,'bsf','feed'));assert.ok(g.buyItem('feed',1).ok);
+  assert.equal(g.tanks[1].species,'bsf');
+  assert.ok(issue(2,d,'grub','feed'));
+  g.warehouse.push({id:33,crop:'feed_barley',liters:40,unit:'L',listPrice:2400,t:0});
+  assert.ok(g.bookProcess('barley-feed'));days(8);
+  assert.equal(g.tanks[2].startedAt,5);
+  assert.equal(g.stores.feed,3);
+  assert.equal(g.tanks[0].request.source,'meal');
+});
+test('坏领料单拒绝整档且不改现金，旧存档不会凭空多出领料单',()=>{
+  g.resetGame();const legacy=save();
+  assert.ok(issue(2,a));
+  assert.ok(issue(1,b));
+  const good=save();
+  for(const bad of [{request:{species:'grub',source:'bad'}},{request:{species:'other',source:'feed'}},hub,b,{bi:1.2},{bj:null}]){
+    const x=structuredClone(good);x.revenue=123;
+    Object.assign(x.tanks[2],bad);
+    assert.ok(!g.applySnapshot(x));assert.equal(g.economy.revenue,good.revenue);
+  }
+  assert.ok(g.applySnapshot(legacy));
+  assert.equal(g.tanks.filter(t=>t.request).length,0);
+});

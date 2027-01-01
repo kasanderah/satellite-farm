@@ -9,7 +9,7 @@ export function vacantNeighbor(mill) {
     const bi = mill.bi + di, bj = mill.bj + dj;
     if (!(bi >= PLOT.bi0 && bi <= PLOT.bi1 && bj >= PLOT.bj0 && bj <= PLOT.bj1)) continue;
     if (bi === L.HUBX && bj === L.HUBZ) continue;
-    if (!tanks.some(t => t.species && tankSite(t)?.bi === bi && tankSite(t)?.bj === bj)) return {bi, bj};
+    if (!tanks.some(t => (t.species||t.request) && tankSite(t)?.bi === bi && tankSite(t)?.bj === bj)) return {bi, bj};
   }
   return null;
 }
@@ -22,7 +22,7 @@ export function returnRoute(mill) {
   }
   if (!mill && !stores.frass && !stores.peel) return null;
   const site = vacantNeighbor(mill);
-  const free = tanks.find(t => !t.species);
+  const free = tanks.find(t => !t.species&&!t.request);
   const feed = cultureFeedPlan('grub');
   const reason = !site || !free ? '无空槽或邻区' :
     stores.feed + 1e-9 < feed.fromShop ? '商店补饲料' : economy.revenue < feed.utility ? '水电费不足' : '';
