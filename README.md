@@ -2,6 +2,14 @@
 
 环穗 (Ringsheaf) is a browser farm on the inner surface of a colony ring. This slice is one person's plot on the test satellite 农神VIII: about 3.9 km along the ring by the full width of the band. 农神VIII is the satellite, not the title of the game. The rest of the ring is a frozen neighbor backdrop, so the curl, the walls, and the parent planet still read the way the v3.1 art sample does. Nothing here is multiplayer. Your farm is one JSON document that can later be saved or handed over as a neighbor snapshot.
 
+## 平行版 v6.53-gpt.17 · 两站分送
+
+- 挂车侧卸完成后，T 值班台的「田边挂车」可选分送。按厢调节留仓升数，路线图会显示两站时间和余货实收。发车后半日先到仓，剩余货物再走两日至中枢，签收后结款。整趟扣一次运费。原有整车收运仍可用。
+- 「按缺口留料」查当前仓库、已订联供、预约的一批加工和鲜薯补给，按整升向上取整。先算能赶上船的联供，再算车间与补给。数量提示不锁库存，期间其他作业和缺款仍可能影响执行。
+- 甘蓝按采收日判断鲜度，联供看签收日。修正开航同刻刚到仓的挂车可能提前装船的问题。第一站分出的库存有独立编号，保留采收批号来源，余货在原厢继续运输。
+- 新档 G 给 05 与 06 同时种大豆，K 建厂并预约榨油。T 派车接豆，两厢装好后分送。留 60 L 给榨油，余下 180 L 卖给中枢。日期随作业进度变化。
+- 独立存档键 v16，接续同源 v15 至 v1。test/split.test.mjs 测试分送、缺口、保鲜和签收边界。node tools/split-check.mjs 走双厢分送、车间开机、两次途中读档与结款。
+
 ## 平行版 v6.52-gpt.16 · 田边挂车
 
 - 按 T，打开「田边挂车」。可派一趟空车接任意或指定作物，车上每厢限一块田的整批收获。首批采后 8 日未发车自动回仓。没有派车、挂车忙或第二批来不及卸完时，仍按普通收运入仓。

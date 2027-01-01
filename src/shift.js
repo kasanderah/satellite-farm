@@ -42,7 +42,9 @@ export function shiftEvents(a,b) {
       add('fields','挂车 '+truck.bins.length+' / 2 厢 · '+truck.liters+' L 待发',true);
     }
     if(truck.trip && !old.trip)
-      add('warehouse',truck.trip.auto?'挂车等候到期 · 自动回仓':truck.trip.to==='hub'?'挂车发往中枢':'挂车发往仓库',false,truck.trip.start);
+      add('warehouse',truck.trip.split?'挂车分送 · 先仓库后中枢':truck.trip.auto?'挂车等候到期 · 自动回仓':truck.trip.to==='hub'?'挂车发往中枢':'挂车发往仓库',false,truck.trip.start);
+    const via=truck.trip?.via;
+    if(via && via!==old.trip?.via)add('warehouse','分送到仓 '+via.liters+' L · 余 '+truck.liters+' L 续运中枢',true,via.at);
     const bill=truck.last;
     if(bill && bill!==old.last)
       add('warehouse',bill.to==='hub'?'中枢签收 '+bill.liters+' L  +'+fmt(bill.pay):'挂车到仓 '+bill.liters+' L',true,bill.at);

@@ -68,7 +68,7 @@ function pack(order, lots) {
     let need = item.need - stock(order.cargo,item);
     for (let i=0; need>EPS && i<lots.length; i++) {
       const lot = lots[i];
-      if (!same(item,lot) || !(lot.liters > 0) || lot.t >= end - 1e-9) continue;
+      if (!same(item,lot) || !(lot.liters > 0) || (lot.receivedAt ?? lot.t) >= end - 1e-9) continue;
       const qty = Math.min(need,lot.liters);
       const price = lot.listPrice * (qty / lot.liters);
       order.cargo.push({ ...lot, liters: qty, listPrice: price });

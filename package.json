@@ -6,7 +6,7 @@
   "main": "index.html",
   "scripts": {
     "build": "node build.mjs",
-    "test": "node --test test/framework-b.test.mjs test/save-contract.test.mjs test/land-buy.test.mjs test/modulus.test.mjs test/build-placement.test.mjs test/build-v633.test.mjs test/season.test.mjs test/forecast.test.mjs test/mill.test.mjs test/supply.test.mjs test/contract.test.mjs test/inputs.test.mjs test/barley.test.mjs test/freight.test.mjs test/workshop.test.mjs test/culture.test.mjs test/shift.test.mjs test/fresh.test.mjs test/oil.test.mjs test/issue.test.mjs test/haul.test.mjs"
+    "test": "node --test test/framework-b.test.mjs test/save-contract.test.mjs test/land-buy.test.mjs test/modulus.test.mjs test/build-placement.test.mjs test/build-v633.test.mjs test/season.test.mjs test/forecast.test.mjs test/mill.test.mjs test/supply.test.mjs test/contract.test.mjs test/inputs.test.mjs test/barley.test.mjs test/freight.test.mjs test/workshop.test.mjs test/culture.test.mjs test/shift.test.mjs test/fresh.test.mjs test/oil.test.mjs test/issue.test.mjs test/haul.test.mjs test/split.test.mjs"
   },
   "keywords": [],
   "author": "",

@@ -1,5 +1,6 @@
-import { haulSupply } from './_shared.js';
-import {HAUL,haulCrops} from './haul.js';
+import { installSplit } from './split-panel.js';
+import { haulSupply, haulNeeds } from './_shared.js';
+import {HAUL,haulCrops,haulSlots} from './haul.js';
 import {trailerArt} from './haul-art.js';
 import {productById} from './products.js';
 import {FRESH} from './fresh.js';
@@ -13,6 +14,7 @@ const day=n=>{
 const phase={idle:'空车待命',wait:'驻田等货',load:'停车侧卸',choose:'装载完成',store:'正在回仓',hub:'运往中枢'};
 
 export function installHaul(act){
+  const split=installSplit(act,day);
   const box=$('sh-haul'),tab=$('sh-truck'),home=$('sh-home');
   let selected='all',current,now,busy;
   function show(on){
@@ -43,13 +45,14 @@ export function installHaul(act){
     const loaded=b.bins.length>0;
     const delta=b.pay-b.base;
     const last=b.last;
-    const title=b.filter?name(b.filter)+'　/　'+phase[b.phase]:phase.idle;
+    const title=b.trip?.split?'分送　/　驶向仓库':b.trip?.via?'分送　/　驶向中枢':b.filter?name(b.filter)+'　/　'+phase[b.phase]:phase.idle;
     $('ht-title').textContent=title;
     $('ht-time').textContent=b.trip?day(b.due)+' 签收':b.phase==='load'?day(b.due)+' 卸完':
       b.ready?day(b.close)+' 自动回仓':'单趟调度';
     $('ht-art').innerHTML=trailerArt(b,t);
     $('ht-empty').hidden=loaded;
-    $('ht-order').hidden=!loaded;
+    const guide=b.ready?haulNeeds(b):{notes:[],needs:[]};
+    split(b,t,running,guide);
     if(!loaded){
       for(const btn of filter.children){
         btn.disabled=running || !!b.filter;
@@ -58,17 +61,17 @@ export function installHaul(act){
       const assign=$('ht-assign');
       assign.disabled=running;
       assign.textContent=b.filter?'撤回空车':'派车接货　→';
-      $('ht-receipt').textContent=last?day(last.at)+'　'+(last.to==='hub'?'中枢签收 '+last.liters+' L　+'+num(last.pay):
+      $('ht-receipt').textContent=last?day(last.at)+'　'+(last.to==='hub'?(last.via?'送仓 '+last.via.liters+' L · ':'')+'中枢签收 '+last.liters+' L　+'+num(last.pay):
         (last.auto?'超时回仓':'仓库签收')+' '+last.liters+' L'):'每趟最多两批，送中枢按牌价加 20%，每车扣 '+num(HAUL.fee)+'。';
       return;
     }
     for(let i=0;i<2;i++){
-      const l=b.bins[i];
+      const l=haulSlots(b)[i];
       $('ht-bin'+i).textContent='0'+(i+1)+'　'+(l?name(l.crop)+'　'+l.liters+' L · '+num(l.listPrice):b.trip?'未装载':'空厢 · 可等下一批');
     }
     $('ht-base').textContent='牌价合计 '+num(b.base)+'　/　中枢加 20%　− 运费 '+num(HAUL.fee);
     const margin=$('ht-diff');
-    margin.textContent=delta===0?'与直售持平':'整车比直售'+(delta>0?'多 ':'少 ')+num(Math.abs(delta));
+    margin.textContent=delta===0?'与直售持平':(b.trip?.via?'余货比直售':'整车比直售')+(delta>0?'多 ':'少 ')+num(Math.abs(delta));
     margin.classList.toggle('low',delta<0);
     $('ht-store').textContent='送回仓库 · '+HAUL.store+' 日';
     $('ht-hub').textContent='中枢出售 · '+HAUL.hub+' 日　'+num(b.pay);
@@ -85,7 +88,9 @@ export function installHaul(act){
     const note=$('ht-note');
     note.classList.toggle('low',!!cabbage && eta>=expires-1e-9 && b.phase!=='hub');
     note.textContent=b.trip?(b.phase==='hub'?'整车直售 · 签收后到账 '+num(b.pay)+'，不再入仓。':'整车回仓 · 签收后可供联供和车间领用。'):
-      (b.phase==='load'?'侧卸期间无法发车。':b.bins.length===1?'快进可等第二批。':'两厢已满。')+'回仓不收费，送中枢整车出售。';
+      (b.phase==='load'?'侧卸期间无法发车。':b.bins.length===1?'快进可等第二批。':'两厢已满。')+'可整车送达，也可分送，先卸一部分再卖余货。';
+    if(b.trip?.via)note.textContent='仓库已签收 '+b.trip.via.liters+' L。余货 '+b.liters+' L 在途，签收后到账 '+num(b.pay)+'。';
+    if(b.ready && guide.notes.length && !offer)note.textContent='分送可先留料　'+guide.notes.join(' · ');
     if(cabbage && b.phase!=='hub')note.textContent+=' 甘蓝'+(eta>=expires-1e-9?'到仓时已过上柜期。':'须在'+day(expires)+'前上柜。');
   }
   return {paint,show};

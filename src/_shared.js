@@ -8,7 +8,8 @@ import { basalPlan } from './inputs.js';
 import { productById, recipeById, deviceById, shopRows, utilityCost, LOOP_OFFSETS } from './products.js';
 import { emptyFreight, validFreight, freightBoard, bookFreight, unloadFreight, advanceFreight } from './freight.js';
 import { emptyFresh, validFresh, freshBoard, consignFresh, settleFresh, FRESH } from './fresh.js';
-import { returnSupply, emptyHaul, haulBoard, assignHaul, catchHarvest, sendHaul, settleHaul, validHaul } from './haul.js';
+import { splitNeeds } from './split-needs.js';
+import { sendSplit, returnSupply, emptyHaul, haulBoard, assignHaul, catchHarvest, sendHaul, settleHaul, validHaul } from './haul.js';
 import { supplyOffer } from './supply.js';
 import { grainBalance, feedLine, lines, plannedLine, millInput, millQuote, takeStock, validMillJob, pressLine, selectStock, mealStock } from './mill.js';
 import { SAVE_VERSION } from './save-contract.js';
@@ -307,8 +308,9 @@ let fresh=emptyFresh();
 let haul=emptyHaul();
 export const haulWatch=()=>haulBoard(haul,worldDay);
 export const haulSupply=b=>returnSupply(b,worldDay,warehouse,suppliedCycle);
+export const haulNeeds=b=>splitNeeds(b.bins,worldDay,warehouse,freightWatch(),millWatch().mill?.next,suppliedCycle);
 export const requestHaul=filter=>assignHaul(haul,filter);
-export const dispatchHaul=to=>sendHaul(haul,to,worldDay);
+export const dispatchHaul=to=>Array.isArray(to)?sendSplit(haul,to,worldDay):sendHaul(haul,to,worldDay);
 function checkHaul(){
   const result=settleHaul(haul,worldDay);
   if(!result)return;
@@ -318,8 +320,10 @@ function checkHaul(){
     log.push({type:'sale',name:'中枢收货 · 挂车',crop:'haul',pay:r.pay,t:r.at});
   }
   for(const lot of unload){
+    if(lot.id===null)lot.id=nextLot++;
+    lot.receivedAt=r.via?.at??r.at;
     warehouse.push(lot);
-    log.push({type:'store',name:lot.name+' · 挂车到仓',crop:lot.crop,pay:0,listPrice:lot.listPrice,i:lot.i,j:lot.j,t:r.at});
+    log.push({type:'store',name:lot.name+' · 挂车到仓',crop:lot.crop,pay:0,listPrice:lot.listPrice,i:lot.i,j:lot.j,t:lot.receivedAt});
   }
 }
 export function freshWatch(){return freshBoard(fresh,warehouse,worldDay);}

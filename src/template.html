@@ -775,10 +775,25 @@ body.pb-scene #pb-scene{display:block}
 #ht-receipt{font-size:13px;line-height:1.6}
 #ht-bins{margin:10px 0;display:flex;flex-wrap:wrap;gap:6px}
 #ht-bins span{flex:1 1 auto;background:#1f323c;padding:8px 10px;font-size:13px}
-#ht-actions{display:grid;grid-template-columns:1fr 1.36fr;gap:8px;margin-top:10px}
+#ht-plan svg{display:block;width:100%;margin:8px 0}
+#sh-haul .hs-row{display:grid;grid-template-columns:89px auto 1fr auto 74px;align-items:center;gap:8px;font-size:13px;padding:9px 0;border-bottom:1px solid #34474d}
+#sh-haul .hs-row button{font-size:12px;padding:6px 8px}
+#sh-haul .hs-row output{color:#a4e6d1;text-align:right}
+#sh-haul .hs-row input{width:100%;min-width:30px;margin:0;appearance:none;height:7px;cursor:pointer;background:linear-gradient(to right,#81ccbc var(--share),#c88e5b var(--share))}
+.hs-row input::-webkit-slider-thumb{appearance:none;width:13px;height:20px;background:#e3f1ee;border:2px solid #132329;box-shadow:0 0 0 1px #809b9f}
+#sh-haul #hs-pay{color:#e5c397;background:#272e30;padding:8px 10px}
+#hs-ctrl{display:flex;gap:7px}
+#shift #hs-send{margin-left:auto}
+#shift #hs-send:enabled{background:#99ddcc;color:#142a28}
+#shift #hs-send:enabled:hover{background:#c7fff3}
+#shift #ht-split{border-color:#698b8b;color:#a3ddda}
+#ht-actions{display:grid;grid-template-columns:1fr 1.39fr .65fr;gap:8px;margin-top:10px}
 #shift #ht-base{font-size:12px;color:#adc1c3}
 @media(max-width:1000px){#shift header{gap:6px}#shift #sh-cash{display:none}#shift .ht-tabs button{padding:6px}}
-@media(max-width:590px){#sh-haul{padding:9px}#ht-actions{grid-template-columns:1fr}#shift header{flex-wrap:wrap}#sh-flag{display:none}}
+@media(min-width:761px) and (max-width:935px){
+  #sh-haul #ht-actions button{font-size:12px;padding:9px 3px}#sh-haul .hs-row{grid-template-columns:78px auto 1fr auto 62px;gap:4px}
+}
+@media(max-width:590px){#sh-haul .hs-row{grid-template-columns:auto auto 1fr auto auto;gap:4px;font-size:12px}#sh-haul .hs-row button{padding:5px 4px}#hs-ctrl{flex-wrap:wrap}#sh-haul{padding:9px}#ht-actions{grid-template-columns:1fr}#shift header{flex-wrap:wrap}#sh-flag{display:none}}
 #sh-stations{display:grid;gap:7px;grid-template-rows:repeat(5,1fr)}
 #sh-stations button{display:grid;align-items:center;grid-template-columns:24% 1fr auto 10px;gap:10px;text-align:left;border-color:#354950;background:#1b2932;padding:6px 12px 6px 4px;min-height:76px}
 #sh-stations button.attention{border-color:#ac7a51;background:linear-gradient(90deg,#302b29,#212b30)}
@@ -852,13 +867,24 @@ body.pb-scene #pb-scene{display:block}
       <div id="ht-empty">
         <p>选择要接的作物。下一批收成先装车，暂不入仓。每厢只装一块田。</p>
         <div id="ht-filters"></div>
-        <p>停车侧卸需 0.25 日。装好后可送仓、卖给中枢或等第二批。首批采收满 8 日自动回仓。忙时其他收成照常入仓。</p>
+        <p>停车侧卸需 0.25 日。装好后可送仓、整车出售或分送。首批采收满 8 日自动回仓。忙时其他收成照常入仓。</p>
         <div id="ht-bottom"><span id="ht-receipt"></span><button id="ht-assign" type="button"></button></div>
+      </div>
+      <div id="ht-plan" hidden>
+        <div id="hs-map"></div>
+        <div id="hs-rows"></div>
+        <p id="hs-need"></p>
+        <p id="hs-pay" aria-live="polite"></p>
+        <div id="hs-ctrl">
+          <button type="button" id="hs-back">返回</button>
+          <button type="button" id="hs-auto" title="以当前库存抵扣，先算联供，再算预约车间与鲜薯补给。按整升向上取整。">按缺口留料</button>
+          <button type="button" id="hs-send"></button>
+        </div>
       </div>
       <div id="ht-order" hidden>
         <div id="ht-bins"><span id="ht-bin0"></span><span id="ht-bin1"></span></div>
         <div class="ht-row"><span id="ht-base"></span><span id="ht-diff"></span></div>
-        <div id="ht-actions"><button id="ht-store" type="button"></button><button id="ht-hub" type="button"></button></div>
+        <div id="ht-actions"><button id="ht-store" type="button"></button><button id="ht-hub" type="button"></button><button id="ht-split" type="button">分送 ›</button></div>
         <p id="ht-note"></p><div id="ht-alt" hidden></div>
       </div>
     </section>

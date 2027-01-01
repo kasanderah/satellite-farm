@@ -1,4 +1,4 @@
-import { HAUL } from './haul.js';
+import { HAUL, haulSlots } from './haul.js';
 const times=(n,draw)=>Array.from({length:n},(_,i)=>draw(i)).join('');
 const wheel=(x,r)=>`<g transform="translate(${x} ${132-r})" stroke="#7e989d">
   <circle r="${r}" fill="#0b151a" stroke-width="2"/>
@@ -7,7 +7,7 @@ const wheel=(x,r)=>`<g transform="translate(${x} ${132-r})" stroke="#7e989d">
   <path d="M-3 0h6M0-3v6" stroke="#bbcacc"/>
 </g>`;
 const grades={tuber:'#e3a361',lastika:'#d88b62',feed_barley:'#e8c682',soy:'#9dbb85',cabbage:'#75c8ae'};
-function bin(l,i,fill){
+function bin(l,i,fill,loading){
   const c=grades[l?.crop]||'#526970';
   return `<g transform="translate(${180+153*i} 0)">
     <path d="M0 44H144L138 78L115 97H23L6 78Z" fill="#22333b" stroke="#91a7ac"/>
@@ -21,15 +21,23 @@ function bin(l,i,fill){
     <text x="72" y="91" font-size="11" fill="${l?c:'#91a7ac'}" text-anchor="middle">0${i+1}</text>
     <path d="M6 31H137M6 27V35M137 27V35" stroke="#576e76"/>
     <rect x="31" y="23" width="82" height="15" fill="#111e25"/>
-    <text x="72" y="34" text-anchor="middle" font-size="12" fill="${l?c:'#9ab0b5'}">${l?fill<1?'':l.liters+' L':'空厢'}</text>
+    <text x="72" y="34" text-anchor="middle" font-size="12" fill="${l?c:'#9ab0b5'}">${l?loading?'':l.liters+' L':'空厢'}</text>
   </g>`;
 }
 
 // 平面制图。侧卸时出料口对准正在接货的分厢，行驶时以里程标记录本趟进度。
 export function trailerArt(b,day){
+  const slots=haulSlots(b);
   const transfer=b.phase==='load';
   const travel=b.trip?Math.min(1,Math.max(0,(day-b.trip.start)/HAUL[b.trip.to])):0;
   const i=b.bins.length-1;
+  const draw=index=>{
+    const l=slots[index];
+    const loading=transfer&&i===index;
+    const original=b.trip?.via?.loaded[index];
+    const level=loading?1-(b.due-day)/HAUL.side:original&&l?l.liters/original:1;
+    return bin(l,index,Math.max(0,Math.min(1,level)),loading);
+  };
   const x=252+i*153;
   return `<svg role="img" aria-label="双厢农用挂车侧视图，已占 ${b.bins.length} 厢" viewBox="0 0 520 162" font-family="monospace" fill="none" stroke-linejoin="round">
     <rect width="520" height="162" fill="#111e25"/>
@@ -49,8 +57,8 @@ export function trailerArt(b,day){
       <path d="M58 86H74L87 99H43Z M99 96L108 85H137L148 98Z" fill="#27383d"/>
     </g>
     ${wheel(62,18)}${wheel(123,21)}
-    ${bin(b.bins[0],0,transfer&&i===0?1-(b.due-day)/HAUL.side:1)}
-    ${bin(b.bins[1],1,transfer&&i===1?1-(b.due-day)/HAUL.side:1)}
+    ${draw(0)}
+    ${draw(1)}
     ${[208,245,417,454].map(p=>wheel(p,15)).join('')}
     <path d="M265 108H397L387 119H275Z" stroke="#58717a" fill="#23343a"/>
     ${times(9,j=>`<path d="M${278+j*13} 116l5-6" stroke="#d49960" stroke-width="4"/>`)}

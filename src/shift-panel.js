@@ -83,7 +83,7 @@ export function installShift({clock,step,hold,go,save,refresh,history}) {
     const ok=op==='assign'?requestHaul(arg):dispatchHaul(arg);
     if(!ok)return;
     report=op==='assign'?(arg?'挂车已派出 · 等待下一批收获':'已撤回空车'):
-      arg==='store'?'正在送仓 · 抵达后才能领用':'正在送往中枢 · 签收后结款';
+      Array.isArray(arg)?'分送已发车 · 先到仓库，余货续运中枢':arg==='store'?'正在送仓 · 抵达后才能领用':'正在送往中枢 · 签收后结款';
     paint();
     save();
   });
