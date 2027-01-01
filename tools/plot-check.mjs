@@ -32,7 +32,7 @@ try {
   await click('[data-speed="1"]');
   await click('#plot-row');
   await click('#plot-gap');
-  assert.match(await page.$eval('#plot-submit', b => b.textContent), /4$/);
+  assert.match(await page.$eval('#plot-submit', b => b.textContent), /4.*8,100$/);
   await click('#plot-submit');
   await advance(4000);
   await cap('plot-defer');

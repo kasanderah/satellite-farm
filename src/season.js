@@ -1,12 +1,13 @@
 // 农场的一次连续作业。持久化数据不引用场景、DOM、回调或已经发过的事件。
 import { JOBS, PLANT_CROPS, PREP_RECIPES, requestPrep, setNextCrop } from './framework-b.js';
 
+import { validReceipt } from './inputs.js';
 import { CONTRACT, makeContractRig } from './contract.js';
 
-export const SAVE_KEY = 'ringsheaf.gpt.parallel.farm.v5';
-export const PREVIOUS_SAVE = 'ringsheaf.gpt.parallel.farm.v4';
+export const SAVE_KEY = 'ringsheaf.gpt.parallel.farm.v6';
+export const PREVIOUS_SAVE = 'ringsheaf.gpt.parallel.farm.v5';
 export function readFarmSave(storage) {
-  return storage.getItem(SAVE_KEY) ?? storage.getItem(PREVIOUS_SAVE) ??
+  return storage.getItem(SAVE_KEY) ?? storage.getItem(PREVIOUS_SAVE) ?? storage.getItem('ringsheaf.gpt.parallel.farm.v4') ??
     storage.getItem('ringsheaf.gpt.parallel.farm.v3') ?? storage.getItem('ringsheaf.gpt.parallel.farm.v2') ?? storage.getItem('ringsheaf.gpt.parallel.farm.v1');
 }
 
@@ -60,6 +61,8 @@ export function validSeason(s) {
   } else if (machines.has(CONTRACT.id)) return false;
   if (ids.size !== s.fields.length || machines.size !== s.machines.length) return false;
   for (const f of s.fields) {
+    if (f.inputs != null && (!validReceipt(f.inputs) || !(f.defer || f.prep || f.plant || f.nextCrop))) return false;
+    if (f.lastSeason?.inputs != null && !validReceipt(f.lastSeason.inputs)) return false;
     if (f.serviceFee != null && (!s.contract || f.serviceFee !== CONTRACT.fee || !(f.defer || f.prep || f.plant || f.nextCrop))) return false;
     if (!Number.isFinite(f.soil?.moisture) || !Number.isFinite(f.soil.day)) return false;
     if (f.defer && !Object.hasOwn(PLANT_CROPS, f.defer.cropId ?? 'lastika')) return false;

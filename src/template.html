@@ -85,6 +85,10 @@ body.nohud .hud,body.nohud #labels{opacity:0!important}
 .supply-track i{display:block;height:100%;background:currentColor}
 @media(max-width:600px){#supply{grid-template-columns:1fr}#supply svg{display:none}}
 #mill-panel{margin-top:13px;padding-top:10px;border-top:1px solid var(--line);font-size:12px;letter-spacing:.045em;font-variant-numeric:tabular-nums}
+#loop-panel{display:flex;flex-wrap:wrap;align-items:center;gap:10px 15px;padding:10px 11px;background:#272e2c;border-left:2px solid #bbbe89}
+#loop-panel b{color:#c7cb97}
+#loop-panel div{margin-right:auto}
+#loop-panel small{display:block;margin-top:3px;font-size:11px;color:#b5b8ae}
 #mill-panel b{font-weight:500;letter-spacing:.08em}
 .mill-head,.mill-action{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
 .mill-head b{font-size:14px}
@@ -129,6 +133,7 @@ body.nohud .hud,body.nohud #labels{opacity:0!important}
 #legend{display:none}
 .lg{display:flex;align-items:center;gap:7px;font-size:12px;letter-spacing:.06em}
 .lg i{width:22px;height:6px;display:block}.lg em{font-style:normal;font-size:10px;color:var(--mut);margin-left:auto}
+body:has(#sheet.store-mode.on) #hint{display:none}
 #hint{bottom:58px;right:24px;font-size:10px;letter-spacing:.14em;color:var(--mut);text-align:right;line-height:1.7}
 #fps{top:94px;right:22px;font-size:10px;letter-spacing:.2em;color:var(--mut);opacity:.7}
 /* 地表标注 */
@@ -397,6 +402,18 @@ body.underground #dock{display:none}
 #forecast header small{color:var(--fc-dim);letter-spacing:.17em}
 #forecast #fc-close{font-size:19px;border:none;margin-left:auto;padding:3px 6px}
 .fc-tools{margin:12px 0 9px}
+.fc-inputs{display:grid;grid-template-columns:69px 1fr 1fr auto 106px;gap:12px;align-items:center;border-left:2px solid #667077;background:#1c2329;padding:8px 11px;margin:9px 0;font-variant-numeric:tabular-nums}
+.fc-inputs svg{width:66px;color:#b4bdb3}
+.fc-inputs div{display:grid;gap:3px;line-height:1.4}
+.fc-inputs small{font-size:12px;color:var(--fc-dim)}
+.fc-inputs.recycled{border-color:var(--fc-olive);background:#222a29}
+.fc-inputs.recycled :is(svg,#fc-saving){color:var(--fc-olive)}
+.fc-inputs div:nth-of-type(3){text-align:right}
+.fc-inputs #fc-balance.short{color:var(--fc-warn)}
+#forecast #fc-recycle{padding:7px 4px}
+@media(max-width:820px){.fc-inputs{grid-template-columns:1fr 1fr auto auto;gap:7px;font-size:12px}.fc-inputs svg{display:none}}
+@media(max-width:600px){.fc-inputs{grid-template-columns:1fr 1fr}.fc-inputs div:nth-of-type(3){text-align:left}}
+@media(max-height:856px){.fc-inputs{padding:4px 8px;margin:5px 0}.fc-inputs div{gap:1px}}
 .fc-fleet{display:flex;align-items:center;gap:12px;padding:9px 11px;background:#1c2329;border-left:2px solid #667077;margin:10px 0;font-variant-numeric:tabular-nums}
 .fc-fleet.booked{background:#1c3030;border-color:var(--data)}
 .fc-fleet svg{width:69px;height:35px;color:#b4bdb3;flex-shrink:0}
@@ -415,7 +432,7 @@ body.underground #dock{display:none}
 #plot-map #plot-spot{padding:5px 7px;font-size:11px;white-space:nowrap}
 body.contract-view #dock,body.contract-view .lbl.fld,body.contract-view .lbl.veh{display:none}
 @media(max-width:800px){.fc-fleet{flex-wrap:wrap;gap:6px}.fc-fleet svg{display:none}.fc-fleet #fc-tally{order:3;width:100%;display:flex;gap:9px}.fc-fleet button{margin-left:auto}}
-@media(max-height:775px){.fc-fleet{margin:5px 0;padding:5px 8px}.fc-fleet svg{height:30px}#forecast .fc-row{height:31px}}
+@media(max-height:856px){.fc-fleet{margin:5px 0;padding:5px 8px}.fc-fleet svg{height:30px}#forecast .fc-row{height:31px}}
 #fc-label{color:var(--fc-olive);font-size:14px}
 #fc-compare{margin-left:auto;color:var(--fc-dim);font-size:12px}
 #fc-choices:not([hidden]){display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:6px;margin-bottom:12px}
@@ -463,12 +480,23 @@ body.contract-view #dock,body.contract-view .lbl.fld,body.contract-view .lbl.veh
 .fc-copy{line-height:1.6}
 #forecast footer{border-top:1px solid #454c51;margin-top:14px;padding-top:14px}
 #fc-back{margin-left:auto}
-@media(max-height:775px){#forecast{padding:14px 20px}#forecast header{padding-bottom:9px}.fc-tools,.fc-key{margin:8px 0}.fc-stats{padding:8px 0}.fc-row{height:34px}#forecast footer{margin-top:9px;padding-top:9px}#fc-choices button{padding:6px 9px}#fc-choices em{top:7px}}
+@media(max-height:856px){#forecast{padding:14px 20px}#forecast header{padding-bottom:9px}.fc-tools,.fc-key{margin:8px 0}.fc-stats{padding:8px 0}.fc-row{height:34px}#forecast footer{margin-top:9px;padding-top:9px}#fc-choices button{padding:6px 9px}#fc-choices em{top:7px}}
+@media(max-height:745px){#forecast{padding:10px 16px;max-height:96vh}#forecast header{padding-bottom:6px}#fc-choices:not([hidden]){margin-bottom:6px}.fc-stats{padding:6px 0}.fc-row,#forecast .fc-row{height:28px}#forecast footer{margin-top:6px;padding-top:6px}.fc-stats div{gap:2px}#fc-status{margin:5px 0}#fc-rows{margin:4px 0}}
 @media(max-width:755px){#fc-choices:not([hidden]){grid-template-columns:repeat(3,minmax(0,1fr))}.fc-tools{gap:4px}#forecast .fc-tools button{padding:6px}.fc-row,.fc-axis{gap:5px}#fc-choices button{padding:6px 8px}}
 @media(max-width:830px){#forecast{padding:14px}.fc-stats div{padding:0 8px;min-width:70px}.fc-row,.fc-axis{grid-template-columns:24px minmax(36px,1fr) 48px 36px 36px 52px}.fc-key span{margin-left:0}}
 </style></head><body>
 <dialog id="forecast" aria-labelledby="fc-title">
   <header><b id="fc-title">排种推演</b><small>SEASON PLAN　/　<span id="fc-count"></span></small><button id="fc-close" aria-label="关闭推演">×</button></header>
+  <section id="fc-inputs" class="fc-inputs" aria-label="排种备料" title="依点选顺序锁定种薯、底肥，缺多少补购多少。不含追肥。未开工撤回可原路退料退款。">
+    <svg viewBox="0 0 72 40" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round" aria-hidden="true">
+      <path d="M1 36H71M5 32V15H26V32ZM5 15l6-6h9l6 6M10 20h11m-11 4h11m-11 4h5M46 9h21v16l-7 7h-7l-7-7zm0 4h21M51 18h11m-11 4h11m-8 10v4m5-4v4"/>
+      <path d="M30 15h11l-4-4m4 14H30l4 4M30 15v5m11 5v-5M2 4h31m6 0h31" stroke-dasharray="5 2"/>
+    </svg>
+    <div><span id="fc-seed"></span><span id="fc-fert"></span></div>
+    <div><span id="fc-loop"></span><small id="fc-saving"></small></div>
+    <div aria-live="polite"><span id="fc-bill"></span><small id="fc-balance"></small></div>
+    <button id="fc-recycle" aria-pressed="false" type="button"></button>
+  </section>
   <section class="fc-fleet" id="fc-fleet" aria-label="本批收割方式">
     <svg viewBox="0 0 82 40" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linejoin="round" aria-hidden="true">
       <path d="M1 36H81M4 32h12l13-7M4 28l11 1 12-9M8 24l3 5m2-6 3 5M23 25V12l5-5h12v13h30v8h-6m-11 0H39M37 7v12H24M42 8h27l-3 11H45zM49 10v7m6-7v7m6-7v7M34 5V2h5v3M63 6l8-4h8v3h-7l-4 3"/>
@@ -487,7 +515,7 @@ body.contract-view #dock,body.contract-view .lbl.fld,body.contract-view .lbl.veh
   <div id="fc-rows"></div>
   <div id="fc-status" role="status"></div>
   <div class="fc-copy" id="fc-explain"></div>
-  <footer><span class="fc-copy">推演时农场暂停，退出后恢复原状态</span><button id="fc-avoid" title="整批顺延最多 5 日，旧订单不动" hidden>试排避让</button><button id="fc-back">返回田间图</button><button id="fc-start" disabled>按此方案排种</button></footer>
+  <footer><span class="fc-copy">推演时暂停 · 未开工可退料退款 · 不含追肥</span><button id="fc-avoid" title="整批顺延最多 5 日，旧订单不动" hidden>试排避让</button><button id="fc-back">返回田间图</button><button id="fc-start" disabled>按此方案排种</button></footer>
 </dialog>
 <div id="app"></div>
 <div id="labels"></div>

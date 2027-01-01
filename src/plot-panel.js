@@ -1,4 +1,6 @@
 import { PLANT_CROPS } from './framework-b.js';
+import { quoteInputs } from './inputs.js';
+import { economy, stores } from './_shared.js';
 import { openForecast } from './forecast-panel.js';
 import { GAP_DAYS } from './plot-plan.js';
 import { CONTRACT } from './contract.js';
@@ -119,7 +121,10 @@ export function installPlotPanel({ group, current, visit, save, notify, canShow,
       spot.setAttribute('aria-pressed', String(armed || !!restore));
       $('plot-fleet').textContent = '代收机 · ' + (target < 0 ? '' : number(target + 1) + ' 号 ') + service.doing + ' · 剩 ' + service.remaining + ' 格';
     }
-    $('plot-drop').textContent = detail?.serviceFee ? '撤回并退 ' + fmt(detail.serviceFee) : '撤回此单元';
+    const held = detail?.inputs;
+    const refund = (detail?.serviceFee || 0) + (held?.paid || 0);
+    const goods = held && (held.seed || held.fertilizer || held.frass);
+    $('plot-drop').textContent = '撤回此单元' + (goods ? ' · 退料' : '') + (refund ? ' · 退 ' + fmt(refund) : '');
     const report = detail?.record;
     const crop = PLANT_CROPS[cropId];
     for (const button of crops) button.setAttribute('aria-pressed', String(cropId === button.dataset.sow));
@@ -127,8 +132,10 @@ export function installPlotPanel({ group, current, visit, save, notify, canShow,
     const comparison = Number.isFinite(delta) ? ' · 推演 ' + fmt(report.estimate) + ' L · 差 ' +
       (delta > 0 ? '+' : '') + fmt(delta) + ' L' : '';
     const fee = report?.serviceFee ? ' · 代收费 ' + fmt(report.serviceFee) : '';
+    const entry = report?.inputs;
+    const bill = entry ? ' · 补购 ' + fmt(entry.paid) + (entry.frass ? ' · 虫粪沙 ' + entry.frass + ' 份' : '') : '';
     $('plot-note').textContent = detail?.deferred && layer !== 'yield' ? number(idx + 1) + ' 号 · ' + PLANT_CROPS[detail.cropId].name + '尚未开工'
-      : layer === 'yield' && report ? (PLANT_CROPS[report.crop]?.name ?? '上季') + ' · ' + (report.outcome === 'rot' ? '曾错过收获窗口' : fmt(report.liters) + ' L · 品质 ' + report.quality) + comparison + fee
+      : layer === 'yield' && report ? (PLANT_CROPS[report.crop]?.name ?? '上季') + ' · ' + (report.outcome === 'rot' ? '曾错过收获窗口' : fmt(report.liters) + ' L · 品质 ' + report.quality) + comparison + fee + bill
       : layer !== 'work' ? '点格查看单元，切回作业图可选择排种。'
       : '点空闲格加入排种，再点移除。点作业格定位。';
     const detailLine = $('plot-detail');
@@ -137,10 +144,13 @@ export function installPlotPanel({ group, current, visit, save, notify, canShow,
       const progress = Number.isFinite(report.topdress) ? '追肥 ' + Math.round(100 * report.topdress) + '%　' : '';
       detailLine.textContent = progress + '基础 ' + fmt(report.baseLiters) + ' L　增产 ' + fmt(report.liters - report.baseLiters) + ' L';
     }
-    $('plot-submit').disabled = !draft.size;
+    const quote = quoteInputs(draft.size, stores);
+    const missing = Math.max(0, quote.paid - economy.revenue);
+    $('plot-submit').disabled = !draft.size || !!missing;
     $('plot-forecast').disabled = !draft.size;
-    $('plot-submit').textContent = '排种' + crop.name + '  /  ' + draft.size;
-    $('plot-hint').textContent = cropId === 'tuber'
+    $('plot-submit').textContent = missing ? '还差 ' + fmt(missing) : '排种' + crop.name + '  /  ' + draft.size + (quote.paid ? '　−' + fmt(quote.paid) : '');
+    $('plot-hint').textContent = draft.size ? (spaced ? '错峰' : '并行') + ' · 补购种薯 ' + quote.buySeed + ' / 底肥 ' + quote.buyFert +
+      (quote.frass ? ' · 用虫粪沙 ' + quote.frass : '') + (missing ? ' · 可减少单元再试' : '') : cropId === 'tuber'
       ? '生长 ' + crop.growDays + ' 日 · 培土提质 · 可交鲜薯补给' + (spaced ? ' · 隔 ' + GAP_DAYS + ' 日' : '')
       : spaced
       ? '按点选顺序，每隔 ' + GAP_DAYS + ' 世界日开工，留出养护时间。'
@@ -165,14 +175,15 @@ export function installPlotPanel({ group, current, visit, save, notify, canShow,
     if (current() && cancelPlotUnit(current())) { save(); notify('已撤回这个单元的开工安排'); }
     paint();
   };
-  function submit(batch, plan, expected, hire = false) {
+  function submit(batch, plan, expected, hire = false, recycle = true) {
     if (!batch.length) return;
-    if (submitPlot(batch, plan, expected, cropId, hire)) {
+    const quote = quoteInputs(batch.length, stores, recycle);
+    if (submitPlot(batch, plan, expected, cropId, hire, recycle)) {
       draft.clear();
       layer = 'work';
       visit(batch[0]);
       save();
-      notify((Array.isArray(plan) ? '按推演方案' : spaced ? '错峰' : '并行') + '排种' + PLANT_CROPS[cropId].name + ' · ' + batch.length + ' 个单元' + (hire ? ' · 代收 −' + fmt(CONTRACT.fee * batch.length) : ''));
+      notify((Array.isArray(plan) ? '按推演方案' : spaced ? '错峰' : '并行') + '排种' + PLANT_CROPS[cropId].name + ' · ' + batch.length + ' 个单元' + (quote.paid ? ' · 补购 −' + fmt(quote.paid) : '') + (hire ? ' · 代收 −' + fmt(CONTRACT.fee * batch.length) : ''));
     } else notify('单元状态已变化，请重新选择');
     paint();
   }
@@ -181,7 +192,7 @@ export function installPlotPanel({ group, current, visit, save, notify, canShow,
     stopInspection();
     const batch = [...draft];
     openForecast(batch, batch.map(m => number(meshes.indexOf(m) + 1)), spaced ? GAP_DAYS : 0,
-      speed(), (offsets, expected, hire) => submit(batch, offsets, expected, hire), clock, cropId);
+      speed(), (offsets, expected, hire, recycle) => submit(batch, offsets, expected, hire, recycle), clock, cropId);
   };
   panel.querySelectorAll('[data-layer-key]').forEach(b => b.onclick = () => { layer = b.dataset.layerKey; paint(); });
   function label(mesh) {

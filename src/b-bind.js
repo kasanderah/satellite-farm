@@ -10,7 +10,8 @@ import { NAV_RETRY_S } from './build/nav.js';
 import { exportTruss, resumeTrusses, slotKey, claimJob, tickTrusses, syncSlots, trussSlots, tipOnce, listRigs, decideTrussClaim, SPRAY_NEED, FERT_NEED, TRUSS_POWER, TRUSS_SPEED } from './truss.js';
 import { releaseContract } from './contract.js';
 import { bookBatch, cellReport, cancelStart, runBatch } from './plot-plan.js';
-import { captureSeason, restoreSeason, startSeason } from './season.js';
+import { quoteInputs, takeInputs, refundInputs } from './inputs.js';
+import { captureSeason, restoreSeason } from './season.js';
 import { DAY_SECONDS } from './world-clock.js';
 
 let farm = null;
@@ -273,9 +274,9 @@ export function plotReports(meshes) {
     return cellReport(farm, unit, active.find(r => r.job.fieldId === id), order && rigFor(order.machineId)?.navFail);
   });
 }
-export function submitPlot(meshes, spaced, expected, cropId = 'lastika', hire = false) {
+export function submitPlot(meshes, spaced, expected, cropId = 'lastika', hire = false, recycle = true) {
   if (plotReports(meshes).some(r => !r.ready)) return false;
-  const ok = bookBatch(farm, meshes.map(fieldKey), spaced, cropId, hire, economy, contractPad());
+  const ok = bookBatch(farm, meshes.map(fieldKey), spaced, cropId, hire, economy, contractPad(), stores, recycle);
   if (ok) meshes.forEach((mesh, i) => {
     const unit = farm.fields.get(fieldKey(mesh));
     if (Number.isFinite(expected?.[i])) unit.estimate = expected[i];
@@ -287,6 +288,7 @@ export function submitPlot(meshes, spaced, expected, cropId = 'lastika', hire = 
 export function cancelPlotUnit(mesh) {
   const unit = farm.fields.get(fieldKey(mesh));
   const ok = cancelStart(unit);
+  if (ok) refundInputs(unit, stores, economy);
   if (ok && unit.serviceFee) {
     economy.revenue += unit.serviceFee;
     delete unit.serviceFee;
@@ -301,9 +303,7 @@ export function snapshotSlice() {
 }
 
 export function scheduleSeason(f, cropId = 'lastika') {
-  const result = startSeason(farm, fieldKey(f), cropId);
-  syncFields();
-  return result;
+  return { ok: submitPlot([f], false, null, cropId) };
 }
 
 export function bootSlice(next, saved = null) {
@@ -730,7 +730,7 @@ function finishTrusses(farm, rails, dt) {
 }
 
 // 同一份起点可以反复调时间，不读写实际库存、订单、车辆或仓库。
-export function trialSource(hire = false) {
+export function trialSource(hire = false, recycle = true) {
   const pad = contractPad();
   const fleet = driveRigs().filter(r => r !== farm.contract).map(({ machineId, x, z, ang, parkX, parkZ, route, routeKey, ri, navFail }) =>
     ({ machineId, x, z, ang, parkX, parkZ, route, routeKey, ri, navFail }));
@@ -748,7 +748,7 @@ export function trialSource(hire = false) {
     const rails = [...trial.trusses.values()];
     const soft = (sim, field, job) => claimSoft(sim, field, job, trial);
     return {
-      farm: trial.farm, wallet: trial.wallet, hire, pad,
+      farm: trial.farm, wallet: trial.wallet, inventory: trial.inventory, recycle, hire, pad,
       step(dt) {
         const fleet = trial.farm.contract ? [...trial.fleet, trial.farm.contract] : trial.fleet;
         driveJobs(dt, trial.farm, fleet, rails, soft, true);
@@ -764,7 +764,13 @@ export function prepField(f, recipeId = 'clear_general') {
 
 export function plantCrop(f, cropId = 'lastika') {
   if (!farm || !f) return { ok: false, reason: 'field' };
-  return requestPlant(farm, fieldKey(f), cropId);
+  const unit = farm.fields.get(fieldKey(f));
+  if (!unit || unit.inputs || unit.nextCrop) return { ok: false, reason: 'lock' };
+  const quote = quoteInputs(1, stores);
+  if (!(economy.revenue >= quote.paid)) return { ok: false, reason: 'funds' };
+  const result = requestPlant(farm, unit.id, cropId);
+  if (result.ok) takeInputs(unit, quote.tickets[0], stores, economy);
+  return result;
 }
 
 export function requestIrrigate(f) {

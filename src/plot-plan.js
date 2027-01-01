@@ -1,21 +1,25 @@
 // 只使用平面单元 ID。批次是单元上的一次性排种，日期按模拟秒递减。
 import { harvestDue, JOBS, PLANT_CROPS, growthAge, cycleDays } from './framework-b.js';
 import { CONTRACT, hireLifter } from './contract.js';
+import { takeInputs, quoteInputs } from './inputs.js';
 import { startSeason } from './season.js';
 import { DAY_SECONDS } from './world-clock.js';
 
 export const GAP_DAYS = 15;
 export function readyToPlant(farm, field, cropId = 'lastika') {
-  if (!field || field.defer || field.prep || field.plant || field.nextCrop || field.lock || field.manual?.length) return false;
+  if (!field || field.inputs || field.defer || field.prep || field.plant || field.nextCrop || field.lock || field.manual?.length) return false;
   if (!Object.hasOwn(PLANT_CROPS, cropId)) return false;
   if (!PLANT_CROPS[cropId].grounds.includes(field.ground === 'raw' ? 'general' : field.ground)) return false;
   return !farm.orders.some(o => o.fieldId === field.id) && !farm.queue.some(q => q.fieldId === field.id);
 }
 
-export function bookBatch(farm, ids, offsets, crop, hire, wallet, pad) {
-  const cost = CONTRACT.fee * ids.length;
-  if (hire && (farm.contract || !(wallet?.revenue >= cost) || !pad)) return false;
+export function bookBatch(farm, ids, offsets, crop, hire, wallet, pad, inventory, recycle = true) {
+  if (hire && (farm.contract || !pad)) return false;
+  const cost = hire ? CONTRACT.fee * ids.length : 0;
+  const quote = quoteInputs(ids.length, inventory, recycle);
+  if (!(wallet.revenue >= cost + quote.paid)) return false;
   if (!planBatch(farm, ids, offsets, crop)) return false;
+  ids.forEach((id, i) => takeInputs(farm.fields.get(id), quote.tickets[i], inventory, wallet));
   if (hire) hireLifter(farm, ids, wallet, pad, cost);
   return true;
 }
@@ -95,7 +99,7 @@ export function cellReport(farm, field, truss, blocked) {
   return {
     id, text, tone, level, due, record,
     cropId: field.plant?.cropId || field.nextCrop || (field.defer ? field.defer.cropId ?? 'lastika' : null),
-    deferred: !!field.defer, serviceFee: field.serviceFee || 0,
+    deferred: !!field.defer, inputs: field.inputs, serviceFee: field.serviceFee || 0,
     moisture: field.soil.moisture, ready: !truss && readyToPlant(farm, field),
     running: !!(field.prep || field.plant || field.defer || field.nextCrop || active || queued),
   };

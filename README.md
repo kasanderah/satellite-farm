@@ -2,6 +2,14 @@
 
 环穗 (Ringsheaf) is a browser farm on the inner surface of a colony ring. This slice is one person's plot on the test satellite 农神VIII: about 3.9 km along the ring by the full width of the band. 农神VIII is the satellite, not the title of the game. The rest of the ring is a frozen neighbor backdrop, so the curl, the walls, and the parent planet still read the way the v3.1 art sample does. Nothing here is multiplayer. Your farm is one JSON document that can later be saved or handed over as a neighbor snapshot.
 
+## 平行版 v6.43-gpt.7 · 下一季的底肥
+
+- G 打开田间图，选地后进入排种推演。上方可核对种薯和底肥的库存用量、商店补购量、虫粪沙抵扣和付后余额。下单时预留种薯和底肥，按点选顺序分配到各格。商店按缺口比例结算，代收另收费。单格试种、手动播种采用相同的备料规则。
+- 仓库建厂，拉斯提卡制粉后可以送薯皮到相邻的非中枢空地开槽。蛴螬收获后，蛋白入仓，虫粪沙能省下部分底肥。可选择留库。培养槽和加工厂不能重叠，邻区无空位时可按 C 手选其他位置。本版暂沿用培育层可选区，不涉及表层土地买卖。
+- 底肥与生长期追肥分开。桁架追肥用剩余库存，地面机具的养护成本仍为简化模型。上季收成显示补购额与回料用量，未开工可逐格撤回，退还该格锁定的物料、补购款与代收费。缺钱仍可推演自收，实际不能透支。
+- 新档仍有一份种薯、一份肥料。四格原料全缺时补购 10,800，抵掉半份肥后是 10,350。v6.42 的两格代收示例中，第二格现在还需补购 2,700。原料直售价差和收获时机不变。
+- 独立存档 v6，沿用同源 v5 至 v1 旧档，不为旧单补扣或虚退材料。新增 `test/inputs.test.mjs` 和 `node tools/inputs-check.mjs`，实测制粉、邻区转送、下一季抵扣、读档、撤单和资金不足。
+
 ## 平行版 v6.42-gpt.6 · 跨区代收
 
 按 G，选本行 → 短季薯 → 排种推演。顶部比较相同开工日下的自有机队和增加一台三格宽代收机的结果。直售扣费差额只计本批原料牌价变化和服务费，不含补给加价、加工、其他田或更早腾田的收益。点「试算代收」看专机分工与六种间隔，点「改回自收」可切回。确认前不扣钱。

@@ -523,6 +523,8 @@ function fieldLocked(farm, field) {
 }
 
 function clearCrop(farm, field) {
+  delete field.inputs;
+  delete field.serviceFee;
   delete field.estimate;
   const fullAt = PLANT_CROPS[field.plant?.cropId]?.maturity?.fullAt || 10;
   field.heldFrac = field.plant
@@ -1175,6 +1177,10 @@ function recordSeason(field, result) {
   if (field.serviceFee) {
     result.serviceFee = field.serviceFee;
     delete field.serviceFee;
+  }
+  if (field.inputs) {
+    result.inputs = field.inputs;
+    delete field.inputs;
   }
   field.lastSeason = result;
   delete field.estimate;

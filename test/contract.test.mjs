@@ -41,7 +41,7 @@ test('同期开工的两种机队分开试算，快 13.5 日但没有增产，�
   assert.equal(economy.revenue,cash);
   assert.ok(submitPlot(line,days,null,'tuber',true));
   assert.deepEqual(garageBoard(),board);
-  assert.equal(economy.revenue,cash-6400);
+  assert.equal(economy.revenue,cash-6400-8100);
   advance(27);
   assert.equal(activeContract(),null);
   assert.equal(warehouse.reduce((s,l)=>s+l.liters,0),b.liters);
@@ -57,11 +57,11 @@ test('专机不接外批，不可重复签约，逐格撤回只返未开工的�
   assert.equal(chooseMachine(farm,['收割'],null,outside).id,'omni');
   assert.notEqual(chooseMachine(farm,['播种'],null,hired).id,CONTRACT.id);
   assert.equal(submitPlot(line.slice(2),[1,1],null,'tuber',true),false);
-  assert.equal(economy.revenue,cash-3200);
+  assert.equal(economy.revenue,cash-3200-2700);
   assert.ok(cancelPlotUnit(line[0]));
   assert.equal(cancelPlotUnit(line[0]),false);
   assert.equal(activeContract().remaining,1);
-  assert.equal(economy.revenue,cash-1600);
+  assert.equal(economy.revenue,cash-1600-2700);
   assert.ok(cancelPlotUnit(line[1]));
   assert.equal(activeContract(),null);
   assert.equal(economy.revenue,cash);
@@ -102,7 +102,7 @@ test('混种抢收从 0 到 80 L，途中读档不重复扣费或入仓，拒绝
   assert.equal(validSeason(bad),false);
   assert.ok(bootSlice(ctx,saved));
   advance(20);
-  assert.equal(economy.revenue,cash-1600);
+  assert.equal(economy.revenue,cash-1600-2700);
   assert.deepEqual(warehouse.map(l=>l.crop).sort(),['lastika','tuber']);
   assert.equal(activeContract(),null);
   assert.equal(snapshot().fields.find(f=>f.id===fieldKey(line[1])).lastSeason.serviceFee,1600);

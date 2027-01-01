@@ -78,12 +78,12 @@ try {
   await click('#fc-hire');
   await settle();
   assert.equal(await label('#fc-yield'),'80 L');
-  assert.match(await label('#fc-start'),/1,600/);
+  assert.match(await label('#fc-start'),/4,300/);
   await cap('save6');
   const before=await read();
   await click('#fc-start');
   const booked=await read();
-  assert.equal(before.revenue-booked.revenue,1600);
+  assert.equal(before.revenue-booked.revenue,4300);
   assert.ok(booked.season.contract);
   assert.equal(booked.fleet.length,before.fleet.length);
   await wait('#plot-service:not([hidden])');
@@ -131,7 +131,7 @@ try {
   await cap('small6');
   await click('#fc-start');
   const again=await read();
-  assert.equal(again.revenue,booked.revenue-1600);
+  assert.equal(again.revenue,booked.revenue-4300);
   await wait('#plot-drop:not([hidden])');
   await click('#plot-drop');
   const refunded=await read();

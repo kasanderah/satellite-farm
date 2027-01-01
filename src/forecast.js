@@ -46,8 +46,8 @@ export async function avoidConflict(days, get, stale) {
 
 // 仅观察副本，按真实工单记下阶段边界。每隔一小段交回控制权，长计划可取消。
 export function* forecast(source, ids, offsets, cropId = 'lastika') {
-  const { farm, step, hire, wallet, pad } = source();
-  if (!farm.preview || !bookBatch(farm, ids, offsets, cropId, hire, wallet, pad)) throw new Error('单元已不可排种');
+  const { farm, step, hire, wallet, pad, inventory, recycle } = source();
+  if (!farm.preview || !bookBatch(farm, ids, offsets, cropId, hire, wallet, pad, inventory, recycle)) throw new Error('单元已不可排种');
   const draft = new Set(ids);
   // 空闲单元不参与派机，已有作物和作业必须保留，才能看见与旧计划的冲突。
   for (const [id, u] of farm.fields) {

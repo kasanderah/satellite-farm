@@ -27,6 +27,8 @@ import { makeColony } from './colony-art.js';
 import { installPlotPanel } from './plot-panel.js';
 import { supplyWatch, deliverSupply } from './_shared.js';
 import { supplyPanel, updateSupply } from './supply-panel.js';
+import { quoteInputs } from './inputs.js';
+import { returnRoute, returnPanel } from './return-panel.js';
 import { millPanel, updateMillPanel } from './mill-panel.js';
 import { SAVE_KEY, readFarmSave, validSeason } from './season.js';
 import { sessionClock } from './session-clock.js';
@@ -2940,7 +2942,7 @@ function paintContext() {
       return head + Object.values(PREP_RECIPES).map(recipe => `<button type="button" class="sub" data-recipe="${recipe.id}"${tipAttr(recipe.tip)}><b>${recipe.targetName}</b><small>${recipe.steps.length} 趟</small></button>`).join('');
     }
     if (it.id === 'plant' && open) {
-      return head + Object.values(PLANT_CROPS).map(crop => `<button type="button" class="sub" data-crop="${crop.id}"${tipAttr(crop.tip)}><b>${crop.name}</b></button>`).join('');
+      return head + Object.values(PLANT_CROPS).map(crop => `<button type="button" class="sub" data-crop="${crop.id}"${tipAttr(crop.tip)}><b>${crop.name}${materialPrice()}</b></button>`).join('');
     }
     return head;
   }).join('');
@@ -3099,13 +3101,18 @@ function readPlanFlags(root) {
 function planOpts() {
   return { cycle: planCycle, autoBuy: planBuy };
 }
+function materialPrice(n = 1) {
+  const { paid } = quoteInputs(n, stores);
+  return paid ? ' −' + fmt(paid) : ' · 用库存';
+}
 function planCropButtons(disabled) {
-  return Object.values(PLANT_CROPS).map(c => `<button type="button" class="sell" data-plan="${c.id}"${disabled ? ' disabled' : ''}>${c.name}</button>`).join('');
+  return Object.values(PLANT_CROPS).map(c => `<button type="button" class="sell" data-plan="${c.id}"${disabled ? ' disabled' : ''}>${c.name}${materialPrice(pickedFields.size)}</button>`).join('');
 }
 function planTicks() {
   return '<p class="note">先整地，清地的目标是一般田地。再选作物。播种做完才开始生长。这一季不扣种薯。</p>';
 }
 function plantWhy(reason) {
+  if (reason === 'funds') return '营收不够补购种薯和底肥';
   if (reason === 'machine') return '缺少可执行任务的机械';
   if (reason === 'ground') return '要先整地。清地的目标是一般田地。';
   if (reason === 'lock') return '这块田还在作业';
@@ -3168,7 +3175,7 @@ function paintSubbar() {
     syncTip();
     return;
   }
-  host.innerHTML = Object.values(PLANT_CROPS).map(crop => `<button type="button" data-crop="${crop.id}"${tipAttr(crop.tip)}><b>${crop.name}</b></button>`).join('');
+  host.innerHTML = Object.values(PLANT_CROPS).map(crop => `<button type="button" data-crop="${crop.id}"${tipAttr(crop.tip)}><b>${crop.name}${materialPrice()}</b></button>`).join('');
   syncTip();
 }
 function closeSubTool() {
@@ -3738,7 +3745,8 @@ function millSite() {
 }
 let storeStamp = '', storeNext = 0;
 function stockStamp(watch, offer) {
-  return [watch.state, offer.cycle, offer.filled, warehouse.length, economy.revenue, stores.peel, selected?.i, selected?.j].join('/');
+  return [watch.state, offer.cycle, offer.filled, warehouse.length, economy.revenue, stores.peel, stores.frass, stores.feed,
+    returnRoute(watch.mill)?.left, selected?.i, selected?.j].join('/');
 }
 function refreshStore(now) {
   if (now < storeNext) return;
@@ -3827,6 +3835,7 @@ function paintSheet() {
     const watch = millWatch();
     const site = millSite();
     el.insertAdjacentHTML('beforeend', millPanel(watch, warehouse, economy.revenue, stores.peel, site && fieldCode(site)));
+    $('mill-panel').insertAdjacentHTML('beforeend', returnPanel(returnRoute(watch.mill), secName));
     const offer = supplyWatch();
     $('mill-panel').insertAdjacentHTML('beforebegin', supplyPanel(offer));
     updateSupply($('supply'), offer);
@@ -4008,6 +4017,25 @@ $('sheet').addEventListener('click', e => {
     return;
   }
   if (e.target.id === 'mill-open') { pickedStack = 'lastika|L'; setMode('store'); return; }
+  if (e.target.id === 'loop-plot') {
+    setMode('look');
+    plotPanel.toggle(true);
+    return;
+  }
+  if (e.target.id === 'loop-transfer') {
+    const route = returnRoute(millWatch().mill);
+    if (!route || route.reason || (route.tank && !route.ready)) return;
+    const done = route.tank ? harvestCulture(route.tank.id) : startCulture(route.free.id, 'grub', route.site);
+    if (done.ok) {
+      toast(route.tank ? '蛴螬入仓 · 虫粪沙可用于下季底肥' : '薯皮已送至 ' + secName(route.site.bi, route.site.bj));
+      syncCultureArt();
+      placeTanks();
+      saveNow();
+    } else toast('请重新核对培养槽和库存');
+    paintSheet();
+    paintKpi();
+    return;
+  }
   if (e.target.id === 'mill-build') {
     const site = millSite();
     if (!site) return;
@@ -4752,6 +4780,12 @@ function updateDock() {
     $('season-stock').dataset.stack = stock.at(-1)?.crop || 'lastika';
     $('advice').textContent = (paused ? '已暂停 · ' : '') + desc.advice;
     $('season-run').hidden = !desc.canSchedule;
+    if (desc.canSchedule) {
+      const quote = quoteInputs(1, stores);
+      $('season-run').disabled = economy.revenue < quote.paid;
+      $('season-run').textContent = economy.revenue < quote.paid ? '还差 ' + fmt(quote.paid - economy.revenue) : '试种一季' + materialPrice();
+      $('season-run').title = '补购种薯 ' + quote.buySeed + ' 份、底肥 ' + quote.buyFert + ' 份，使用虫粪沙 ' + quote.frass + ' 份';
+    }
     $('season-rate').textContent = economy.timeScale >= 120 ? '全场 1×' : '全场 120×';
     $('season-stock').hidden = !stock.length;
     if (stock.length) $('season-stock').textContent = '入仓 ' + fmt(stock.reduce((n, s) => n + s.liters, 0)) + ' L ›';

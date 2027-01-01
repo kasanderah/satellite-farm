@@ -1,6 +1,7 @@
 import { PLANT_CROPS } from './framework-b.js';
 import { CONTRACT, contractDelta } from './contract.js';
-import { economy, supplyWatch } from './_shared.js';
+import { quoteInputs } from './inputs.js';
+import { economy, stores, supplyWatch } from './_shared.js';
 import { SUPPLY, supplyArrival } from './supply.js';
 import { activeContract, trialSource, fieldKey } from './b-bind.js';
 import { project, uniformDays, INTERVALS, dailyYield, bestPlan, meanGrade, avoidConflict } from './forecast.js';
@@ -15,11 +16,11 @@ export function openForecast(meshes, numbers, gap, speed, commit, clock, cropId 
   if (dialog.open || !meshes.length) return;
   const ids = meshes.map(fieldKey);
   clock();
-  const source = trialSource();
+  const plain = quoteInputs(ids.length, stores, false);
+  let source, extra, quote, shortfall;
+  let recycle = true;
   const fee = ids.length * CONTRACT.fee;
   const busy = activeContract();
-  const affordable = economy.revenue >= fee;
-  const extra = !busy && affordable ? trialSource(true) : null;
   let hire = false;
   const short = cropId === 'tuber';
   const offer = short ? supplyWatch() : null;
@@ -29,7 +30,7 @@ export function openForecast(meshes, numbers, gap, speed, commit, clock, cropId 
   bestButton.title = short ? '先选总产量最高的方案，再按每升平均品质挑选' : '先看本批入仓量，同产量选更早收拾完的一组';
   $('fc-care').textContent = short ? '入仓日' : '追肥';
   dialog.classList.toggle('short-season', short);
-  const own = new Map(), outsourced = new Map();
+  let own = new Map(), outsourced = new Map();
   let memo = own;
   let days = uniformDays(ids.length, gap);
   let result = null, revision = 0, timer;
@@ -61,15 +62,46 @@ export function openForecast(meshes, numbers, gap, speed, commit, clock, cropId 
     return { offsets, button };
   }) : [];
   const hireButton = $('fc-hire');
-  hireButton.disabled = !extra;
+  const reuse = $('fc-recycle');
+  const qty = n => String(+n.toFixed(3));
+  function prepare() {
+    quote = recycle ? quoteInputs(ids.length, stores) : plain;
+    // 余额不足仍可看收成。副本只补到刚够下单，余额为零，关闭推演即丢弃。
+    const clone = trialSource(false, recycle);
+    source = () => {
+      const trial = clone();
+      trial.wallet.revenue = Math.max(trial.wallet.revenue, quote.paid);
+      return trial;
+    };
+    extra = !busy && economy.revenue >= quote.paid + fee ? trialSource(true, recycle) : null;
+    if (!extra) hire = false;
+    hireButton.disabled = !extra;
+    const savings = plain.paid - quote.paid;
+    $('fc-seed').textContent = '种薯　库存 ' + qty(quote.seed) + ' ＋ 补 ' + qty(quote.buySeed);
+    $('fc-fert').textContent = '底肥　库存 ' + qty(quote.fertilizer) + ' ＋ 补 ' + qty(quote.buyFert);
+    $('fc-loop').textContent = quote.frass ? '虫粪沙 ' + qty(quote.frass) + ' → 抵肥 ' + qty(quote.cover) :
+      stores.frass ? '虫粪沙 ' + qty(stores.frass) + ' 份留库' : '虫粪沙 0 份';
+    $('fc-saving').textContent = quote.frass ? (savings ? '本批少付 ' + fmt(savings) : '本批省下库存肥料') :
+      stores.frass ? '本批全用商肥' : '收获蛴螬可抵底肥';
+    $('fc-bill').textContent = '补购 ' + fmt(quote.paid);
+    reuse.disabled = !stores.frass;
+    reuse.setAttribute('aria-pressed', String(recycle && !!stores.frass));
+    reuse.textContent = !stores.frass ? '暂无回料' : recycle ? '改为留库' : '用虫粪沙';
+    $('fc-inputs').classList.toggle('recycled', !!quote.frass);
+  }
+  prepare();
   function paintTeam() {
     $('fc-fleet').classList.toggle('booked', hire);
     hireButton.setAttribute('aria-pressed', String(hire));
-    hireButton.textContent = hire ? '改回自收' : busy ? '专机在途' : !affordable ? '余额不足' : '试算代收';
+    hireButton.textContent = hire ? '改回自收' : busy ? '专机在途' : !extra ? '余额不足' : '试算代收';
     $('fc-team').textContent = hire ? '自有机队 ＋ 跨区代收机' : '自有机队';
     $('fc-fee').textContent = busy ? '代收机' + busy.doing + ' · 上批还剩 ' + busy.remaining + ' 个单元' :
       CONTRACT.cells + ' 格宽专机 · ' + fmt(CONTRACT.fee) + ' × ' + ids.length + ' 单元 ＝ ' + fmt(fee);
-    apply.textContent = hire ? '签约并排种　−' + fmt(fee) : '按此方案排种';
+    const due = quote.paid + (hire ? fee : 0);
+    shortfall = Math.max(0, due - economy.revenue);
+    $('fc-balance').textContent = shortfall ? '仅推演 · 差 ' + fmt(shortfall) : '付后余 ' + fmt(economy.revenue - due);
+    $('fc-balance').classList.toggle('short', !!shortfall);
+    apply.textContent = shortfall ? '还差 ' + fmt(shortfall) : (hire ? '签约并排种' : '按此方案排种') + (due ? '　−' + fmt(due) : '');
     $('fc-change').textContent = extra ? '正在比较同期开工的两种机队…' : '';
     $('fc-net').textContent = '';
   }
@@ -210,7 +242,7 @@ export function openForecast(meshes, numbers, gap, speed, commit, clock, cropId 
     $('fc-delta').textContent = !base || base.incomplete || data.incomplete ? '' :
       (days.every(d => !d) ? '基准方案 · 同时开工' : '与并行相比　' + (delta >= 0 ? '+' : '−') + fmt(Math.abs(delta)) + ' L　' +
       (Math.abs(diff) < .05 ? '用时相同' : (diff >= 0 ? '+' : '−') + Math.abs(diff).toFixed(1) + ' 日'));
-    apply.disabled = !!data.incomplete;
+    apply.disabled = !!data.incomplete || !!shortfall;
     $('fc-rows').classList.remove('pending');
   }
   function updateHandles() {
@@ -297,6 +329,17 @@ export function openForecast(meshes, numbers, gap, speed, commit, clock, cropId 
   hireButton.onclick = () => {
     if (!extra) return;
     hire = !hire;
+    refresh();
+  };
+  reuse.onclick = () => {
+    if (!stores.frass) return;
+    recycle = !recycle;
+    own = new Map();
+    outsourced = new Map();
+    prepare();
+    refresh();
+  };
+  function refresh() {
     memo = hire ? outsourced : own;
     for (const option of options) {
       delete option.data;
@@ -308,12 +351,12 @@ export function openForecast(meshes, numbers, gap, speed, commit, clock, cropId 
     }
     if (multi) paintChoices();
     queue();
-  };
+  }
   avoid.onclick = () => queue(0,'avoid');
   apply.onclick = () => {
-    if (!result || result.incomplete) return;
+    if (!result || result.incomplete || shortfall) return;
     close();
-    commit(days.slice(), result.rows.map(row => row.liters), hire);
+    commit(days.slice(), result.rows.map(row => row.liters), hire, recycle);
   };
   queue();
 }

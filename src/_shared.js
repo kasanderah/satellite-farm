@@ -2,6 +2,7 @@
 //  环穗 (Ringsheaf) · v3.1 「环带殖民卫星」（轨道制图 × 冷静工业）
 //  _shared.js —— 色板 / 作物参数 / 农场布局 / 自动化模拟（纯数据与逻辑，不含渲染）
 // =====================================================================
+import { basalPlan } from './inputs.js';
 import { productById, recipeById, deviceById, shopRows, utilityCost, LOOP_OFFSETS } from './products.js';
 import { supplyOffer } from './supply.js';
 import { lines, millInput, millQuote, takeStock, validMillJob } from './mill.js';
@@ -2194,11 +2195,7 @@ function payUtility(utilities, block) {
   return { ok: true, cost };
 }
 export function fertPlan() {
-  const offset = LOOP_OFFSETS.frassToFert;
-  const need = FERT_PER_FIELD;
-  const use = Math.min(stores.frass, offset.frassPerFullOffset);
-  const cover = offset.frassPerFullOffset > 0 ? (use / offset.frassPerFullOffset) * offset.maxFraction : 0;
-  return { fromFert: need - cover, frass: use, cover, cap: offset.maxFraction };
+  return basalPlan(stores.frass);
 }
 export function cultureFeedPlan(speciesId) {
   if (speciesId !== 'grub') return { fromShop: 1, peel: 0, cover: 0, cap: 0, utility: 0 };
