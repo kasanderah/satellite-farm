@@ -26,10 +26,26 @@ export function shiftEvents(a,b) {
     const failed=result.outcome==='rot';
     const name=product(result.crop);
     // 直接进舱或随即投料的批次仍要入账，但不用为它单独停机。
+    const onboard=b.haul?.bins.find(l=>l.fieldId===field.id && !a.haul?.bins.some(old=>old.id===l.id));
+    if(!failed && onboard){
+      add('fields',field.plot+' '+name+' '+result.liters+' L · 停车侧卸');
+      continue;
+    }
     const left=b.stock[result.crop]||0;
     const free=left>(a.stock[result.crop]||0)+1e-8;
     const balance=!failed && free && left<result.liters ? ' · 余 '+Number(left.toFixed(2))+' L' : '';
     add('fields',field.plot+' '+name+(failed?' 失收':' 收获 '+result.liters+' L')+balance,failed||free);
+  }
+  const truck=b.haul, old=a.haul;
+  if(truck && old){
+    if(truck.ready && (!old.ready || truck.bins.length!==old.bins.length)){
+      add('fields','挂车 '+truck.bins.length+' / 2 厢 · '+truck.liters+' L 待发',true);
+    }
+    if(truck.trip && !old.trip)
+      add('warehouse',truck.trip.auto?'挂车等候到期 · 自动回仓':truck.trip.to==='hub'?'挂车发往中枢':'挂车发往仓库',false,truck.trip.start);
+    const bill=truck.last;
+    if(bill && bill!==old.last)
+      add('warehouse',bill.to==='hub'?'中枢签收 '+bill.liters+' L  +'+fmt(bill.pay):'挂车到仓 '+bill.liters+' L',true,bill.at);
   }
   const m=a.mill, n=b.mill;
   if (m.state==='build' && n.state!=='none' && n.state!=='build')
@@ -95,6 +111,7 @@ export function restoreLedger(data) {
 // 只截短正常模拟步，不跳改日期。在成熟、完工、换单和开航边界前切分。
 export function shiftSeconds(s,until) {
   const times=[until,s.ship.due,s.offer.next];
+  if(s.haul?.due!=null)times.push(s.haul.due);
   if(s.fresh?.run)times.push(s.fresh.due);
   if(s.fresh?.ready)times.push(s.fresh.closes-1,s.fresh.closes);
   if(s.ship.chosen && !s.ship.ready) times.push(s.ship.due-1);

@@ -751,6 +751,34 @@ body.pb-scene #pb-scene{display:block}
 #sh-cash{color:#edb781}
 #shift #sh-close{font-size:19px;width:30px;height:30px;border:0}
 #sh-body{padding:16px 20px;display:grid;grid-template-columns:1.31fr 1fr;gap:18px}
+#shift [hidden]{display:none!important}
+#shift .ht-tabs{display:flex;gap:3px}
+#shift .ht-tabs button,#shift #ht-filters button{font-size:13px;padding:7px 10px;color:#b3c5c7;border-color:#394f57}
+#shift .ht-tabs [aria-pressed=true],#shift #ht-filters [aria-pressed=true]{color:#acf0dc;background:#203c3c;border-color:#629d93}
+#shift .ht-tabs #sh-truck.loaded{color:#ffc486;border-color:#bd8754;background:#3a3129}
+#sh-haul{padding:14px;background:#15232b;border:1px solid #3d545d;min-width:0}
+#shift #sh-haul h3{font-size:15px;color:#c6e7e0}
+#shift #ht-time,#ht-receipt,#ht-diff{color:#91deca}
+#ht-art svg{display:block;width:100%;max-height:173px}
+#sh-haul p{font-size:13px;line-height:1.65;margin:9px 0;color:#b3c5c7}
+#ht-filters,.ht-row{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.ht-row{justify-content:space-between;font-size:13px;line-height:1.5}
+#shift #ht-filters button{padding:6px 8px}
+#sh-haul button{font-size:13px;padding:10px}
+#sh-haul button:disabled{opacity:.62}
+#ht-alt{border-left:2px solid #8cd8c6;padding:6px 10px;background:#1b3337;color:#ace2d7;font-size:13px;line-height:1.55}
+#shift #ht-actions:not(.favor-store) #ht-hub:enabled,#shift #ht-actions.favor-store #ht-store:enabled,#shift #ht-assign:enabled{color:#142a28;background:#99ddcc;border-color:#99ddcc;font-weight:600}
+#shift #ht-actions:not(.favor-store) #ht-hub:enabled:hover,#shift #ht-actions.favor-store #ht-store:enabled:hover,#shift #ht-assign:hover:enabled{background:#c7fff3}
+#sh-haul .low{color:#f7b67d}
+#ht-bottom{border-top:1px solid #3d545d;padding-top:10px;margin-top:10px;display:flex;align-items:center;gap:10px}
+#ht-bottom button{margin-left:auto;white-space:nowrap}
+#ht-receipt{font-size:13px;line-height:1.6}
+#ht-bins{margin:10px 0;display:flex;flex-wrap:wrap;gap:6px}
+#ht-bins span{flex:1 1 auto;background:#1f323c;padding:8px 10px;font-size:13px}
+#ht-actions{display:grid;grid-template-columns:1fr 1.36fr;gap:8px;margin-top:10px}
+#shift #ht-base{font-size:12px;color:#adc1c3}
+@media(max-width:1000px){#shift header{gap:6px}#shift #sh-cash{display:none}#shift .ht-tabs button{padding:6px}}
+@media(max-width:590px){#sh-haul{padding:9px}#ht-actions{grid-template-columns:1fr}#shift header{flex-wrap:wrap}#sh-flag{display:none}}
 #sh-stations{display:grid;gap:7px;grid-template-rows:repeat(5,1fr)}
 #sh-stations button{display:grid;align-items:center;grid-template-columns:24% 1fr auto 10px;gap:10px;text-align:left;border-color:#354950;background:#1b2932;padding:6px 12px 6px 4px;min-height:76px}
 #sh-stations button.attention{border-color:#ac7a51;background:linear-gradient(90deg,#302b29,#212b30)}
@@ -814,10 +842,26 @@ body.pb-scene #pb-scene{display:block}
   <span>值班台<em>T</em><small id="sh-brief">全站日程</small></span>
 </button>
 <dialog id="shift" aria-labelledby="sh-title">
-  <header><h2 id="sh-title">生产值班台</h2><small>RINGSHEAF　/　交班</small>
+  <header><h2 id="sh-title">生产值班台</h2><div class="ht-tabs"><button type="button" id="sh-home" aria-controls="sh-stations">站内作业</button><button type="button" id="sh-truck" aria-controls="sh-haul">田边挂车</button></div>
     <span id="sh-date"></span><span id="sh-flag"></span><span id="sh-cash"></span>
     <button type="button" aria-label="关闭值班台" id="sh-close">×</button></header>
   <div id="sh-body"><div id="sh-stations"></div>
+    <section id="sh-haul" hidden>
+      <h3><span id="ht-title"></span><small id="ht-time"></small></h3>
+      <div id="ht-art"></div>
+      <div id="ht-empty">
+        <p>选择要接的作物。下一批收成先装车，暂不入仓。每厢只装一块田。</p>
+        <div id="ht-filters"></div>
+        <p>停车侧卸需 0.25 日。装好后可送仓、卖给中枢或等第二批。首批采收满 8 日自动回仓。忙时其他收成照常入仓。</p>
+        <div id="ht-bottom"><span id="ht-receipt"></span><button id="ht-assign" type="button"></button></div>
+      </div>
+      <div id="ht-order" hidden>
+        <div id="ht-bins"><span id="ht-bin0"></span><span id="ht-bin1"></span></div>
+        <div class="ht-row"><span id="ht-base"></span><span id="ht-diff"></span></div>
+        <div id="ht-actions"><button id="ht-store" type="button"></button><button id="ht-hub" type="button"></button></div>
+        <p id="ht-note"></p><div id="ht-alt" hidden></div>
+      </div>
+    </section>
     <div id="sh-watch">
       <section><h3>定时作业<small>未来 72 日</small></h3><div id="sh-chart"></div>
         <div id="sh-key"><i>●</i> 自动　<b>●</b> 手动或待备　<i>◇</i> 补给换单　·　田间按实收记录</div>
@@ -930,15 +974,15 @@ body.pb-scene #pb-scene{display:block}
     <div id="fc-tally" title="相同开工日，只计本批原料直售价差和代收费，不含补给、加工和后续轮作"><small id="fc-change"></small><span id="fc-net"></span></div>
     <button id="fc-hire" type="button" aria-pressed="false">试算代收</button>
   </section>
-  <div class="fc-tools"><span id="fc-label"></span><small id="fc-compare"></small><button id="fc-best" title="选本批预计入仓量最高的方案，同产量时选更早收拾完的一组">选总量最高</button><button id="fc-efficient" title="预计入仓量除以本批从现在到收拾完的世界日数">选日均最高</button></div>
+  <div class="fc-tools"><span id="fc-label"></span><small id="fc-compare"></small><button id="fc-best" title="选本批预计收获量最高的方案，同产量时选更早收拾完的一组">选总量最高</button><button id="fc-efficient" title="预计收获量除以本批从现在到收拾完的世界日数">选日均最高</button></div>
   <div id="fc-choices" role="group" aria-label="按开工间隔对比总量和日均，青色为养护增产"></div>
-  <div class="fc-stats"><div><small>本批预计入仓</small><b id="fc-yield"></b></div><div><small>本批日均</small><b id="fc-daily"></b></div><div><small>全部收拾完</small><b id="fc-time"></b></div><div><small id="fc-rate"></small><b id="fc-wall"></b></div><span id="fc-delta"></span></div>
+  <div class="fc-stats"><div><small>本批预计收获</small><b id="fc-yield"></b></div><div><small>本批日均</small><b id="fc-daily"></b></div><div><small>全部收拾完</small><b id="fc-time"></b></div><div><small id="fc-rate"></small><b id="fc-wall"></b></div><span id="fc-delta"></span></div>
   <div class="fc-key"><i class="fc-ground">整地至播完</i><i class="fc-grow">生长</i><i class="fc-window">收割窗口</i><i class="fc-cut">收割</i><i class="fc-finish">收拾</i><span>拖动白色标记调整开工日</span></div>
   <div class="fc-axis"><div>单元</div><div id="fc-axis"></div><span>开工</span><span id="fc-care">追肥</span><span id="fc-quality">品质</span><span>收成</span></div>
   <div id="fc-rows"></div>
   <div id="fc-status" role="status"></div>
   <div class="fc-copy" id="fc-explain"></div>
-  <footer><span class="fc-copy">推演时暂停 · 未开工可退料退款 · 不含追肥</span><button id="fc-avoid" title="整批顺延最多 5 日，旧订单不动" hidden>试排避让</button><button id="fc-back">返回田间图</button><button id="fc-start" disabled>按此方案排种</button></footer>
+  <footer><span class="fc-copy">未开工可退料退款 · 不含追肥及挂车运输</span><button id="fc-avoid" title="整批顺延最多 5 日，旧订单不动" hidden>试排避让</button><button id="fc-back">返回田间图</button><button id="fc-start" disabled>按此方案排种</button></footer>
 </dialog>
 <div id="app"></div>
 <div id="labels"></div>

@@ -2,6 +2,13 @@
 
 环穗 (Ringsheaf) is a browser farm on the inner surface of a colony ring. This slice is one person's plot on the test satellite 农神VIII: about 3.9 km along the ring by the full width of the band. 农神VIII is the satellite, not the title of the game. The rest of the ring is a frozen neighbor backdrop, so the curl, the walls, and the parent planet still read the way the v3.1 art sample does. Nothing here is multiplayer. Your farm is one JSON document that can later be saved or handed over as a neighbor snapshot.
 
+## 平行版 v6.52-gpt.16 · 田边挂车
+
+- 按 T，打开「田边挂车」。可派一趟空车接任意或指定作物，车上每厢限一块田的整批收获。首批采后 8 日未发车自动回仓。没有派车、挂车忙或第二批来不及卸完时，仍按普通收运入仓。
+- 收获、停车侧卸、签收分开记录。侧卸占 0.25 日，送仓占 0.5 日，中枢整车出售占 2 日。仅签收后入仓或结款。仓内联供和预约加工沿用原顺序，甘蓝保鲜仍从采收时算。田间推演不包含挂车时间，车辆和路线在值班台以示意图呈现，未加入实体道路和收割机联动。
+- 试玩可在 G 给 05 和 06 并行排短季薯，T 派车接薯，快进到第一厢装好。试比较先送仓交补给和等第二批拼车后卖给中枢的回款。补给报价只按当前库存估算，需到仓后手动交付。
+- 本版使用 v15 存档键，兼容同源 v14 至 v1。新增 test/haul.test.mjs 和 node tools/haul-check.mjs，覆盖同档分流、保鲜、超时、签收与读档。
+
 ## 平行版 v6.51-gpt.15 · 跨层领料与收后接班
 
 - B 切换到领料单，每槽可排一张，选择仓库豆粕或库存饲料。空槽能提前留分区等料，忙槽能在收获后原地接下一批。按实有薯皮抵料，指定来源和水电齐全才开槽。同一时刻按槽号先后核算。只执行一批，机械臂不随单续约。

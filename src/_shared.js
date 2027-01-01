@@ -8,6 +8,7 @@ import { basalPlan } from './inputs.js';
 import { productById, recipeById, deviceById, shopRows, utilityCost, LOOP_OFFSETS } from './products.js';
 import { emptyFreight, validFreight, freightBoard, bookFreight, unloadFreight, advanceFreight } from './freight.js';
 import { emptyFresh, validFresh, freshBoard, consignFresh, settleFresh, FRESH } from './fresh.js';
+import { returnSupply, emptyHaul, haulBoard, assignHaul, catchHarvest, sendHaul, settleHaul, validHaul } from './haul.js';
 import { supplyOffer } from './supply.js';
 import { grainBalance, feedLine, lines, plannedLine, millInput, millQuote, takeStock, validMillJob, pressLine, selectStock, mealStock } from './mill.js';
 import { SAVE_VERSION } from './save-contract.js';
@@ -303,6 +304,24 @@ export let simTime = 0;
 export let worldDay = 0;
 let suppliedCycle = -1;
 let fresh=emptyFresh();
+let haul=emptyHaul();
+export const haulWatch=()=>haulBoard(haul,worldDay);
+export const haulSupply=b=>returnSupply(b,worldDay,warehouse,suppliedCycle);
+export const requestHaul=filter=>assignHaul(haul,filter);
+export const dispatchHaul=to=>sendHaul(haul,to,worldDay);
+function checkHaul(){
+  const result=settleHaul(haul,worldDay);
+  if(!result)return;
+  const {receipt:r,unload}=result;
+  if(r.to==='hub'){
+    economy.revenue+=r.pay;
+    log.push({type:'sale',name:'中枢收货 · 挂车',crop:'haul',pay:r.pay,t:r.at});
+  }
+  for(const lot of unload){
+    warehouse.push(lot);
+    log.push({type:'store',name:lot.name+' · 挂车到仓',crop:lot.crop,pay:0,listPrice:lot.listPrice,i:lot.i,j:lot.j,t:r.at});
+  }
+}
 export function freshWatch(){return freshBoard(fresh,warehouse,worldDay);}
 function checkFresh(){
   const sale=settleFresh(fresh,worldDay);
@@ -1894,6 +1913,7 @@ function storeFrameworkHarvest(spec) {
     fieldId: spec.fieldId || null,
     i, j, t: worldDay,
   };
+  if(catchHarvest(haul,lot))return lot;
   warehouse.push(lot);
   log.push({ type: 'store', pay: 0, listPrice: lot.listPrice, crop: lot.crop, name: lot.name, i, j, t: worldDay });
   checkFreight();
@@ -2604,6 +2624,7 @@ export function resetGame() {
   worldDay = 0;
   suppliedCycle = -1;
   fresh=emptyFresh();
+  haul=emptyHaul();
   freight = emptyFreight();
   simTime = 0;
   setTimeScale(1);
@@ -2874,7 +2895,7 @@ export function exportSnapshot() {
     plotId: PLOT.id,
     simTime: worldDay,
     worldDay, suppliedCycle, freight: structuredClone(freight),
-    fresh:structuredClone(fresh),
+    fresh:structuredClone(fresh), haul:structuredClone(haul),
     revenue: economy.revenue,
     modulus: MODULUS_ID,
     land: exportLand(),
@@ -2986,6 +3007,7 @@ export function applySnapshot(data) {
       data.tanks.length!==tanks.length || data.tanks.some((t,i)=>t?.id!==i))) return false;
   if (data.freight !== undefined && !validFreight(data.freight, data.warehouse || [])) return false;
   if (data.fresh !== undefined && !validFresh(data.fresh)) return false;
+  if (data.haul !== undefined && !validHaul(data.haul,data)) return false;
   if (data.suppliedCycle != null && (!Number.isSafeInteger(data.suppliedCycle) || data.suppliedCycle < -1)) return false;
   if ((data.devices || []).some(d => d.kind === 'mill' && (!validMillJob(d.job) || (d.next != null && !plannedLine(d.next))))) return false;
   loadLand(data.land);
@@ -3087,6 +3109,8 @@ export function applySnapshot(data) {
   suppliedCycle = data.suppliedCycle ?? -1;
   freight = structuredClone(data.freight ?? emptyFreight());
   fresh=structuredClone(data.fresh ?? emptyFresh());
+  haul=structuredClone(data.haul ?? emptyHaul());
+  for(const l of haul.bins)nextLot=Math.max(nextLot,l.id+1);
   for(const lot of [fresh.run,fresh.last]) if(lot)nextLot=Math.max(nextLot,lot.id+1);
   for (const l of freight.order?.cargo || []) nextLot = Math.max(nextLot, l.id + 1);
   simTime = worldDay;
@@ -3130,6 +3154,15 @@ export function step(dt, t, scale = 1) {
   const start = worldDay;
   // 在值守槽成熟时分段，以免同一步内跨过开航日，错过提前完工的两种货。
   if(total>0)settleRequests();
+  // 先在挂车交割时刻截断，入仓后的联供与预约开机仍走正常结算顺序。
+  if(total>0 && haul.bins.length){
+    const left=(haulWatch().due-start)*DAY_SECONDS;
+    if(left>1e-6 && left<total-1e-6){
+      step(left/sc,t,sc);
+      step((total-left)/sc,t,sc);
+      return;
+    }
+  }
   const due=watchEnd();
   if (due!=null && total>0) {
     const left=(due-start)*DAY_SECONDS;
@@ -3176,6 +3209,7 @@ export function step(dt, t, scale = 1) {
   settleDevices();
   collectDuty();
   checkFresh();
+  checkHaul();
   stepHaulers(dt);
   stepDrones(t);
   if (afterStepHook && total > 0) afterStepHook(total);

@@ -43,13 +43,13 @@ export function openForecast(meshes, numbers, gap, speed, commit, clock, cropId 
   const goal = greens?'fresh':short ? 'grade' : 'total';
   const bestButton = $('fc-best');
   bestButton.textContent = short ? '保产选优质' : '选总量最高';
-  bestButton.title = short ? '先选总产量最高的方案，再按每升平均品质挑选' : '先看本批入仓量，同产量选更早收拾完的一组';
+  bestButton.title = short ? '先选总产量最高的方案，再按每升平均品质挑选' : '先看本批实收量，同产量选更早收拾完的一组';
   if(greens){
     bestButton.textContent='保产多上柜';
     bestButton.title='先保本批总量，再选鲜菜柜加价最多的排期。仍须手动上柜';
   }
   $('fc-quality').textContent = greens?'上柜日':soy?'榨油':barley ? '制料' : '品质';
-  $('fc-care').textContent = short || barley || greens || soy ? '入仓日' : '追肥';
+  $('fc-care').textContent = short || barley || greens || soy ? '收获日' : '追肥';
   dialog.classList.toggle('short-season', short);
   let own = new Map(), outsourced = new Map();
   let memo = own;
@@ -142,7 +142,7 @@ export function openForecast(meshes, numbers, gap, speed, commit, clock, cropId 
     const speed = !diff || Math.abs(diff.days) < .05 ? '用时相同' :
       (diff.days < 0 ? '早 ' : '晚 ') + Math.abs(diff.days).toFixed(1) + ' 日收拾完';
     $('fc-change').textContent = !diff ? '有方案未完成，无法比较' :
-      '同排期 · ' + (diff.liters ? '代收 ' + number(diff.liters) + ' L' : '入仓量相同') + ' · ' + speed;
+      '同排期 · ' + (diff.liters ? '代收 ' + number(diff.liters) + ' L' : '实收量相同') + ' · ' + speed;
     $('fc-net').classList.toggle('cost', !!diff && diff.money < 0);
     $('fc-net').textContent = !diff ? '' : '代收对比自收 · 直售扣费差额 ' + number(diff.money);
   }
@@ -238,7 +238,7 @@ export function openForecast(meshes, numbers, gap, speed, commit, clock, cropId 
       care.textContent = short || barley || greens || soy ? (r.result === 'stored' ? '+' + r.stored.toFixed(1) : '—') : Number.isFinite(r.topdress) ? Math.round(r.topdress * 100) + '%' : '—';
       row.querySelector('.fc-grade').textContent = soy ? pressBatches(r.liters)+' 批' : barley ? feedBatches(r.liters) + ' 批' : Number.isFinite(r.quality) ? r.quality.toFixed(2) : '—';
       if(greens)row.querySelector('.fc-grade').textContent=counter.placements.has(r)?'+'+counter.placements.get(r).toFixed(1):r.result==='stored'?'直售':'—';
-      care.title = short || barley || greens || soy ? '预计入仓的世界日，从现在算起' : r.result === 'stored' ? '基础 ' + fmt(r.baseLiters) + ' L · 养护增产 ' + fmt(r.liters - r.baseLiters) + ' L' : '';
+      care.title = short || barley || greens || soy ? '预计收获日，从现在算起。挂车绕行另计' : r.result === 'stored' ? '基础 ' + fmt(r.baseLiters) + ' L · 养护增产 ' + fmt(r.liters - r.baseLiters) + ' L' : '';
       row.querySelector('strong').textContent = r.result === 'rot' ? '失收' : r.result === 'pending' ? '未完' : fmt(r.liters) + ' L';
       row.title = r.open == null ? '尚未进入生长期' :
         '收割窗口 +' + r.open.toFixed(1) + ' 至 +' + r.close.toFixed(1) + ' 日' +

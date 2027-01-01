@@ -3,6 +3,8 @@ import { shiftFields } from './b-bind.js';
 import { shiftEvents, runShift, slotName, stations, restoreLedger } from './shift.js';
 import { productById, recipeById, utilityCost } from './products.js';
 import { stationArt, timeChart } from './shift-art.js';
+import { haulWatch, requestHaul, dispatchHaul } from './_shared.js';
+import { installHaul } from './haul-panel.js';
 import { freshWatch } from './_shared.js';
 import { requestText } from './requisitions.js';
 
@@ -28,7 +30,7 @@ function read() {
   const stock={};
   for(const l of warehouse) stock[l.crop]=(stock[l.crop]||0)+l.liters;
   const issues=tanks.filter(t=>t.request).map(t=>({slot:t.id,...t.request,waiting:!t.species}));
-  return {day:worldDay,fields:shiftFields(),stock,slots,issues,duty:cultureDuty().slot,
+  return {day:worldDay,haul:haulWatch(),fields:shiftFields(),stock,slots,issues,duty:cultureDuty().slot,
     mill:{state:mill.state,readyAt:plant?.readyAt,job:plant?.job,next:plant?.next,left:mill.left},
     ship:freightWatch(),offer:supplyWatch(),fresh:freshWatch()};
 }
@@ -62,8 +64,9 @@ function describe(s) {
     [warehouse.length,supply&&f.ready?'鲜薯可交 · '+cabinet:supply?'鲜薯补给可交付  +'+fmt(offer.price):cabinet||'在仓 '+warehouse.length+' 批 · 鲜薯补给'+(offer.filled?'已交':'缺 '+Math.ceil(offer.input.missing)+' L'),f.ready?'去上柜':supply?'去交付':'查库存',supply||f.ready],
     [cargo?cargo.items.filter(i=>i.missing<1e-8).length*2:0,cargo?cargo.name+' · '+(ship.ready?'已装齐':'缺'+missing):'一舱两选 · 第 '+ship.due+' 日开航',cargo?'剩 '+days(ship.remaining):'选货单',!!late],
   ];
-  const alert=late?'联供缺货':task?slotName(task.slot)+'待收':f.ready?'甘蓝可上柜':supply?'鲜薯可交':null;
+  const alert=late?'联供缺货':s.haul.ready?'挂车待发':task?slotName(task.slot)+'待收':f.ready?'甘蓝可上柜':supply?'鲜薯可交':null;
   const soonest=[
+    s.haul.due!=null?[s.haul.due-s.day,'挂车交接']:null,
     m.job||m.state==='build'?[m.left,m.job?'车间完工':'建厂完成']:null,
     c?[c.end-s.day,slotName(c.slot)+'成熟']:null,
     f.run?[f.left,'鲜柜结款']:null,
@@ -75,6 +78,15 @@ function describe(s) {
 export function installShift({clock,step,hold,go,save,refresh,history}) {
   const panel=$('shift'), toggle=$('shift-toggle');
   let ledger=restoreLedger(history), state=read(), run=null, paintAt=0, report='', target;
+  const trailer=installHaul((op,arg)=>{
+    if(run)return;
+    const ok=op==='assign'?requestHaul(arg):dispatchHaul(arg);
+    if(!ok)return;
+    report=op==='assign'?(arg?'挂车已派出 · 等待下一批收获':'已撤回空车'):
+      arg==='store'?'正在送仓 · 抵达后才能领用':'正在送往中枢 · 签收后结款';
+    paint();
+    save();
+  });
   const buttons=stations.map((id,i)=>{
     const button=document.createElement('button');
     button.type='button';
@@ -124,6 +136,7 @@ export function installShift({clock,step,hold,go,save,refresh,history}) {
       b.querySelector('small').textContent=sub;
       b.querySelector('em').textContent=tag;
     });
+    trailer.paint(state.haul,state.day,!!run);
     $('sh-chart').innerHTML=timeChart(state);
     const list=$('sh-list');
     list.replaceChildren();
@@ -181,6 +194,7 @@ export function installShift({clock,step,hold,go,save,refresh,history}) {
     if(document.querySelector('dialog[open]'))return;
     clock();
     report='';
+    trailer.show(haulWatch().ready);
     panel.showModal();
     paint();
     $('sh-list').scrollTop=0;

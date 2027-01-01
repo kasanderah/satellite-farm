@@ -836,7 +836,7 @@ export function dockOf(f) {
   } else if (sim.plant?.clock) {
     const left = (sim.plant.need - sim.plant.grow) * DAY_SECONDS;
     desc.advice = desc.stageName + ' · 本阶段' + formatWallEta(Math.max(0, left));
-  } else if (sim.plant?.stored) desc.advice = '已收获入仓 · 等待收拾';
+  } else if (sim.plant?.stored) desc.advice = '已收获 · 等待收拾';
   else if (sim.plant) desc.advice = desc.stat;
   else desc.advice = sim.ground === 'raw' ? '试种一季会自动整地、播种拉斯提卡' : '田面就绪 · 可直接种下一季';
   if (pending || order || truss) {
