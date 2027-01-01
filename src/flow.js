@@ -16,7 +16,7 @@ function utilLine(utilities, stub) {
 
 function chipHtml(c, role) {
   const price = role === 'out' && c.sellPrice != null
-    ? `牌价 ${money(c.sellPrice)}`
+    ? `${c.id === 'ration' ? '基础牌价' : '牌价'} ${money(c.sellPrice)}`
     : role === 'in' && c.buyPrice != null
       ? `买价 ${money(c.buyPrice)}`
       : (c.tag || '');

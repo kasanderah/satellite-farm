@@ -2,6 +2,18 @@
 
 环穗 (Ringsheaf) is a browser farm on the inner surface of a colony ring. This slice is one person's plot on the test satellite 农神VIII: about 3.9 km along the ring by the full width of the band. 农神VIII is the satellite, not the title of the game. The rest of the ring is a frozen neighbor backdrop, so the curl, the walls, and the parent planet still read the way the v3.1 art sample does. Nothing here is multiplayer. Your farm is one JSON document that can later be saved or handed over as a neighbor snapshot.
 
+## 平行版 v6.40-gpt.4 · 从田间到加工厂
+
+Windows 完整解压，双击 Start-Ringsheaf.cmd，保留黑色窗口。按 G 打开田间图，选本行 → 480× → 排种推演。六个间隔自动比较。可按本批总量或本批日均选方案，也可手调。日均按从当前时刻到收拾完的世界日数计算，不包含加工。追肥按实际完成度增产，培土提高品质。上季收成可以核对推演和入仓量。
+
+开局四格、默认机队、没有其他任务时，隔 2 日预计 453 L，约 38.9 日收拾完。隔 15 日预计 542 L，约 71.5 日收拾完。v6.39 曾把一部分行进时间重复用于转弯，预约也可能提前一个时间步。现在按转弯、预约、待机、桁架交接分段推进，推演与实际共享这些边界。玩家插单、施工和调参仍会改变结果。
+
+收获后点仓库。可以在所选自有田下方建一座培育层加工厂，沿用已建的厂。两种工艺共用产能，每批按入仓顺序取拉斯提卡 100 L，开工扣一次水电。制粉需 2 日，产 24 kg 精制薯粉和 4 份薯皮。薯皮抵另一地块蛴螬至多四成饲料。冻干需 5 日，产 20 盒远航口粮，按加权品质加价。差价按成品牌价减该批原料直售价和水电计算，未计厂房、等待或副产物价值。牌价和配方均为试玩参数。
+
+存档独立写入 ringsheaf.gpt.parallel.farm.v3。同浏览器同地址首次尝试从 v2 或 v1 读取，保留原档。不支持关页离线生产。在途加工、机队和作业随档恢复，不要在多个标签同时经营。
+
+运行 npm test、npm run build。node tools/timing-check.mjs 覆盖 120 种计时组合。用本机 Chrome 运行 tools 下的 forecast-check、mill-check、plot-check、season-check 四个 .mjs 脚本，可传本地游戏地址。完整历史测试另有 18 项旧模拟失败。
+
 ## 平行版 v6.39-gpt.3 · 排种推演
 
 按 G，选本行，打开排种推演。白色标记可拖动或用方向键逐日调整。可以比较同时开工和间隔 2、5、10、12、15 个世界日这六组候选，同产量时优先较早收拾完的方案。仅按本批产量比较，不代表净收益或全农场最优。也可按自己改过的日期下单。完成后在「上季收成」点单元核对实际与预计数量。

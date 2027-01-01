@@ -3,6 +3,7 @@
 //  _shared.js —— 色板 / 作物参数 / 农场布局 / 自动化模拟（纯数据与逻辑，不含渲染）
 // =====================================================================
 import { productById, recipeById, deviceById, shopRows, utilityCost, LOOP_OFFSETS } from './products.js';
+import { lines, millInput, millQuote, takeMillInput, validMillJob } from './mill.js';
 import { SAVE_VERSION } from './save-contract.js';
 import { fieldShader, PLANT_CROPS, setHarvestSink } from './framework-b.js';
 import { WORLD_MIN_PER_REAL_MIN, DAY_SECONDS } from './world-clock.js';
@@ -143,7 +144,7 @@ export const HUB_SITES = (() => {
 export function quote(crop) {
   const c = CROPS[crop];
   // 平行版试行牌价，按标准一季计价。拉斯提卡由新种植系统管理。
-  if (c?.id === 'lastika') return 12000;
+  if (c?.id === 'lastika') return productById(c.id).sellPrice;
   if (!c?.plantable) return 0;
   const listed = productById(c.id)?.sellPrice;
   if (listed != null) return listed;
@@ -1818,7 +1819,7 @@ function storeHarvest(f) {
   f.harvested = true;
 }
 // 框架 B 硬收获。批次和 storeHarvest 同一形：crop / name / liters / listPrice / quality，外加 grade 供仓库格显示品质。
-// 牌价沿用 quote：拉斯提卡不可种、目录无卖价，quote 为 0，牌价就是 0。追肥把升数（以及将来的牌价）按产量倍数放大，培土只进 quality。
+// 原料牌价按标准一季折算。培土提高品质，影响远航口粮的加工溢价。
 function storeFrameworkHarvest(spec) {
   const liters = Math.max(0, Math.round(+spec?.liters || 0));
   if (!(liters > 0) || !spec?.crop) return null;
@@ -2226,11 +2227,24 @@ export function removeMill() {
   const mill = devices.splice(i, 1)[0];
   return { ok: true, mill };
 }
-export function orderProcess() {
+export function orderProcess(recipeId = 'starch-mill') {
   const watch = millWatch();
   if (watch.state === 'none') return { ok: false, reason: 'none' };
   if (watch.state === 'build') return { ok: false, reason: 'building', left: watch.left };
   if (watch.state === 'job') return { ok: false, reason: 'busy' };
+  if (recipeId !== 'starch-mill') {
+    const line = lines.find(r => r.id === recipeId);
+    if (!line) return { ok: false, reason: 'recipe' };
+    const input = millInput(warehouse);
+    if (input.missing) return { ok: false, reason: 'lastika', missing: input.missing };
+    const quote = millQuote(line, input);
+    const util = payUtility(line.utilities, true);
+    if (!util.ok) return util;
+    takeMillInput(warehouse, input);
+    watch.mill.job = { startedAt: worldDay, doneAt: worldDay + line.timeDays,
+      recipe: recipeId, quality: input.quality, price: quote.price };
+    return { ok: true, doneAt: watch.mill.job.doneAt, cost: util.cost };
+  }
   const recipe = watch.recipe;
   const need = recipe.inputs.find(i => i.id === 'potato').qty;
   const have = potatoLiters();
@@ -2242,20 +2256,19 @@ export function orderProcess() {
   return { ok: true, doneAt: watch.mill.job.doneAt, cost: util.cost };
 }
 function settleDevices() {
-  const recipe = recipeById('starch-mill');
-  const starch = productById('starch');
-  const peelOut = recipe.outputs.find(o => o.id === 'peel');
-  const starchOut = recipe.outputs.find(o => o.id === 'starch');
   for (const mill of devices) {
     if (mill.kind !== 'mill' || !mill.job || worldDay + 1e-9 < mill.job.doneAt) continue;
+    const recipe = recipeById(mill.job.recipe || 'starch-mill');
+    const [out, peel] = recipe.outputs;
+    const product = productById(out.id);
     const lot = {
-      id: nextLot++, crop: 'starch', name: starch.nameZh, kind: 'starch',
-      liters: starchOut.qty, unit: starchOut.unit || starch.unit,
-      listPrice: starch.sellPrice, i: null, j: null, t: worldDay,
+      id: nextLot++, crop: out.id, name: product.nameZh, kind: out.id,
+      liters: out.qty, unit: out.unit || product.unit,
+      listPrice: mill.job.price ?? product.sellPrice, i: null, j: null, t: worldDay,
     };
     warehouse.push(lot);
-    stores.peel += peelOut.qty;
-    log.push({ type: 'store', pay: 0, listPrice: lot.listPrice, crop: 'starch', name: lot.name, i: null, j: null, t: worldDay });
+    if (peel?.id === 'peel') stores.peel += peel.qty;
+    log.push({ type: 'store', pay: 0, listPrice: lot.listPrice, crop: lot.crop, name: lot.name, i: null, j: null, t: worldDay });
     mill.job = null;
   }
 }
@@ -2681,7 +2694,7 @@ export function exportSnapshot() {
     devices: devices.map(d => ({
       id: d.id, kind: d.kind, name: d.name, x: +d.x.toFixed(2), z: +d.z.toFixed(2),
       bi: d.bi, bj: d.bj, fi: d.fi, fj: d.fj, startedAt: d.startedAt || 0, readyAt: d.readyAt || 0,
-      job: d.job ? { startedAt: d.job.startedAt, doneAt: d.job.doneAt, potato: d.job.potato } : null,
+      job: d.job ? { ...d.job } : null,
     })),
     tanks: tanks.map(t => ({
       id: t.id, species: t.species, startedAt: t.startedAt || 0, tended: !!t.tended,
@@ -2772,6 +2785,7 @@ export function applySnapshot(data) {
   if (!data || data.schema !== 2 || data.plotId !== PLOT.id || !Array.isArray(data.fields)) return false;
   // 没有模数或模数不是这一版：世界尺度对不上，拒绝读入，调用方清档。
   if (data.modulus !== MODULUS_ID) return false;
+  if ((data.devices || []).some(d => d.kind === 'mill' && !validMillJob(d.job))) return false;
   loadLand(data.land);
   loadWorks(data.works);
   loadTruss(data.trusses);
@@ -2848,7 +2862,7 @@ export function applySnapshot(data) {
       id: +d.id || nextDevice++, kind: 'mill', name: d.name || deviceById('mill').nameZh,
       x: +d.x || 0, z: +d.z || 0, bi: d.bi, bj: d.bj, fi: d.fi, fj: d.fj,
       startedAt: +d.startedAt || 0, readyAt: +d.readyAt || 0,
-      job: d.job ? { startedAt: +d.job.startedAt || 0, doneAt: +d.job.doneAt || 0, potato: +d.job.potato || 0 } : null,
+      job: d.job ? { ...d.job } : null,
     });
     nextDevice = Math.max(nextDevice, (+d.id || 0) + 1);
   }

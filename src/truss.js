@@ -147,8 +147,16 @@ export function claimJob(key, job) {
 
 export function tickTrusses(dt, fleet = rigs.values()) {
   const done = [];
-  const speed = TRUSS_SPEED * Math.max(0, dt);
   for (const rig of fleet) {
+    // 每台桁架只有一份移动距离。跨过出发、扫田、返回的分界时只用余量。
+    let remaining = TRUSS_SPEED * Math.max(0, dt);
+    const moveTo = target => {
+      const delta = target - rig.u;
+      const step = Math.min(Math.abs(delta), remaining);
+      remaining -= step;
+      pose(rig, rig.u + Math.sign(delta) * step);
+      return Math.abs(target - rig.u) < 1e-7;
+    };
     if (rig.phase === 'park' || (!rig.job && rig.phase !== 'return')) {
       rig.phase = 'park';
       rig.job = null;
@@ -159,14 +167,13 @@ export function tickTrusses(dt, fleet = rigs.values()) {
       const goal = rig.job.goalU;
       const end = goal + rig.job.len;
       if (rig.phase === 'go') {
-        if (rig.u < goal) pose(rig, Math.min(goal, rig.u + speed));
-        if (rig.u >= goal - 0.05) rig.phase = 'sweep';
+        if (moveTo(goal)) rig.phase = 'sweep';
       }
       if (rig.phase === 'sweep') {
-        pose(rig, Math.min(end, rig.u + speed));
+        const complete = moveTo(end);
         const span = Math.max(1, rig.job.len);
         rig.progress = Math.max(0, Math.min(1, (rig.u - goal) / span));
-        if (rig.u >= end - 0.05) {
+        if (complete) {
           done.push({ key: rig.key, fieldId: rig.job.fieldId, jobId: rig.job.jobId });
           rig.job = null;
           rig.phase = 'return';
@@ -175,8 +182,7 @@ export function tickTrusses(dt, fleet = rigs.values()) {
       }
     }
     if (rig.phase === 'return') {
-      if (rig.u > rig.parkU) pose(rig, Math.max(rig.parkU, rig.u - speed));
-      if (rig.u <= rig.parkU + 0.05) {
+      if (moveTo(rig.parkU)) {
         rig.phase = 'park';
         pose(rig, rig.parkU);
       }

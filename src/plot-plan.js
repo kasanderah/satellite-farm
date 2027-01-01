@@ -28,6 +28,9 @@ export function runBatch(farm, dt) {
   for (const unit of farm.fields.values()) {
     if (!unit.defer) continue;
     unit.defer.seconds = Math.max(0, unit.defer.seconds - dt);
+    // 连续转弯会把整数秒拆成很多小段，只消除浮点尾差。
+    const nearest = Math.round(unit.defer.seconds);
+    if (Math.abs(nearest - unit.defer.seconds) < 1e-7) unit.defer.seconds = nearest;
     if (unit.defer.seconds === 0) ready.push(unit);
   }
   // 同时到期时保留点选顺序，避免存档中单元的排列改变先后。

@@ -1,8 +1,11 @@
 // 农场的一次连续作业。持久化数据不引用场景、DOM、回调或已经发过的事件。
 import { JOBS, PLANT_CROPS, PREP_RECIPES, requestPrep, setNextCrop } from './framework-b.js';
 
-export const SAVE_KEY = 'ringsheaf.gpt.parallel.farm.v2';
-export const PREVIOUS_SAVE = 'ringsheaf.gpt.parallel.farm.v1';
+export const SAVE_KEY = 'ringsheaf.gpt.parallel.farm.v3';
+export const PREVIOUS_SAVE = 'ringsheaf.gpt.parallel.farm.v2';
+export function readFarmSave(storage) {
+  return storage.getItem(SAVE_KEY) ?? storage.getItem(PREVIOUS_SAVE) ?? storage.getItem('ringsheaf.gpt.parallel.farm.v1');
+}
 
 export function startSeason(farm, id) {
   const field = farm.fields.get(id);

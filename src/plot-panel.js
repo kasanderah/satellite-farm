@@ -89,6 +89,12 @@ export function installPlotPanel({ group, current, visit, save, notify, canShow,
       : layer === 'yield' && report ? number(idx + 1) + ' 号 · ' + (report.outcome === 'rot' ? '曾错过收获窗口' : fmt(report.liters) + ' L · 品质 ' + report.quality) + comparison
       : layer !== 'work' ? '点格查看单元，切回作业图可选择排种。'
       : '点空闲格加入排种，再点移除。点作业格定位。';
+    const detailLine = $('plot-detail');
+    detailLine.hidden = layer !== 'yield' || !Number.isFinite(report?.baseLiters);
+    if (!detailLine.hidden) {
+      const progress = Number.isFinite(report.topdress) ? '追肥 ' + Math.round(100 * report.topdress) + '%　' : '';
+      detailLine.textContent = progress + '基础 ' + fmt(report.baseLiters) + ' L　增产 ' + fmt(report.liters - report.baseLiters) + ' L';
+    }
     $('plot-submit').disabled = !draft.size;
     $('plot-forecast').disabled = !draft.size;
     $('plot-submit').textContent = '排种拉斯提卡  /  ' + draft.size;

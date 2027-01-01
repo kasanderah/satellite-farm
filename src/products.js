@@ -2,6 +2,9 @@
 // 土豆牌价 29701 = round(1.6384 ha × 44000 L/ha × 412 / 1000)，和田块 quote 是同一个数。
 
 export const PRODUCTS = [
+  { id: 'lastika', nameZh: '拉斯提卡', tier: 1, tag: '原料', sellPrice: 12000, unit: 'L' },
+  { id: 'lastika-flour', nameZh: '精制薯粉', tier: 2, tag: '商品', sellPrice: 14200, unit: 'kg' },
+  { id: 'ration', nameZh: '远航口粮', tier: 2, tag: '商品', sellPrice: 13200, unit: '盒', note: '每批按入料品质加价，品质 1 到 2 之间线性增加，最高加 4,000' },
   { id: 'potato', nameZh: '土豆', tier: 1, tag: '商品', sellPrice: 29701, buyPrice: null, unit: 'L' },
   { id: 'seed', nameZh: '种薯', tier: 1, tag: '投入品', sellPrice: null, buyPrice: 1800, shop: true, unit: '份' },
   { id: 'fertilizer', nameZh: '肥料', tier: 1, tag: '投入品', sellPrice: null, buyPrice: 900, shop: true, unit: '份' },
@@ -38,7 +41,20 @@ export const LOOP_OFFSETS = {
   },
 };
 
+export const MILL_BATCH_L = 100;
 export const RECIPES = [
+  {
+    id: 'lastika-mill', nameZh: '分离制粉', device: 'mill', timeDays: 2,
+    utilities: { water: 250, power: 150 },
+    inputs: [{ id: 'lastika', qty: MILL_BATCH_L }],
+    outputs: [{ id: 'lastika-flour', qty: 24 }, { id: 'peel', qty: 4 }],
+  },
+  {
+    id: 'lastika-dry', nameZh: '真空冻干', device: 'mill', timeDays: 5, qualityBonus: 4000,
+    utilities: { water: 50, power: 550 },
+    inputs: [{ id: 'lastika', qty: MILL_BATCH_L }],
+    outputs: [{ id: 'ration', qty: 20 }],
+  },
   {
     id: 'potato-field',
     nameZh: '商品薯一茬',

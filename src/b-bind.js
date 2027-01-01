@@ -86,7 +86,7 @@ function followRoad(unit, x, z, ang, speed, slice) {
   while (unit.ri < pts.length && left > 0) {
     const [px, pz] = pts[unit.ri];
     const dist = Math.hypot(px - unit.x, pz - unit.z);
-    if (dist <= left || dist < 0.8) {
+    if (dist <= left || dist < 1e-8) {
       left -= Math.min(left, dist);
       unit.x = px;
       unit.z = pz;
@@ -594,7 +594,7 @@ function releaseUnlinkedCruise() {
 }
 
 // 实际机队和推演机队共用寻路、到达判定与调度。推演只写副本。
-function driveJobs(dt, farm, fleet, soft, preview) {
+function driveJobs(dt, farm, fleet, rails, soft, preview) {
   const rigFor = id => fleet.find(unit => unit.machineId === id);
   const machineOf = id => farm.machines.find(m => m.id === id);
   for (const unit of fleet) {
@@ -605,9 +605,36 @@ function driveJobs(dt, farm, fleet, soft, preview) {
       unit.navRetryDue = true;
     }
   }
-  runBatch(farm, dt);
+  const pending = [...farm.fields.values()].filter(f => f.defer);
+  if (pending.length) runBatch(farm, 0);
   if (!preview) releaseUnlinkedCruise();
   stepFarm(farm, dt, {
+    nextEvent() {
+      let wait = Infinity;
+      for (const f of pending) if (f.defer?.seconds > 0) wait = Math.min(wait, f.defer.seconds);
+      for (const r of rails) {
+        const seconds = r.phase === 'return' ? Math.abs(r.u - r.parkU) / TRUSS_SPEED : trussSimSeconds(r);
+        if (seconds > 1e-7) wait = Math.min(wait, seconds);
+      }
+      return wait;
+    },
+    move(slice) {
+      // 每次派机前位置都要是上一段的终点。空闲时只走真实剩余的返程。
+      for (const unit of fleet) {
+        const order = farm.orders.find(o => o.machineId === unit.machineId);
+        if (!order) {
+          const speed = machineOf(unit.machineId)?.cruiseSpeed || 20;
+          followRoad(unit, unit.parkX, unit.parkZ, -Math.PI / 2, speed, slice);
+        } else if (order.phase !== 'cruise') {
+          unit.route = null;
+          paintRig(order, unit, true);
+        }
+      }
+      if (rails.length) finishTrusses(farm, rails, slice);
+    },
+    elapsed(slice) {
+      if (pending.length) runBatch(farm, slice);
+    },
     eta(_farm, order) {
       const f = meshOf(order.fieldId);
       const unit = rigFor(order.machineId);
@@ -615,7 +642,7 @@ function driveJobs(dt, farm, fleet, soft, preview) {
       if (!f || !unit || !order.pose || !machine) return 0;
       const at = worldPose(f, order.pose);
       const dist = roadLeft(unit, at.x, at.z);
-      if (dist < 1.5) return 0;
+      if (dist < 1e-6) return 0;
       return dist / machine.cruiseSpeed;
     },
     cruise(_farm, order, slice) {
@@ -639,30 +666,22 @@ function driveJobs(dt, farm, fleet, soft, preview) {
   if (!preview) syncFields();
   for (const unit of fleet) {
     const order = farm.orders.find(item => item.machineId === unit.machineId) || null;
-    const machine = machineOf(unit.machineId);
-    if (!order) {
-      followRoad(unit, unit.parkX, unit.parkZ, -Math.PI / 2, machine?.cruiseSpeed || 20, dt);
-      paintRig(null, unit, preview);
-      continue;
-    }
     paintRig(order, unit, preview);
   }
 }
 
 export function tickSlice(dt) {
   if (!farm || !ctx || !(dt > 0)) return;
-  driveJobs(dt, farm, driveRigs(), claimSoft, false);
   const plots = new Set();
-  for (const rig of listRigs()) {
-    const [bi, bj] = rig.key.split(':');
+  for (const key of exportTruss()) {
+    const [bi, bj] = key.split(':');
     plots.add(bi + ':' + bj);
   }
-  if (ctx.focus) plots.add(`${Math.floor(ctx.focus.i / L.PER)}:${Math.floor(ctx.focus.j / L.PER)}`);
   for (const id of plots) {
     const [bi, bj] = id.split(':').map(Number);
     syncSlots(trussSlots(ctx.fields, bi, bj, L.PER, ctx.length));
   }
-  finishTrusses(farm, listRigs(), dt);
+  driveJobs(dt, farm, driveRigs(), listRigs(), claimSoft, false);
 }
 
 function finishTrusses(farm, rails, dt) {
@@ -683,7 +702,7 @@ function finishTrusses(farm, rails, dt) {
     for (const [jobId, row] of Object.entries(book)) {
       if (row.status !== '执行中' || row.progress >= 1) continue;
       const live = rails.some(rig => rig.job && rig.job.fieldId === field.id && rig.job.jobId === jobId);
-      if (!live) row.status = '未执行';
+      if (!live && !farm.orders.some(o => o.fieldId === field.id && o.jobId === jobId)) row.status = '未执行';
     }
   }
 }
@@ -708,8 +727,7 @@ export function trialSource() {
     return {
       farm: trial.farm,
       step(dt) {
-        driveJobs(dt, trial.farm, trial.fleet, soft, true);
-        finishTrusses(trial.farm, rails, dt);
+        driveJobs(dt, trial.farm, trial.fleet, rails, soft, true);
       },
     };
   };

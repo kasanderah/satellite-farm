@@ -17,7 +17,7 @@ import { bootWorkshopMachines } from './machine-live.js';
 import { potatoDrawLooks, POTATO_PAINT_SLOTS, workWidthOf } from './surface-crops.js';
 import { ridgeCrestT } from './field-stages.js';
 import { migrateSave } from './save-contract.js';
-import { productById } from './products.js';
+import { productById, recipeById } from './products.js';
 import { NOISE, FARM, CURVE_DECL, CURVE_PROJECT } from './glsl.js';
 import { harvesterKit, haulerKit, droneKit, personKit, conveyorKit, depotKit, hubKit, plantGeometry, mastKit, irrigatorKit, growRackKit, tankKit, pumpKit, pipeRackKit, shedKit, warehouseKit, garageKit, processKit, cultureTankKit, armKit, deckLightKit } from './prefabs.js';
 import { surfaceKits, hitchOffset } from './surface-kits.js';
@@ -25,7 +25,8 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { CULT_EMPTY } from './lab-catalog.js';
 import { makeColony } from './colony-art.js';
 import { installPlotPanel } from './plot-panel.js';
-import { SAVE_KEY, PREVIOUS_SAVE, validSeason } from './season.js';
+import { millPanel, updateMillPanel } from './mill-panel.js';
+import { SAVE_KEY, readFarmSave, validSeason } from './season.js';
 import { sessionClock } from './session-clock.js';
 import { snapshotSlice, scheduleSeason, bootSlice, tickSlice, prepField, plantCrop, requestIrrigate, dockOf, dropDrive, adoptBought, recallRig, resumeRig, rigStandby, dispatchBoard, syncOwnedFields, trussWallEta } from './b-bind.js';
 import { PLANT_CROPS, PREP_RECIPES, FIELD_BLOCKS, JOBS, stageDisplayStops } from './framework-b.js';
@@ -3718,10 +3719,37 @@ function sellSelectedLand() {
   saveSoon();
   paintLandOverlay(true);
 }
+// 仓库和培育层共用同一座加工厂。建在当前单元正下方，未选中时使用开局焦点。
+function millSite() {
+  const f = selected || fieldAt(focus.i, focus.j);
+  if (!f?.owned) return null;
+  const x = f.x0 + L.FIELD / 2, z = f.z0 + L.FIELD / 2;
+  const cell = cellAt(x, z);
+  return cell && !cell.hub ? { ...cell, x, z, fi: f.i % L.PER, fj: f.j % L.PER } : null;
+}
+let storeStamp = '', storeNext = 0;
+function stockStamp(watch) {
+  return [watch.state, warehouse.length, economy.revenue, stores.peel, selected?.i, selected?.j].join('/');
+}
+function refreshStore(now) {
+  if (now < storeNext) return;
+  storeNext = now + 130;
+  const watch = millWatch();
+  if (storeStamp !== stockStamp(watch)) {
+    const pct = $('sell-pct')?.value;
+    const previous = pickedStack;
+    paintSheet();
+    if (previous === pickedStack && pct && $('sell-pct')) {
+      $('sell-pct').value = pct;
+      $('sell-pct-lab').textContent = pct + '%';
+    }
+  } else updateMillPanel($('mill-panel'), watch, paused);
+}
 function paintSheet() {
   const el = $('sheet');
   el.classList.toggle('wide', mode === 'crops' || mode === 'store' || mode === 'shop' || mode === 'scheme' || mode === 'rigshop' || mode === 'dispatch');
   el.classList.toggle('dispatch', mode === 'dispatch');
+  el.classList.toggle('store-mode', mode === 'store');
   if (mode === 'plan' || mode === 'look') { el.classList.remove('on'); el.innerHTML = ''; return; }
   el.classList.add('on');
   if (mode === 'crops') {
@@ -3775,11 +3803,16 @@ function paintSheet() {
     const gradeText = s => (s.grade != null ? ` · 品质 ${s.grade}` : '');
     const slots = stacks.map(s => ({ key: s.key, name: s.name, sub: `${fmt(s.liters)} ${s.unit}${gradeText(s)}` }));
     const cur = stacks.find(s => s.key === pickedStack);
-    const capLine = cap.soft ? `已用 ${cap.usedSlots} 格 · ${fmt(cap.usedLiters)} L · 容量未封顶` : `已用 ${cap.usedSlots}/${cap.maxSlots ?? '—'} 格`;
+    const capLine = cap.soft ? `已用 ${cap.usedSlots} 格 · 容量未封顶` : `已用 ${cap.usedSlots}/${cap.maxSlots ?? '—'} 格`;
     const right = cur
       ? `<div class="who"><b>${cur.name}</b><span>${fmt(cur.liters)} ${cur.unit}${gradeText(cur)} · 牌价 ${fmt(cur.listPrice)}</span></div><p class="note">${cur.n} 批叠在这一格。拖百分比，按这个比例出售。</p><input id="sell-pct" type="range" min="1" max="100" value="100" aria-label="出售比例"><div class="who"><span id="sell-pct-lab">100%</span></div><button type="button" class="sell" id="sell">出售</button>`
-      : `<p class="note">仓里还是空的。收获的薯和蛋白会叠到左边。</p>`;
+      : `<p class="note">原料和加工成品入仓后，点左侧货物出售。</p>`;
     el.innerHTML = `<div class="split"><div><div class="who"><b>仓库</b><span>${capLine}</span></div>${stackSlots(slots, pickedStack, 'data-stack')}</div><div>${right}</div></div>`;
+    const watch = millWatch();
+    const site = millSite();
+    el.insertAdjacentHTML('beforeend', millPanel(watch, warehouse, economy.revenue, stores.peel, site && fieldCode(site)));
+    storeStamp = stockStamp(watch);
+    updateMillPanel($('mill-panel'), watch, paused);
     const pct = $('sell-pct');
     if (pct) pct.addEventListener('input', () => { const lab = $('sell-pct-lab'); if (lab) lab.textContent = pct.value + '%'; });
   } else if (mode === 'shop') {
@@ -3808,10 +3841,10 @@ function paintSheet() {
     const feed = cultureFeedPlan('grub');
     const millBtns = mill.state === 'none'
       ? `<button type="button" class="sell${millPlace ? ' on' : ''}" id="mill-arm">${millPlace ? '取消选址' : '选址建造'}</button>`
-      : `<button type="button" class="sell" id="mill-run"${mill.state === 'ready' ? '' : ' disabled'}>加工一批</button><button type="button" class="sell" id="mill-del"${mill.state === 'job' ? ' disabled' : ''}>拆除</button>`;
+      : `<button type="button" class="sell" id="mill-run"${mill.state === 'ready' && potatoStock() >= mill.recipe.inputs[0].qty ? '' : ' disabled'}>土豆制淀粉</button><button type="button" class="sell" id="mill-del"${mill.state === 'job' ? ' disabled' : ''}>拆除</button>`;
     const feedLine = `开蛴螬：饲料 ${stockText(feed.fromShop)}（皮最多抵 ${Math.round(feed.cap * 100)}%）· 现有皮 ${stockText(stores.peel)} · 饲料 ${stockText(stores.feed)}`;
     const picked = deckBlock ? secName(deckBlock.bi, deckBlock.bj) : '先点一块非中枢单元';
-    el.innerHTML = `<div class="who"><b>培育层</b><span>${DECK_CLIMATE.temp}°C · 湿度 ${DECK_CLIMATE.rh}%</span></div><p class="note">设定值，不是天气。${feedLine}</p><p class="note">养殖装在点中的单元上。当前 ${picked}。中枢不装培养槽。</p><div class="who"><b>加工厂</b><span data-mill>${millLine}</span></div><p class="note">土豆进，土豆淀粉和土豆皮出。皮可以抵一部分饲料。建造 ${fmt(mill.cost)} · ${mill.days} 日。水电在加工时从营收扣。</p><div class="buyline">${millBtns}</div>${rows}<div class="buyline"><button type="button" class="sell" data-spawn="grub">养蛴螬</button><button type="button" class="sell" data-spawn="bsf">养黑水虻</button></div><div class="buyline"><button type="button" class="sell" id="tend">照料</button><button type="button" class="sell" id="harvest">收获</button></div>`;
+    el.innerHTML = `<div class="who"><b>培育层</b><span>${DECK_CLIMATE.temp}°C · 湿度 ${DECK_CLIMATE.rh}%</span></div><p class="note">设定值，不是天气。${feedLine}</p><p class="note">养殖装在点中的单元上。当前 ${picked}。中枢不装培养槽。</p><div class="who"><b>加工厂</b><span data-mill>${millLine}</span></div><p class="note">拉斯提卡可制粉或冻干，旧版土豆可制淀粉。薯皮可抵部分蛴螬饲料。建造 ${fmt(mill.cost)} · ${mill.days} 日。水电在加工时从营收扣。</p><div class="buyline">${millBtns}</div><button type="button" class="sell" id="mill-open">仓库 · 拉斯提卡加工 ›</button>${rows}<div class="buyline"><button type="button" class="sell" data-spawn="grub">养蛴螬</button><button type="button" class="sell" data-spawn="bsf">养黑水虻</button></div><div class="buyline"><button type="button" class="sell" id="tend">照料</button><button type="button" class="sell" id="harvest">收获</button></div>`;
   }
 }
 function returnToLook() {
@@ -3947,6 +3980,29 @@ $('sheet').addEventListener('click', e => {
   const tankRow = e.target.closest('[data-tank]');
   if (tankRow) { deckTank = +tankRow.dataset.tank; paintSheet(); return; }
   const spawn = e.target.closest('[data-spawn]');
+  if (e.target.id === 'mill-open') { pickedStack = 'lastika|L'; setMode('store'); return; }
+  if (e.target.id === 'mill-build') {
+    const site = millSite();
+    if (!site) return;
+    const built = startMill(site);
+    if (built.ok) {
+      toast('<b>−' + fmt(built.cost) + '</b>培育层加工厂开工');
+      saveNow();
+    } else toast(built.reason === 'grub' ? '本地块已有培养槽，请改选其他地块' : '无法建厂，请检查营收和选址');
+    paintSheet();
+    paintKpi();
+    return;
+  }
+  if (e.target.dataset.process) {
+    const started = orderProcess(e.target.dataset.process);
+    if (started.ok) {
+      saveNow();
+      toast('<b>−' + fmt(started.cost) + '</b>已投料，扣除水电');
+    } else toast('未能开工，请检查库存、营收和设备');
+    paintSheet();
+    paintKpi();
+    return;
+  }
   if (e.target.id === 'mill-arm') {
     millPlace = !millPlace;
     if (millPlace) toast('点一块非中枢的培育层单元');
@@ -4404,7 +4460,7 @@ function millStatusText() {
   const starchN = warehouse.filter(lot => lot.crop === 'starch').length;
   let line = '还没建。点选址，再点一块非中枢的单元。';
   if (mill.state === 'build') line = `施工中 · 还要 ${Math.ceil(mill.left)} 日`;
-  else if (mill.state === 'job') line = `正在加工 · 还要 ${Math.ceil(mill.left)} 日`;
+  else if (mill.state === 'job') line = `正在加工${recipeById(mill.mill.job.recipe || 'starch-mill').nameZh} · 还要 ${Math.ceil(mill.left)} 日`;
   else if (mill.state === 'ready') line = `可以加工 · 仓库土豆 ${potatoL.toLocaleString('en-US')} L · 一批 ${need.toLocaleString('en-US')} L · 皮 ${stockText(stores.peel)} · 淀粉 ${starchN} 批`;
   return { mill, line };
 }
@@ -4430,7 +4486,7 @@ function saveSoon() { clearTimeout(saveSoon.t); saveSoon.t = setTimeout(saveNow,
 function loadNow() {
   try {
     // 首次在同一来源打开时，复制前一平行版进度，后续不再写回旧档。
-    const text = localStorage.getItem(SAVE_KEY) ?? localStorage.getItem(PREVIOUS_SAVE);
+    const text = readFarmSave(localStorage);
     if (!text) return;
     const migrated = migrateSave(JSON.parse(text));
     const data = migrated.data;
@@ -5570,6 +5626,7 @@ function frame(now) {
   paintPicks();
   composer.render();
   // HUD
+  if (mode === 'store') refreshStore(now);
   if (mode === 'dispatch') paintDispatch(false);
   if (mode === 'machines') {
     document.querySelectorAll('#sheet [data-rig] small').forEach(el => {
@@ -5594,7 +5651,7 @@ function frame(now) {
         const was = millEl.textContent;
         millEl.textContent = w.line;
         const run = document.getElementById('mill-run');
-        if (run) run.disabled = w.mill.state !== 'ready';
+        if (run) run.disabled = w.mill.state !== 'ready' || potatoStock() < w.mill.recipe.inputs[0].qty;
         if ((was.startsWith('正在加工') || was.startsWith('施工中')) && w.mill.state === 'ready') paintSheet();
       }
     }

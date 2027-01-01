@@ -891,7 +891,7 @@ function secondsToTurn(farm, order) {
   const cur = passIndex(order, field);
   if (cur >= passes - 1) return Infinity;
   const remain = (cur + 1) * field.length - order.progress * metersOf(order, field);
-  if (remain <= 1e-3) return 0;
+  if (remain <= 1e-8) return 0;
   return remain / machine.workSpeed;
 }
 
@@ -905,7 +905,7 @@ function advanceWork(farm, order, slice) {
   const cur = Math.min(passes - 1, Math.floor(travel0 / field.length + 1e-9));
   if (cur < passes - 1) {
     const boundaryTravel = (cur + 1) * field.length;
-    if (travel1 >= boundaryTravel - 1e-3) {
+    if (travel1 >= boundaryTravel - 1e-8) {
       beginTurn(order, field, cur);
       if (machine.powerOutKw > 0) machine.energyLeft = Math.max(0, machine.energyLeft - machine.powerOutKw * slice / 3600);
       return;
@@ -1060,6 +1060,9 @@ function enterStage(farm, field, stageId, how) {
   if (!stage) return;
   const fromG = how === 'natural' ? (stageShadeG(field) ?? lookG(field.look, 0)) : null;
   for (const [jobId, row] of Object.entries(field.plant.soft || {})) expireSoft(farm, field, jobId, row);
+  // 阶段切换会清空软作业表。只保留结算时的追肥进度，离开工坊后也能复盘。
+  const topdress = field.plant.soft?.topdress;
+  if (topdress) field.plant.topdress = topdress.progress;
   if (stage.role === 'rot') recordSeason(field, { crop: crop.id, liters: 0, outcome: 'rot' });
   field.plant.stageId = stage.id;
   field.plant.soft = null;
@@ -1155,6 +1158,7 @@ export function groundYieldMul(field, crop) {
 // 品质用解耦后的田块品质，不写成熟度。烂地走自然边，不经过这里。
 function recordSeason(field, result) {
   if (Number.isFinite(field.estimate)) result.estimate = field.estimate;
+  if (Number.isFinite(field.plant?.topdress)) result.topdress = field.plant.topdress;
   field.lastSeason = result;
   delete field.estimate;
 }
@@ -1164,8 +1168,8 @@ function storePlantHarvest(farm, field, crop) {
   if (!plant || plant.stored || !crop) return;
   const stage = stageOf(crop, plant.stageId);
   if (stage?.role !== 'tail' || field.look !== 'harvested') return;
-  const yieldMul = (plant.yieldMul || 1) * groundYieldMul(field, crop) * standDensity(field);
-  const liters = Math.round((crop.yieldBase || 0) * yieldMul);
+  const base = (crop.yieldBase || 0) * groundYieldMul(field, crop) * standDensity(field);
+  const liters = Math.round(base * (plant.yieldMul || 1));
   if (!(liters > 0)) return;
   const quality = qualityNow(crop, field);
   plant.stored = true;
@@ -1177,7 +1181,7 @@ function storePlantHarvest(farm, field, crop) {
     quality,
     fieldId: field.id,
   };
-  recordSeason(field, { crop: crop.id, liters, quality, outcome: 'stored' });
+  recordSeason(field, { crop: crop.id, liters, baseLiters: Math.round(base), quality, outcome: 'stored' });
   pushEvent(farm, { type: 'harvest-store', fieldId: field.id, crop: crop.id, liters, quality });
   // 推演农场只记录自身收成，不能触发主场的仓库与销售事件。
   if (!farm.preview && harvestSink) harvestSink(spec);
@@ -1587,11 +1591,10 @@ function finishGrowth(farm) {
 
 export function stepFarm(farm, dt, env = null) {
   if (!(dt > 0)) return farm;
-  tickStandby(farm, dt);
   fadeBrush(farm, dt);
   fadeStage(farm, dt);
   let left = dt;
-  for (let guard = 0; guard < 48 && left > 1e-6; guard++) {
+  for (let guard = 0; guard < 4096 && left > 1e-6; guard++) {
     applyPlans(farm);
     touchSoft(farm);
     queueSoft(farm, env);
@@ -1605,7 +1608,7 @@ export function stepFarm(farm, dt, env = null) {
         const cur = passIndex(order, field);
         if (cur < passes - 1) {
           const remain = (cur + 1) * field.length - order.progress * metersOf(order, field);
-          if (remain <= 1e-3) beginTurn(order, field, cur);
+          if (remain <= 1e-8) beginTurn(order, field, cur);
         }
       }
       if (order.phase === 'cruise') {
@@ -1642,20 +1645,19 @@ export function stepFarm(farm, dt, env = null) {
         if (hard > 1e-6) growthH = Math.min(growthH, hard);
       }
     }
-    const horizon = Math.min(machineH, growthH);
-    if (!isFinite(horizon)) {
-      applyGrowth(farm, left, null);
-      if (env?.idle) env.idle(farm, left);
-      break;
-    }
+    // 待机结束、预约开工和桁架交接同样是调度边界。所有参与方只用本段时间。
+    for (const m of farm.machines) if (m.standby > 0) machineH = Math.min(machineH, m.standby);
+    const horizon = Math.min(machineH, growthH, env?.nextEvent?.() ?? Infinity);
+    if (!isFinite(horizon)) env?.idle?.(farm, left);
     const slice = Math.min(left, Math.max(horizon, 0));
     if (!(slice > 1e-8)) break;
     const skip = new Set();
     for (const order of [...farm.orders]) {
       if (order.phase === 'cruise' && env?.cruise) env.cruise(farm, order, slice);
       if (order.lane !== 'soft' && order.lane !== 'manual' && (order.phase === 'work' || order.phase === 'cruise')) skip.add(order.fieldId);
+      // 走完这一垄才开始转弯，不能把刚用过的行进时间再算一次。
       if (order.phase === 'work') advanceWork(farm, order, slice);
-      if (order.phase === 'turn') {
+      else if (order.phase === 'turn') {
         order.turnT = (order.turnT || 0) + slice;
         if (order.turnT >= TURN_SECONDS - 1e-6) {
           order.phase = 'work';
@@ -1664,12 +1666,15 @@ export function stepFarm(farm, dt, env = null) {
         }
       }
     }
+    tickStandby(farm, slice);
+    env?.move?.(slice);
     applyGrowth(farm, slice, skip);
     left -= slice;
     for (const order of [...farm.orders]) {
       if (order.phase === 'work' && order.progress >= 1 - 1e-9) finishOrder(farm, order);
     }
     finishGrowth(farm);
+    env?.elapsed?.(slice);
   }
   applyPlans(farm);
   touchSoft(farm);
