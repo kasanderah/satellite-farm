@@ -6,7 +6,8 @@ import { productById, recipeById, utilityCost } from './products.js';
 import { stationArt, timeChart } from './shift-art.js';
 import { haulWatch, requestHaul, dispatchHaul } from './_shared.js';
 import { installHaul } from './haul-panel.js';
-import { freshWatch } from './_shared.js';
+import { installCompost } from './compost-panel.js';
+import { compostWatch, loadCompost, takeCompost, freshWatch } from './_shared.js';
 import { requestText } from './requisitions.js';
 
 const $=id=>document.getElementById(id);
@@ -33,7 +34,7 @@ function read() {
   const issues=tanks.filter(t=>t.request).map(t=>({slot:t.id,...t.request,waiting:!t.species}));
   return {day:worldDay,haul:haulWatch(),fields:shiftFields(),stock,slots,issues,duty:cultureDuty().slot,
     mill:{state:mill.state,readyAt:plant?.readyAt,job:plant?.job,next:plant?.next,left:mill.left},
-    ship:freightWatch(),offer:supplyWatch(),fresh:freshWatch()};
+    ship:freightWatch(),offer:supplyWatch(),fresh:freshWatch(),compost:compostWatch()};
 }
 function describe(s) {
   const {mill:m,slots,stock,offer,ship}=s, cargo=ship.chosen;
@@ -65,8 +66,9 @@ function describe(s) {
     [warehouse.length,supply&&f.ready?'鲜薯可交 · '+cabinet:supply?'鲜薯补给可交付  +'+fmt(offer.price):cabinet||'在仓 '+warehouse.length+' 批 · 鲜薯补给'+(offer.filled?'已交':'缺 '+Math.ceil(offer.input.missing)+' L'),f.ready?'去上柜':supply?'去交付':'查库存',supply||f.ready],
     [cargo?cargo.items.filter(i=>i.missing<1e-8).length*2:0,cargo?cargo.name+' · '+(ship.ready?'已装齐':'缺'+missing):'一舱两选 · 第 '+ship.due+' 日开航',cargo?'剩 '+days(ship.remaining):'选货单',!!late],
   ];
-  const alert=late?'联供缺货':s.haul.ready?'挂车待发':task?slotName(task.slot)+'待收':f.ready?'甘蓝可上柜':supply?'鲜薯可交':null;
+  const alert=late?'联供缺货':s.haul.ready?'挂车待发':task?slotName(task.slot)+'待收':f.ready?'甘蓝可上柜':supply?'鲜薯可交':s.compost.early?'回肥可早取':null;
   const soonest=[
+    s.compost.busy?[s.compost.due-s.day,'肥料入库']:null,
     s.haul.due!=null?[s.haul.due-s.day,'挂车交接']:null,
     m.job||m.state==='build'?[m.left,m.job?'车间完工':'建厂完成']:null,
     c?[c.end-s.day,slotName(c.slot)+'成熟']:null,
@@ -81,6 +83,26 @@ export function installShift({clock,step,hold,go,save,refresh,history,side}) {
   let ledger=restoreLedger(history), state=read(), run=null, paintAt=0, report='', target;
   let seek=false;
   const site=$('ht-site');
+  const tabs=['sh-home','sh-truck','sh-reclaim'].map($);
+  function tab(active){
+    for(const el of tabs){
+      const on=el.id===active;
+      el.setAttribute('aria-pressed',String(on));
+      $(el.getAttribute('aria-controls')).hidden=!on;
+    }
+  }
+  for(const el of tabs)el.onclick=()=>{tab(el.id);paint();};
+  const reclaim=installCompost(op=>{
+    if(run)return;
+    if(op==='fields'||op==='workshop'||op==='protein'){
+      close();go(op,op==='protein'?target:undefined);
+      return;
+    }
+    if(op==='start' && loadCompost())report='薯皮已投料 · 可快进到早取日';
+    else if(op==='take' && takeCompost())report='已提前出仓 · 肥料入库 0.5 份';
+    else return;
+    paint();save();
+  });
   function inspectSide(){
     hold();close();
     const lot=state.haul.bins.at(-1);
@@ -88,7 +110,7 @@ export function installShift({clock,step,hold,go,save,refresh,history,side}) {
   }
   function returnTruck(wait){
     open();
-    trailer.show(true);
+    tab('sh-truck');
     if(wait && state.haul.ready && state.haul.bins.length===1)start(true,true);
     else paint();
   }
@@ -167,6 +189,7 @@ export function installShift({clock,step,hold,go,save,refresh,history,side}) {
       b.querySelector('em').textContent=tag;
     });
     trailer.paint(state.haul,state.day,!!run);
+    reclaim.paint(state.compost,state.day,!!run,stamp);
     const h=state.haul;
     site.hidden=!h.filter || !!h.trip;
     site.disabled=!!run;
@@ -234,7 +257,7 @@ export function installShift({clock,step,hold,go,save,refresh,history,side}) {
     if(document.querySelector('dialog[open]'))return;
     clock();
     report='';
-    trailer.show(haulWatch().ready);
+    tab(haulWatch().ready?'sh-truck':compostWatch().early?'sh-reclaim':'sh-home');
     panel.showModal();
     paint();
     $('sh-list').scrollTop=0;

@@ -39,15 +39,24 @@ export function stationArt(index,count) {
 // 以此刻为左端，仅投影有确定时间的工作。左侧空心菱形是换单日，圆点是定时交接。
 export function timeChart(s) {
   const x=day=>56+Math.min(72,Math.max(0,day-s.day))*4;
-  const tick=repeat(13,i=>`<path d="M${56+i*24} 16v${s.haul?.due!=null?104:83}" stroke="#33444b" ${i%2?'stroke-dasharray="2 4"':''}/>
-    ${i%2?'':'<text x="'+(56+i*24)+'" y="10" text-anchor="middle">'+(i?'+'+i*6:'现在')+'</text>'}`);
   const truck=s.haul?.due!=null;
-  const tracks=(truck?['车间','培育','补给','联供','挂车']:['车间','培育','补给','联供']).map((label,i)=>`<text x="1" y="${31+i*21}">${label}</text><path d="M56 ${27+i*21}h288" stroke="#46565a"/>`).join('');
+  const reclaim=!!s.compost?.busy;
+  const labels=['车间','培育','补给','联供'];
+  if(truck)labels.push('挂车');
+  if(reclaim)labels.push('回肥');
+  const height=labels.length*21;
+  const tick=repeat(13,i=>`<path d="M${56+i*24} 16v${height-1}" stroke="#33444b" ${i%2?'stroke-dasharray="2 4"':''}/>
+    ${i%2?'':'<text x="'+(56+i*24)+'" y="10" text-anchor="middle">'+(i?'+'+i*6:'现在')+'</text>'}`);
+  const tracks=labels.map((label,i)=>`<text x="1" y="${31+i*21}">${label}</text><path d="M56 ${27+i*21}h288" stroke="#46565a"/>`).join('');
   const color='#91e1cf', amber='#f5b27a';
   const diamond=(day,y,c)=>`<path d="M${x(day)} ${y-4}l4 4-4 4-4-4z" stroke="${c}" fill="#19252c"/>`;
   const mark=(day,y,c)=>`<path d="M56 ${y}H${x(day)}" stroke="${c}" stroke-width="2"/><circle cx="${x(day)}" cy="${y}" r="3" fill="${c}"/>`;
   let marks=mark(s.ship.due,90,s.ship.chosen&&!s.ship.ready?amber:color);
   if(truck)marks+=mark(s.haul.due,111,s.haul.phase==='load'?amber:color);
+  if(reclaim){
+    const y=height+6;
+    marks+=mark(s.compost.due,y,color)+mark(s.compost.first,y,amber);
+  }
   if(s.fresh?.run)marks+=mark(s.fresh.due,69,color);
   if(s.fresh?.ready)marks+=mark(s.fresh.closes,69,amber);
   if(s.mill.job) marks+=mark(s.mill.job.doneAt,27,color);
@@ -57,5 +66,5 @@ export function timeChart(s) {
     const day=s.offer.next+n*24;
     if(day<=s.day+72+1e-9) marks+=diamond(day,69,color);
   }
-  return `<svg viewBox="0 0 359 ${truck?126:105}" fill="#a9bdc0" font-size="10.5" aria-label="未来七十二日已知节点">${tick}${tracks}${marks}</svg>`;
+  return `<svg viewBox="0 0 359 ${height+21}" fill="#a9bdc0" font-size="10.5" aria-label="未来七十二日已知节点">${tick}${tracks}${marks}</svg>`;
 }

@@ -2,6 +2,13 @@
 
 环穗 (Ringsheaf) is a browser farm on the inner surface of a colony ring. This slice is one person's plot on the test satellite 农神VIII: about 3.9 km along the ring by the full width of the band. 农神VIII is the satellite, not the title of the game. The rest of the ring is a frozen neighbor backdrop, so the curl, the walls, and the parent planet still read the way the v3.1 art sample does. Nothing here is multiplayer. Your farm is one JSON document that can later be saved or handed over as a neighbor snapshot.
 
+## 平行版 v6.55-gpt.19 · 薯皮回肥
+
+- 值班台 T 新增「回肥仓」。分离制粉得到的 4 份薯皮可留给蛋白培育，或支付水电 120 投入回肥仓。两条线从同一份库存领料。回肥仓一次一批，独立计时，不占用加工厂。
+- 满 8 日可提前领取 0.5 份肥料并清仓，继续等到满 18 日会自动入库 1 份。早取不再补发。两个交接点接入快进、台账和定时作业图。肥料计入现有库存，已下单的田块不会自动退款。缺肥且全部用掉时，扣掉水电分别可省 330 和 780。
+- 新档先给 05 种拉斯提卡，K 建厂并预约分离制粉，T 快进到车间完工。回肥仓投料后快进到交接，选择早取或等待。再给 06 排一块短季薯，比较采购成本与补给班次。
+- 存档独立写入 v18，兼容 v17 至 v1。node tools/compost-check.mjs 在独立浏览器中从同一进度验证提前领取、足期到账、排种和读档撤单。
+
 ## 平行版 v6.54-gpt.18 · 田边侧卸
 
 - T 值班台打开「田边挂车」，派车后可「快进看侧卸」。挂车接到批次时暂停，进入田面的三维机位。已在侧卸或待发时可直接「看现场」。原有快进和分送仍可用。

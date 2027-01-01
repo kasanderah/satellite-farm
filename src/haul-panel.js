@@ -15,16 +15,8 @@ const phase={idle:'空车待命',wait:'驻田等货',load:'停车侧卸',choose:
 
 export function installHaul(act){
   const split=installSplit(act,day);
-  const box=$('sh-haul'),tab=$('sh-truck'),home=$('sh-home');
+  const box=$('sh-haul'),tab=$('sh-truck');
   let selected='all',current,now,busy;
-  function show(on){
-    $('sh-stations').hidden=on;
-    box.hidden=!on;
-    tab.setAttribute('aria-pressed',String(on));
-    home.setAttribute('aria-pressed',String(!on));
-  }
-  tab.onclick=()=>{show(true);paint(current,now,busy);};
-  home.onclick=()=>show(false);
   const filter=$('ht-filters');
   for(const id of ['all',...haulCrops]){
     const btn=document.createElement('button');
@@ -93,5 +85,5 @@ export function installHaul(act){
     if(b.ready && guide.notes.length && !offer)note.textContent='分送可先留料　'+guide.notes.join(' · ');
     if(cabbage && b.phase!=='hub')note.textContent+=' 甘蓝'+(eta>=expires-1e-9?'到仓时已过上柜期。':'须在'+day(expires)+'前上柜。');
   }
-  return {paint,show};
+  return {paint};
 }

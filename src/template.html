@@ -756,6 +756,27 @@ body.pb-scene #pb-scene{display:block}
 #shift .ht-tabs button,#shift #ht-filters button{font-size:13px;padding:7px 10px;color:#b3c5c7;border-color:#394f57}
 #shift .ht-tabs [aria-pressed=true],#shift #ht-filters [aria-pressed=true]{color:#acf0dc;background:#203c3c;border-color:#629d93}
 #shift .ht-tabs #sh-truck.loaded{color:#ffc486;border-color:#bd8754;background:#3a3129}
+#sh-bin{background:#15232b;border:1px solid #415a61;padding:14px;min-width:0}
+#sh-bin[hidden],#sh-bin button[hidden],#sh-stations[hidden]{display:none}
+#shift #sh-bin h3{font-size:15px;color:#c6e7e0;gap:5px;flex-wrap:wrap}
+#rc-art{background:#101d24}
+#rc-art svg{width:100%;max-height:172px;display:block}
+#rc-count,#rc-schedule,#rc-ctrl{display:flex;gap:9px;align-items:center}
+#rc-count{justify-content:space-between;padding:9px 0;color:#afc3c3;font-size:13px}
+#sh-bin b{font-weight:500;color:#b3e1d8}
+#rc-count #rc-state{color:#ecc494}
+#rc-schedule>div{flex:1;display:grid;gap:4px;padding:9px 10px;background:#1a3035;border-left:2px solid #7ac8b5;font-size:13px}
+#rc-schedule>div:first-child{border-color:#d89b62;background:#2b3030}
+#rc-schedule>div:first-child b{color:#eec18f}
+#rc-schedule span{color:#b8c6c8;font-size:12px}
+#rc-note{margin:10px 0;font-size:13px;line-height:1.55;min-height:3.1em;color:#b7cacc}
+#shift .ht-tabs #sh-reclaim.loaded{color:#ffc486;border-color:#bd8754;background:#3a3129}
+#rc-ctrl{flex-wrap:wrap;gap:5px}
+#shift #rc-ctrl button{font-size:13px;padding:9px}
+#shift #rc-start,#shift #rc-take{margin-left:auto;background:#95ddc9;color:#0e2526;border-color:#95ddc9}
+#shift #rc-ctrl button:disabled{opacity:.48}
+@media(max-width:900px){#shift header{flex-wrap:wrap}#shift #sh-bin{padding:9px}#shift #rc-ctrl button{font-size:12px;padding:8px 6px}}
+@media(max-width:500px){#shift #sh-bin h3 small{display:block}#rc-count{font-size:12px;flex-wrap:wrap}#rc-schedule>div{padding:8px 5px}#shift #rc-start,#shift #rc-take{margin-left:0}}
 #sh-haul{padding:14px;background:#15232b;border:1px solid #3d545d;min-width:0}
 #shift #sh-haul h3{font-size:15px;color:#c6e7e0}
 #sh-haul:has(#ht-plan:not([hidden])) #ht-site{display:none}
@@ -898,7 +919,7 @@ body.side-inspect>:not(#app):not(#side-eye){visibility:hidden!important}
   </footer>
 </dialog>
 <dialog id="shift" aria-labelledby="sh-title">
-  <header><h2 id="sh-title">生产值班台</h2><div class="ht-tabs"><button type="button" id="sh-home" aria-controls="sh-stations">站内作业</button><button type="button" id="sh-truck" aria-controls="sh-haul">田边挂车</button></div>
+  <header><h2 id="sh-title">生产值班台</h2><div class="ht-tabs"><button type="button" id="sh-home" aria-controls="sh-stations">站内作业</button><button type="button" id="sh-truck" aria-controls="sh-haul">田边挂车</button><button type="button" id="sh-reclaim" aria-controls="sh-bin">回肥仓</button></div>
     <span id="sh-date"></span><span id="sh-flag"></span><span id="sh-cash"></span>
     <button type="button" aria-label="关闭值班台" id="sh-close">×</button></header>
   <div id="sh-body"><div id="sh-stations"></div>
@@ -927,6 +948,23 @@ body.side-inspect>:not(#app):not(#side-eye){visibility:hidden!important}
         <div class="ht-row"><span id="ht-base"></span><span id="ht-diff"></span></div>
         <div id="ht-actions"><button id="ht-store" type="button"></button><button id="ht-hub" type="button"></button><button id="ht-split" type="button">分送 ›</button></div>
         <p id="ht-note"></p><div id="ht-alt" hidden></div>
+      </div>
+    </section>
+    <section id="sh-bin" hidden aria-label="薯皮回肥仓">
+      <h3><span id="rc-name"></span><small id="rc-date"></small></h3>
+      <div id="rc-art"></div>
+      <div id="rc-count"><span>薯皮库存 <b id="rc-peel"></b></span><span>肥料库存 <b id="rc-fert"></b></span><span id="rc-state"></span></div>
+      <div id="rc-schedule">
+        <div><b>提前出仓　0.5 份</b><span id="rc-half"></span></div>
+        <div><b>自动入库　1 份</b><span id="rc-all"></span></div>
+      </div>
+      <p id="rc-note"></p>
+      <div id="rc-ctrl">
+        <button id="rc-mill">去车间</button>
+        <button id="rc-protein">去培育</button>
+        <button id="rc-field">回田排种</button>
+        <button id="rc-start"></button>
+        <button id="rc-take">早取半份并清仓</button>
       </div>
     </section>
     <div id="sh-watch">

@@ -36,6 +36,16 @@ export function shiftEvents(a,b) {
     const balance=!failed && free && left<result.liters ? ' · 余 '+Number(left.toFixed(2))+' L' : '';
     add('fields',field.plot+' '+name+(failed?' 失收':' 收获 '+result.liters+' L')+balance,failed||free);
   }
+  const bin=b.compost, prevBin=a.compost;
+  if(bin && prevBin){
+    if(bin.busy && bin.start!==prevBin.start)add('warehouse','薯皮送回肥仓 · 开始处理',false,bin.start);
+    if(bin.early && (!prevBin.early || bin.start!==prevBin.start))
+      add('warehouse','回肥仓 · 可早取半份或等待整份',true,bin.first);
+    if(bin.last && bin.last!==prevBin.last){
+      const half=bin.last.qty<1;
+      add('warehouse',half?'回肥仓 · 已早取 0.5 份肥料':'回肥仓 · 1 份肥料已入库',!half,bin.last.at);
+    }
+  }
   const truck=b.haul, old=a.haul;
   if(truck && old){
     if(truck.ready && (!old.ready || truck.bins.length!==old.bins.length)){
@@ -113,6 +123,7 @@ export function restoreLedger(data) {
 // 只截短正常模拟步，不跳改日期。在成熟、完工、换单和开航边界前切分。
 export function shiftSeconds(s,until) {
   const times=[until,s.ship.due,s.offer.next];
+  if(s.compost?.busy)times.push(s.compost.first,s.compost.due);
   if(s.haul?.due!=null)times.push(s.haul.due);
   if(s.fresh?.run)times.push(s.fresh.due);
   if(s.fresh?.ready)times.push(s.fresh.closes-1,s.fresh.closes);

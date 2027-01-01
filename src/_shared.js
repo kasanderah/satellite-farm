@@ -7,6 +7,7 @@ import { validRequest, availableSite, validRequests, issueQuote, issueBalance, s
 import { basalPlan } from './inputs.js';
 import { productById, recipeById, deviceById, shopRows, utilityCost, LOOP_OFFSETS } from './products.js';
 import { emptyFreight, validFreight, freightBoard, bookFreight, unloadFreight, advanceFreight } from './freight.js';
+import { emptyCompost, validCompost, compostBoard, chargeCompost, releaseCompost } from './compost.js';
 import { emptyFresh, validFresh, freshBoard, consignFresh, settleFresh, FRESH } from './fresh.js';
 import { splitNeeds } from './split-needs.js';
 import { sendSplit, returnSupply, emptyHaul, haulBoard, assignHaul, catchHarvest, sendHaul, settleHaul, validHaul } from './haul.js';
@@ -304,6 +305,10 @@ export function setPaused(v) { paused = !!v; }
 export let simTime = 0;
 export let worldDay = 0;
 let suppliedCycle = -1;
+let compost=emptyCompost();
+export const compostWatch=()=>compostBoard(compost,worldDay,stores,economy);
+export const loadCompost=()=>chargeCompost(compost,worldDay,stores,economy);
+export const takeCompost=()=>releaseCompost(compost,worldDay,stores,true);
 let fresh=emptyFresh();
 let haul=emptyHaul();
 export const haulWatch=()=>haulBoard(haul,worldDay);
@@ -369,6 +374,7 @@ export function setWorldDay(day) {
   worldDay = +day || 0;
   simTime = worldDay;
   collectDuty();
+  releaseCompost(compost,worldDay,stores);
   checkFresh();
   checkFreight();
 }
@@ -2627,6 +2633,7 @@ export function resetGame() {
   paused = false;
   worldDay = 0;
   suppliedCycle = -1;
+  compost=emptyCompost();
   fresh=emptyFresh();
   haul=emptyHaul();
   freight = emptyFreight();
@@ -2899,6 +2906,7 @@ export function exportSnapshot() {
     plotId: PLOT.id,
     simTime: worldDay,
     worldDay, suppliedCycle, freight: structuredClone(freight),
+    compost:structuredClone(compost),
     fresh:structuredClone(fresh), haul:structuredClone(haul),
     revenue: economy.revenue,
     modulus: MODULUS_ID,
@@ -3010,6 +3018,7 @@ export function applySnapshot(data) {
   if (data.duty !== undefined && (!validWatch(data.duty,data.tanks,CULTURES) ||
       data.tanks.length!==tanks.length || data.tanks.some((t,i)=>t?.id!==i))) return false;
   if (data.freight !== undefined && !validFreight(data.freight, data.warehouse || [])) return false;
+  if (data.compost !== undefined && !validCompost(data.compost)) return false;
   if (data.fresh !== undefined && !validFresh(data.fresh)) return false;
   if (data.haul !== undefined && !validHaul(data.haul,data)) return false;
   if (data.suppliedCycle != null && (!Number.isSafeInteger(data.suppliedCycle) || data.suppliedCycle < -1)) return false;
@@ -3112,6 +3121,7 @@ export function applySnapshot(data) {
   worldDay = +(data.worldDay ?? data.simTime) || 0;
   suppliedCycle = data.suppliedCycle ?? -1;
   freight = structuredClone(data.freight ?? emptyFreight());
+  compost=structuredClone(data.compost ?? emptyCompost());
   fresh=structuredClone(data.fresh ?? emptyFresh());
   haul=structuredClone(data.haul ?? emptyHaul());
   for(const l of haul.bins)nextLot=Math.max(nextLot,l.id+1);
@@ -3212,6 +3222,7 @@ export function step(dt, t, scale = 1) {
   simTime = worldDay;
   settleDevices();
   collectDuty();
+  releaseCompost(compost,worldDay,stores);
   checkFresh();
   checkHaul();
   stepHaulers(dt);

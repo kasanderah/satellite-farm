@@ -98,7 +98,7 @@ try {
   console.log('supply + direct',both.revenue-cash);
   await cap('split16');
   await page.goto(new URL('flow.html',url).href);
-  await page.evaluate(save=>localStorage.setItem('ringsheaf.gpt.parallel.farm.v17',JSON.stringify(save)),fork);
+  await page.evaluate(save=>localStorage.setItem('ringsheaf.gpt.parallel.farm.v18',JSON.stringify(save)),fork);
   await page.goto(url);await ready();await enter();
   assert.deepEqual((await read()).haul,fork.haul);
   s=await run();

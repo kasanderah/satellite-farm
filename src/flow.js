@@ -1,3 +1,4 @@
+import { COMPOST as c } from './compost.js';
 import { flowModel, utilityCost } from './products.js';
 
 const $ = id => document.getElementById(id);
@@ -53,4 +54,5 @@ const offsetRows = model.offsets.map(o => {
 }).join('');
 
 $('board').innerHTML = model.stages.map(stageHtml).join('')
+  + `<section class="caps"><h2>薯皮的另一条去路 · T 回肥仓</h2><p class="note">制粉留下的 ${c.peel} 份薯皮可用来抵饲料，也可支付 ${c.fee} 送去回肥。满 ${c.first} 日可早取半份肥料，满 ${c.full} 日自动入库一份。早取即清仓，同批只领一次。</p></section>`
   + `<section class="caps"><h2>抵扣上限</h2><ul>${offsetRows}</ul>${notes ? `<ul>${notes}</ul>` : ''}<p class="note">大麦第 43 至 51 个生长日可收获。制成的饲料入自用库存，不能当作麦种。</p></section>`;
