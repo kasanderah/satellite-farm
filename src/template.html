@@ -597,7 +597,125 @@ body.contract-view #dock,body.contract-view .lbl.fld,body.contract-view .lbl.veh
 @media(max-height:730px){#workshop{padding:12px 16px}#ws-grid{margin:10px 0}#ws-lines button{padding:7px 9px}#ws-running{padding:8px 12px}.ws-col{grid-template-rows:minmax(280px,1fr) auto}#ws-right{gap:8px}}
 @media(max-width:920px){#ws-grid{grid-template-columns:minmax(0,1fr) 275px;gap:8px}#ws-right{padding:10px}#workshop #ws-running>div{gap:6px}#ws-running small{width:50px}}
 @media(max-width:750px){#ws-grid{grid-template-columns:1fr}#workshop footer{flex-wrap:wrap}#workshop header small{display:none}}
+#sheet #pb-open,#sheet #pb-deck{display:block;width:100%;color:#d6deb2;text-align:left;padding:9px 11px;border:1px solid #636e54;background:#27322e;letter-spacing:.065em;cursor:pointer;font:13px var(--font);margin:9px 0 0}
+#sheet #pb-open:hover,#sheet #pb-deck:hover{border-color:#c4d997}
+#protein{--ice:#8be6d0;--faint:#a1b1b7;--rust:#f0a76e;--edge:#41515c;--paper:#d7e2df;color:var(--paper);font:14px var(--font);font-variant-numeric:tabular-nums;letter-spacing:.055em;padding:16px 22px;box-sizing:border-box;width:min(1068px,96vw);max-height:95vh;border:1px solid #5e6f75;overflow:auto;scrollbar-width:thin;background:#141d24;box-shadow:0 21px 60px #04080bae}
+#protein::backdrop{background:#040b12b0}
+#protein :is(header,footer,h3,#pb-commands,#pb-stock,.pb-head,.pb-foot){display:flex;align-items:center;gap:10px}
+#protein h2,#protein h3,#protein p{margin:0;font-weight:500}
+#protein header{padding-bottom:12px;border-bottom:1px solid var(--edge)}
+#protein h2{font-size:20px;letter-spacing:.16em}
+#protein h3{font-size:15px;letter-spacing:.085em}
+#protein small,#protein h3 span{color:var(--faint);font-size:12px;font-weight:400;line-height:1.6}
+#protein h3 span,#pb-day,.pb-head small,.pb-foot small{margin-left:auto}
+#pb-day,#protein #pb-place{color:var(--ice)}
+#protein button{cursor:pointer;font:13px var(--font);letter-spacing:.05em;color:var(--paper);background:#202d36;border:1px solid #596771;padding:7px 13px}
+#protein button:enabled:hover,#protein button[aria-pressed=true]{border-color:var(--ice);color:var(--ice)}
+#protein button:disabled{cursor:default;color:#859497;border-color:var(--edge)}
+#protein [hidden]{display:none!important}
+#protein #pb-close{padding:0 5px;font-size:22px;background:none;border:none}
+#pb-racks{display:grid;grid-template-columns:repeat(4,1fr);gap:9px;margin:14px 0}
+#pb-racks button{--tone:#adb9c0;border-color:#40535d;padding:11px 12px;text-align:left;background:#1e2a32}
+#pb-racks button[data-kind=grub]{--tone:#e3b478}
+#pb-racks button[data-kind=bsf]{--tone:#9bd4bc}
+#pb-racks button[aria-pressed=true]{background:#203439;box-shadow:inset 0 2px 0 var(--ice);border-color:var(--ice)}
+.pb-head b{color:var(--tone);font-size:20px;font-weight:500}
+.pb-head strong{font-size:15px;font-weight:500}
+#protein .pb-guard .pb-head small{color:var(--rust)}
+#protein .pb-ripe .pb-head small{color:var(--ice)}
+.pb-drawing{display:block;width:100%;height:clamp(106px,15.5vh,136px);margin:5px 0 6px;color:var(--tone);background:linear-gradient(#88a1b20c 1px,transparent 1px),linear-gradient(90deg,#88a1b20c 1px,transparent 1px),#18252e;background-size:18px 18px}
+.pb-gantry,.pb-empty-cross{display:none}
+.pb-guard .pb-gantry,.pb-off .pb-empty-cross{display:block}
+.pb-off .pb-bay{opacity:.37}
+.pb-off .pb-trays{opacity:.21}
+.pb-lamp{fill:#45535b}
+.pb-lamp.on{fill:currentColor}
+.pb-foot{font-size:13px;color:var(--tone)}
+#pb-lower{display:grid;grid-template-columns:228px minmax(315px,1.15fr) minmax(284px,1fr);gap:10px}
+#pb-lower>section{border:1px solid var(--edge);padding:13px 15px;background:#1a252e}
+#pb-order,#pb-shift{display:flex;flex-direction:column;gap:9px}
+#pb-map{display:grid;grid-template-columns:repeat(7,1fr);gap:3px;margin:10px auto 7px;width:174px}
+#pb-map button{padding:0;height:20px;font-size:12px;background:#2b3a44;border-color:#384b57}
+#pb-map button[data-use=tank]{color:#f0cb8f;border-color:#bf9561;background:#46382c}
+#pb-map button[data-use=hub],#pb-map button[data-use=mill]{color:#9eacb0;background:#152025}
+#pb-map button[data-picked=true]{color:#14252b;background:var(--ice);border-color:#acf9e7}
+#pb-map button:enabled:hover{border-color:white}
+#pb-location small{display:block;text-align:center}
+#pb-pick{display:grid;grid-template-columns:1fr 1fr;gap:7px}
+#pb-pick button{display:flex;flex-direction:column;align-items:flex-start;gap:3px;padding:9px 11px}
+#pb-pick button[aria-pressed=true]{background:#253c3e}
+#pb-pick button[aria-pressed=true]:disabled{border-color:#709f93;color:var(--ice)}
+#protein p{font-size:13px;line-height:1.5;font-weight:400}
+#protein #pb-source{color:#bfccd1}
+#pb-commands{margin-top:auto}
+#pb-commands button{padding:9px 12px}
+#pb-go{flex:1}
+#protein #pb-go:enabled{color:#12252a;background:var(--ice);border-color:var(--ice)}
+#protein #pb-go:enabled:hover{background:#b6f9eb}
+#pb-help,#pb-duty{min-height:37px}
+#pb-chart{display:flex;flex-direction:column;gap:5px;position:relative}
+#pb-chart button{background:none;display:grid;align-items:center;grid-template-columns:26px 1fr 58px;font-size:12px;gap:6px;height:23px;border:none;padding:2px 0;position:relative;text-align:right}
+#pb-chart button>span{height:6px;background:#324651;position:relative}
+#pb-chart button>span:after{content:'';position:absolute;left:var(--deadline);top:-8px;height:22px;border-left:1px dashed #f7b17a}
+#pb-chart button i{display:block;height:6px;background:#8eafb8}
+#pb-chart button.selected i{background:var(--ice)}
+#pb-chart button b{font-size:13px;text-align:left;color:var(--faint);font-weight:400}
+#pb-chart button.selected b{color:var(--ice)}
+#pb-freight{color:var(--ice);margin-top:auto}
+#protein #pb-freight.late{color:var(--rust)}
+#pb-stock{background:#202e36;padding:7px 13px;margin:12px 0;color:#c6d6d5;font-size:13px;justify-content:space-between}
+#protein #pb-buy{font-size:12px;padding:5px 10px}
+#protein footer{justify-content:space-between;border-top:1px solid var(--edge);padding-top:12px}
+#protein footer div{display:flex;gap:5px;white-space:nowrap}
+#protein #pb-message{color:#c2d0d1}
+@media(max-height:720px){
+#protein{padding:10px 16px}#protein header{padding-bottom:7px}#pb-racks{margin:8px 0}#pb-racks button{padding:6px 10px}.pb-drawing{height:96px}#pb-lower>section{padding:10px 13px}#pb-order,#pb-shift{gap:7px}#pb-stock{margin:8px 0;padding:5px 12px}#protein footer{padding-top:8px}}
+@media(max-width:980px){
+#pb-lower{grid-template-columns:210px 1fr}#pb-shift{grid-column:1/-1}#pb-racks{grid-template-columns:1fr 1fr}#pb-order{min-width:0}#protein footer,#pb-stock{flex-wrap:wrap}}
+@media(max-width:620px){
+#pb-lower{grid-template-columns:1fr}#protein{padding:10px}#pb-racks button{padding:6px}#pb-racks{gap:5px}.pb-head,.pb-foot{flex-wrap:wrap}#protein .pb-head{gap:4px}#protein footer button{padding:7px}#protein header small{display:none}.pb-drawing{height:80px}}
+body.pb-scene :is(#sheet,#layers,#tiers,#labels,#hint,#suspend,#subbar){display:none!important}
+#pb-scene{bottom:72px;left:20px;display:none;padding:15px 17px;letter-spacing:.06em;background:#111b22e8}
+body.pb-scene #pb-scene{display:block}
+#pb-scene b{font-weight:500;font-size:16px}
+#pb-scene small{display:block;font-size:13px;color:var(--data);margin:6px 0 10px}
+#pb-scene button{font:12px var(--font);cursor:pointer;padding:6px 9px;color:var(--fg);border:1px solid #677476;background:#24323a}
+#pb-scene button:hover{color:var(--data);border-color:var(--data)}
+#pb-scene #pb-stop{color:var(--data)}
 </style></head><body>
+<div class="hud panel hit" id="pb-scene">
+  <b id="pb-caption"></b><small id="pb-state"></small>
+  <button id="pb-follow">查看全区</button> <button id="pb-stop">暂停 P</button>
+  <button id="pb-back">四槽 B</button> <button id="pb-surface">地表 C</button>
+</div>
+<dialog id="protein" aria-labelledby="pb-title">
+  <header><h2 id="pb-title">蛋白培育</h2><small>培育层　/　B</small><span id="pb-day"></span><button id="pb-close" aria-label="返回">×</button></header>
+  <div id="pb-racks"></div>
+  <div id="pb-lower">
+    <section id="pb-location">
+      <h3>分区图 <span id="pb-place"></span></h3>
+      <div id="pb-map" aria-label="培育层分区"></div>
+      <small>中枢 ◇　加工厂 K　编号为槽位</small>
+    </section>
+    <section id="pb-order">
+      <h3 id="pb-selected"></h3>
+      <div id="pb-pick"></div>
+      <p id="pb-source"></p><p id="pb-target"></p>
+      <div id="pb-commands">
+        <button id="pb-go"></button><button id="pb-visit">到现场 ›</button>
+      </div>
+      <small id="pb-help"></small>
+    </section>
+    <section id="pb-shift">
+      <h3>收获日程 <span id="pb-time"></span></h3>
+      <div id="pb-chart"></div>
+      <p id="pb-freight"></p>
+      <small id="pb-duty"></small>
+    </section>
+  </div>
+  <div id="pb-stock"><span id="pb-inventory"></span><button id="pb-buy"></button></div>
+  <footer><small id="pb-message" role="status"></small><div><button id="pb-pause"></button><button data-pb-rate="1">1×</button><button data-pb-rate="120">120×</button><button data-pb-rate="480">480×</button></div></footer>
+</dialog>
 <dialog id="workshop" aria-labelledby="ws-title">
   <header><h2 id="ws-title">加工车间</h2><small id="ws-loc"></small><span id="ws-day"></span><button id="ws-close" aria-label="返回农场">×</button></header>
   <section id="ws-grid">
@@ -631,7 +749,7 @@ body.contract-view #dock,body.contract-view .lbl.fld,body.contract-view .lbl.veh
     <div id="fr-vessel"></div><div><small>距开航　</small><strong id="fr-countdown"></strong> 日</div><i id="fr-timebar"></i>
   </section>
   <p id="fr-guide"></p><section id="fr-manifests" aria-live="polite"></section><p id="fr-receipt"></p>
-  <footer><span>查看货单时暂停，退出后恢复原状态</span><button data-go="fields">田间排种 ›</button><button data-go="store">仓库加工 ›</button><button data-go="workshop">车间 K ›</button></footer>
+  <footer><span>查看货单时暂停，退出后恢复原状态</span><button data-go="fields">田间排种 ›</button><button data-go="store">仓库加工 ›</button><button data-go="workshop">车间 K ›</button><button data-go="protein">培育 B ›</button></footer>
 </dialog>
 <button class="hud panel hit" id="freight-toggle" aria-label="联供货舱" aria-haspopup="dialog">
   <svg viewBox="0 0 30 26" fill="none" stroke="currentColor" stroke-width="1.35" aria-hidden="true"><path d="M1 8h4v10H1zm4-3h16l7 6v4l-7 6H5zm5 0v16m6-16v16M7 2h12M7 24h12m1-14h3v5h-3z"/></svg>

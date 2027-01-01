@@ -26,6 +26,8 @@ import { CULT_EMPTY } from './lab-catalog.js';
 import { makeColony } from './colony-art.js';
 import { installPlotPanel } from './plot-panel.js';
 import { supplyWatch, deliverSupply } from './_shared.js';
+import { cultureDuty } from './_shared.js';
+import { installProtein } from './culture-panel.js';
 import { installWorkshop } from './workshop-panel.js';
 import { installFreight } from './freight-panel.js';
 import { supplyPanel, updateSupply } from './supply-panel.js';
@@ -2522,6 +2524,7 @@ function pitchOf(d) {
 }
 const camS = { x: HUBC, z: HUBC, y: 0, d: legacyView(4200), yaw: 0, pOff: 0, lookUp: 0, fovAdd: 0, deck: false }, camT = { ...camS };
 let viewLayer = 'surface';
+let inspection=null;
 let poseLock = null;
 let followLock = null;
 buildPlotSection();
@@ -3447,6 +3450,13 @@ R.domElement.addEventListener('wheel', e => {
 const keys = {};
 addEventListener('keydown', e => {
   if ($('forecast').open) return;
+  if ($('protein').open) {
+    if (!e.repeat && !e.ctrlKey && !e.altKey && !e.metaKey) {
+      if(e.code==='KeyB') protein.close();
+      if(e.code==='KeyP') $('pb-pause').click();
+    }
+    return;
+  }
   if ($('workshop').open) {
     if (!e.repeat && !e.ctrlKey && !e.altKey && !e.metaKey) {
       if (e.code==='KeyK') workshop.close();
@@ -3469,8 +3479,10 @@ addEventListener('keydown', e => {
   }
   keys[e.key.toLowerCase()] = true;
   if (e.code === 'KeyJ' && !e.repeat && !e.ctrlKey && !e.altKey && !e.metaKey) { freightPanel.open(); return; }
+  if (e.code === 'KeyB' && !e.repeat && !e.ctrlKey && !e.altKey && !e.metaKey) { protein.open(mode==='deck'?deckTank:undefined); return; }
   if (e.code === 'KeyK' && !e.repeat && !e.ctrlKey && !e.altKey && !e.metaKey) { workshop.open(); return; }
   if (e.code === 'KeyG' && !e.repeat && !e.ctrlKey && !e.altKey && !e.metaKey) { plotPanel.toggle(); return; }
+  if (e.key==='Escape' && inspection) {showLayer('surface');return;}
   if (e.key === 'Escape' && plotPanel.open) { plotPanel.toggle(false); return; }
   if (e.key === 'p' || e.key === 'P') { setPaused(!paused); paintPause(); }
   if (e.key === '[' || e.key === '【' || (e.code === 'BracketLeft' && e.key !== '{')) stepRate(-1);
@@ -3606,6 +3618,7 @@ function refreshLayerProps() {
   convAt.on = false;
 }
 function leaveDeck() {
+  endInspection();
   if (viewLayer === 'surface' && !cut.on) return;
   viewLayer = 'surface';
   camS.deck = camT.deck = false;
@@ -3622,6 +3635,7 @@ function holdCamera() {
 }
 function showLayer(id) {
   const next = LAYERS.some(l => l.id === id) ? id : 'surface';
+  if (inspection && next!=='grow') endInspection();
   if (next === viewLayer && !cut.on) { paintLayers(); return; }
   holdCamera();
   if (cut.on) setCut(false);
@@ -3877,7 +3891,8 @@ function paintSheet() {
     const watch = millWatch();
     const site = millSite();
     el.insertAdjacentHTML('beforeend', millPanel(watch, warehouse, economy.revenue, stores.peel, site && fieldCode(site)));
-    $('mill-panel').insertAdjacentHTML('beforeend', returnPanel(returnRoute(watch.mill), secName));
+    $('mill-panel').insertAdjacentHTML('beforeend', returnPanel(returnRoute(watch.mill), secName) +
+      '<button type="button" id="pb-open">蛋白培育　B　·　四槽排期 / 机械臂值守　›</button>');
     const offer = supplyWatch();
     $('mill-panel').insertAdjacentHTML('beforebegin', '<button id="freight-reminder" type="button" hidden></button>' + supplyPanel(offer));
     updateSupply($('supply'), offer);
@@ -3914,7 +3929,7 @@ function paintSheet() {
       : `<button type="button" class="sell" id="mill-run"${mill.state === 'ready' && potatoStock() >= mill.recipe.inputs[0].qty ? '' : ' disabled'}>土豆制淀粉</button><button type="button" class="sell" id="mill-del"${mill.state === 'job' ? ' disabled' : ''}>拆除</button>`;
     const feedLine = `开蛴螬：饲料 ${stockText(feed.fromShop)}（皮最多抵 ${Math.round(feed.cap * 100)}%）· 现有皮 ${stockText(stores.peel)} · 饲料 ${stockText(stores.feed)}`;
     const picked = deckBlock ? secName(deckBlock.bi, deckBlock.bj) : '先点一块非中枢单元';
-    el.innerHTML = `<div class="who"><b>培育层</b><span>${DECK_CLIMATE.temp}°C · 湿度 ${DECK_CLIMATE.rh}%</span></div><p class="note">设定值，不是天气。${feedLine}</p><p class="note">养殖装在点中的单元上。当前 ${picked}。中枢不装培养槽。</p><div class="who"><b>加工厂</b><span data-mill>${millLine}</span></div><p class="note">拉斯提卡可制粉或冻干，旧版土豆可制淀粉。薯皮可抵部分蛴螬饲料。建造 ${fmt(mill.cost)} · ${mill.days} 日。水电在加工时从营收扣。</p><div class="buyline">${millBtns}</div><button type="button" class="sell" id="mill-open">仓库 · 拉斯提卡加工 ›</button>${rows}<div class="buyline"><button type="button" class="sell" data-spawn="grub">养蛴螬</button><button type="button" class="sell" data-spawn="bsf">养黑水虻</button></div><div class="buyline"><button type="button" class="sell" id="tend">照料</button><button type="button" class="sell" id="harvest">收获</button></div>`;
+    el.innerHTML = `<div class="who"><b>培育层</b><span>${DECK_CLIMATE.temp}°C · 湿度 ${DECK_CLIMATE.rh}%</span></div><button type="button" id="pb-deck">蛋白培育　B　·　查看四槽 ›</button><p class="note">设定值，不是天气。${feedLine}</p><p class="note">养殖装在点中的单元上。当前 ${picked}。中枢不装培养槽。</p><div class="who"><b>加工厂</b><span data-mill>${millLine}</span></div><p class="note">拉斯提卡可制粉或冻干，旧版土豆可制淀粉。薯皮可抵部分蛴螬饲料。建造 ${fmt(mill.cost)} · ${mill.days} 日。水电在加工时从营收扣。</p><div class="buyline">${millBtns}</div><button type="button" class="sell" id="mill-open">仓库 · 拉斯提卡加工 ›</button>${rows}<div class="buyline"><button type="button" class="sell" data-spawn="grub">养蛴螬</button><button type="button" class="sell" data-spawn="bsf">养黑水虻</button></div><div class="buyline"><button type="button" class="sell" id="tend">照料</button><button type="button" class="sell" id="harvest">收获</button></div>`;
   }
 }
 function returnToLook() {
@@ -3932,6 +3947,7 @@ function returnToLook() {
   syncBuildView();
 }
 function setMode(id) {
+  if(inspection && id!=='deck')endInspection();
   if (id !== 'deck' && viewLayer !== 'surface') {
     holdCamera();
     viewLayer = 'surface';
@@ -4079,6 +4095,7 @@ $('sheet').addEventListener('click', e => {
     paintKpi();
     return;
   }
+  if (e.target.id === 'pb-open' || e.target.id === 'pb-deck') { protein.open(mode==='deck'?deckTank:undefined); return; }
   if (e.target.id === 'shop-link') { workshop.open(); return; }
   if (e.target.id === 'mill-build') {
     const site = millSite();
@@ -5514,21 +5531,88 @@ const plotPanel = installPlotPanel({
 paintPause();
 paintRates();
 paintWorldClock();
+function onProductionSpeed(value) {
+  runClock();
+  if(value===null) setPaused(!paused);
+  else { setTimeScale(value); setPaused(false); }
+  paintPause(); paintRates(); saveSoon();
+}
+function refreshProduction() { if(mode==='store'||mode==='deck') paintSheet(); paintKpi(); }
+// 跟随的是现场已有的巡检龙门，值守名额只决定哪一批由系统到期入仓。
+function endInspection(){
+  if(!inspection)return;
+  const old=inspection.before;
+  inspection=null;
+  document.body.classList.remove('pb-scene');
+  Object.assign(camS,old);Object.assign(camT,old);
+}
+function setProteinView(wide){
+  if(!inspection)return;
+  const {center}=inspection;
+  inspection.wide=wide;
+  const pose={x:center.x,z:center.z,d:wide?196:26,yaw:(wide?-32:-48)*DEG,pOff:(wide?-8:-12)*DEG,lookUp:wide?0:5,fovAdd:wide?5:8};
+  Object.assign(camS,pose);Object.assign(camT,pose);
+  $('pb-follow').textContent=wide?'跟随龙门':'查看全区';
+}
+function updateInspection(){
+  if(!inspection)return;
+  const {tank,art,wide,started}=inspection;
+  const w=cultureWatch(tank);
+  if(!w||tank.startedAt!==started || viewLayer!=='grow' || mode!=='deck'){
+    endInspection();
+    if(viewLayer==='grow' && mode==='deck')showLayer('surface');
+    return;
+  }
+  const pos=art?.group.userData.grub.live?.[0];
+  if(pos&&!wide){
+    camS.x=camT.x=art.at.x+pos.x*cultScale;
+    camS.z=camT.z=art.at.z+pos.z*cultScale;
+  }
+  const status=w.ready?'可收获':('剩 '+(Math.ceil((w.days-w.day)*10)/10).toFixed(1)+' 日');
+  const title='0'+(tank.id+1)+' 号槽　'+w.name+'　/　'+secName(art.bi,art.bj);
+  const line=status+'　·　'+(cultureDuty().slot===tank.id?'机械臂值守':'手动收获')+(wide?'':'　·　龙门 '+(pos?.phase||'巡检'));
+  if($('pb-caption').textContent!==title)$('pb-caption').textContent=title;
+  if($('pb-state').textContent!==line)$('pb-state').textContent=line;
+  $('pb-stop').textContent=paused?'继续 P':'暂停 P';
+}
+$('pb-follow').onclick=()=>{if(inspection)setProteinView(!inspection.wide);};
+$('pb-back').onclick=()=>protein.open(deckTank);
+$('pb-stop').onclick=()=>onProductionSpeed(null);
+$('pb-surface').onclick=()=>showLayer('surface');
+function visitProtein(tank) {
+  const site=tankSite(tank);
+  if (!site || !tank.species) return;
+  plotPanel.toggle(false);
+  holdCamera();
+  camLock=false;lockFocus=null;millPlace=false;
+  const before=inspection?.before??{x:camS.x,z:camS.z,d:camS.d,yaw:camS.yaw,pOff:camS.pOff,lookUp:camS.lookUp,fovAdd:camS.fovAdd};
+  deckBlock=site;deckHub=false;deckTank=tank.id;
+  syncCultureArt();placeTanks();
+  showLayer('grow');
+  const block=deckArtInfo.grubs.find(g=>g.bi===site.bi&&g.bj===site.bj);
+  const center=block?.pad || blockCenter(site.bi,site.bj);
+  const art=grubInstalled.get(cultureKey(site.bi,site.bj));
+  if(!art)return;
+  inspection={tank,art,before,started:tank.startedAt,center};
+  document.body.classList.add('pb-scene');
+  art.motion(0,'job',art.seconds??0);
+  setProteinView(false);
+  updateInspection();
+  paintSheet();
+}
+const protein=installProtein({
+  clock:runClock,save:saveNow,visit:visitProtein,rate:onProductionSpeed,refresh:refreshProduction,
+});
 const workshop = installWorkshop({
   clock:runClock, site:millSite, save:saveNow, address:p=>secName(p.bi,p.bj),
   hold() { setPaused(true); paintPause(); saveSoon(); },
-  refresh() { if(mode==='store'||mode==='deck') paintSheet(); paintKpi(); },
-  rate(value) {
-    runClock();
-    if(value===null) setPaused(!paused);
-    else { setTimeScale(value); setPaused(false); }
-    paintPause(); paintRates(); saveSoon();
-  },
+  refresh:refreshProduction, rate:onProductionSpeed,
 });
 const freightPanel = installFreight({
   clock:runClock, save:saveNow,
   refresh() { if (mode==='store') paintSheet(); paintKpi(); },
   go(dest) {
+    if (dest==='protein') { protein.open(); return; }
     if (dest==='workshop') { workshop.open(); return; }
     if (dest==='fields') { setMode('look'); plotPanel.toggle(true); }
     else { plotPanel.toggle(false); setMode('store'); }
@@ -5553,8 +5637,9 @@ function frame(now) {
   frames++; fpsAcc += raw; if (fpsAcc > 0.5) { fpsShow = frames / fpsAcc; frames = 0; fpsAcc = 0; }
   const dt = Math.min(rdt, 0.1); t += dt; U.uTime.value = t;
   runClock();
-  if ($('workshop').open) {
-    workshop.paint(now);
+  if ($('workshop').open || $('protein').open) {
+    if ($('workshop').open) workshop.paint(now);
+    else protein.paint(now);
     paintKpi();
     freightPanel.paint(now);
     drainLog();
@@ -5562,6 +5647,7 @@ function frame(now) {
     return;
   }
   poseWorks(); writeFields();
+  updateInspection();
   // 镜头
   const ks = camT.d * 0.6 * dt; const s = Math.sin(camT.yaw), c = Math.cos(camT.yaw);
   const pad = keys.w || keys.a || keys.s || keys.d || keys.arrowup || keys.arrowdown || keys.arrowleft || keys.arrowright;
@@ -5802,7 +5888,10 @@ function frame(now) {
     if (sig !== cultureSig) { cultureSig = sig; syncCultureArt(); placeTanks(); }
   }
   if (viewLayer === 'grow') {
-    for (const art of grubInstalled.values()) if (art.group.visible) art.motion(0, 'job');
+    for (const art of grubInstalled.values()) if (art.group.visible) {
+      art.seconds=(art.seconds??0)+(paused?0:dt);
+      art.motion(0,'job',art.seconds);
+    }
   }
   applyDeckView();
   paintPicks();

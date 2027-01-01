@@ -2,6 +2,7 @@
 //  环穗 (Ringsheaf) · v3.1 「环带殖民卫星」（轨道制图 × 冷静工业）
 //  _shared.js —— 色板 / 作物参数 / 农场布局 / 自动化模拟（纯数据与逻辑，不含渲染）
 // =====================================================================
+import { clearWatch, validWatch } from './culture.js';
 import { basalPlan } from './inputs.js';
 import { productById, recipeById, deviceById, shopRows, utilityCost, LOOP_OFFSETS } from './products.js';
 import { emptyFreight, validFreight, freightBoard, bookFreight, unloadFreight, advanceFreight } from './freight.js';
@@ -330,6 +331,7 @@ export function deliverSupply() {
 export function setWorldDay(day) {
   worldDay = +day || 0;
   simTime = worldDay;
+  collectDuty();
   checkFreight();
 }
 // 昼区中心在环向上的角。一世界日走一整圈，加速时跟这口钟，不跟墙钟。
@@ -2172,7 +2174,29 @@ export function onHubParcel(x, z) {
   if (!f || f.crop >= 0) return false;
   return Math.floor(f.i / L.PER) === L.HUBX && Math.floor(f.j / L.PER) === L.HUBZ;
 }
+let duty=clearWatch();
+export function cultureDuty() { return {slot:duty.slot,last:duty.last?{...duty.last}:null}; }
+export function assignDuty(id) {
+  if (id===null) { duty.slot=null; return true; }
+  const target=Number.isInteger(id) && cultureWatch(tanks[id]);
+  if (!target || target.ready) return false;
+  duty.slot=id;
+  return true;
+}
+function watchEnd(){
+  if (duty.slot===null) return null;
+  const tank=tanks[duty.slot], w=cultureWatch(tank);
+  return w?tank.startedAt+w.days:null;
+}
+function collectDuty(){
+  const end=watchEnd();
+  if (end==null || worldDay+1e-9<end) return;
+  const slot=duty.slot;
+  const species=tanks[slot].species;
+  if (collectTank(slot,end,true).ok) duty.last={slot,species,day:end};
+}
 function blankTanks() {
+  duty=clearWatch();
   for (const t of tanks) { t.species = null; t.startedAt = 0; t.tended = false; t.bi = null; t.bj = null; }
 }
 export function tankSite(tank) {
@@ -2407,7 +2431,7 @@ export function startCulture(tankId, speciesId, block) {
   if (site.hub || (site.bi === L.HUBX && site.bj === L.HUBZ)) return { ok: false, reason: 'hub' };
   const mill = devices.find(d => d.kind === 'mill');
   if (mill && mill.bi === site.bi && mill.bj === site.bj) return { ok: false, reason: 'mill' };
-  if (tanks.some(t => t !== tank && t.species && t.bi === site.bi && t.bj === site.bj)) return { ok: false, reason: 'busy' };
+  if (tanks.some(t => t !== tank && t.species && tankSite(t)?.bi === site.bi && tankSite(t)?.bj === site.bj)) return { ok: false, reason: 'busy' };
   const plan = cultureFeedPlan(spec.id);
   if (stores.feed + 1e-9 < plan.fromShop) return { ok: false, reason: 'feed', need: plan.fromShop };
   const recipe = spec.id === 'grub' ? recipeById('grub-culture') : null;
@@ -2428,7 +2452,8 @@ export function tendCulture(tankId) {
   tank.tended = true;
   return { ok: true, tank: tank.id };
 }
-export function harvestCulture(tankId) {
+export function harvestCulture(tankId) { return collectTank(tankId,worldDay,false); }
+function collectTank(tankId,at,auto) {
   const tank = tanks[tankId];
   const watch = cultureWatch(tank);
   if (!tank?.species || !watch) return { ok: false, reason: 'empty' };
@@ -2440,14 +2465,15 @@ export function harvestCulture(tankId) {
   const lot = {
     id: nextLot++, crop: spec.id, name: spec.name, kind: 'protein',
     liters: product.lotKg, unit: product.unit || 'kg',
-    listPrice: product.sellPrice, i: null, j: null, t: worldDay,
+    listPrice: product.sellPrice, i: null, j: null, t: at,
   };
   warehouse.push(lot);
   if (spec.id === 'grub') {
     const frass = recipeById('grub-culture').outputs.find(o => o.id === 'frass');
     stores.frass += frass.qty;
   }
-  log.push({ type: 'store', pay: 0, listPrice: lot.listPrice, crop: spec.id, name: spec.name, i: null, j: null, t: worldDay });
+  log.push({ type: 'store', pay: 0, listPrice: lot.listPrice, crop: spec.id, name: auto ? '机械臂收获 · '+lot.name : lot.name, i: null, j: null, t: at });
+  if (duty.slot===tankId) duty.slot=null;
   tank.species = null;
   tank.startedAt = 0;
   tank.tended = false;
@@ -2782,6 +2808,7 @@ export function exportSnapshot() {
       bi: d.bi, bj: d.bj, fi: d.fi, fj: d.fj, startedAt: d.startedAt || 0, readyAt: d.readyAt || 0,
       job: d.job ? { ...d.job } : null, next: d.next ?? null,
     })),
+    duty: cultureDuty(),
     tanks: tanks.map(t => ({
       id: t.id, species: t.species, startedAt: t.startedAt || 0, tended: !!t.tended,
       bi: Number.isInteger(t.bi) ? t.bi : null, bj: Number.isInteger(t.bj) ? t.bj : null,
@@ -2871,6 +2898,8 @@ export function applySnapshot(data) {
   if (!data || data.schema !== 2 || data.plotId !== PLOT.id || !Array.isArray(data.fields)) return false;
   // 没有模数或模数不是这一版：世界尺度对不上，拒绝读入，调用方清档。
   if (data.modulus !== MODULUS_ID) return false;
+  if (data.duty !== undefined && (!validWatch(data.duty,data.tanks,CULTURES) ||
+      data.tanks.length!==tanks.length || data.tanks.some((t,i)=>t?.id!==i))) return false;
   if (data.freight !== undefined && !validFreight(data.freight, data.warehouse || [])) return false;
   if (data.suppliedCycle != null && (!Number.isSafeInteger(data.suppliedCycle) || data.suppliedCycle < -1)) return false;
   if ((data.devices || []).some(d => d.kind === 'mill' && (!validMillJob(d.job) || (d.next != null && !plannedLine(d.next))))) return false;
@@ -2967,6 +2996,7 @@ export function applySnapshot(data) {
       tank.bj = Number.isInteger(+t.bj) && t.bj != null && t.bj !== '' ? +t.bj : null;
     }
   } else blankTanks();
+  duty=structuredClone(data.duty ?? clearWatch());
   worldDay = +(data.worldDay ?? data.simTime) || 0;
   suppliedCycle = data.suppliedCycle ?? -1;
   freight = structuredClone(data.freight ?? emptyFreight());
@@ -3010,6 +3040,17 @@ export function step(dt, t, scale = 1) {
   const total = dt * sc;
   const days = total / DAY_SECONDS;
   const start = worldDay;
+  // 在值守槽成熟时分段，以免同一步内跨过开航日，错过提前完工的两种货。
+  const due=watchEnd();
+  if (due!=null && total>0) {
+    const left=(due-start)*DAY_SECONDS;
+    if (left>1e-6 && left<total-1e-6) {
+      step(left/sc,t,sc);
+      step((total-left)/sc,t,sc);
+      return;
+    }
+    if(left<=1e-6) collectDuty();
+  }
   // 大步跨过建成或前批完工时先结算到交接点，不能把后批白白推迟一整步。
   const pending = devices.find(d=>d.kind==='mill' && d.next);
   if (pending && total>0) {
@@ -3044,6 +3085,7 @@ export function step(dt, t, scale = 1) {
   worldDay = start + days;
   simTime = worldDay;
   settleDevices();
+  collectDuty();
   stepHaulers(dt);
   stepDrones(t);
   if (afterStepHook && total > 0) afterStepHook(total);

@@ -1127,6 +1127,8 @@ function buildGrubTrough(opts) {
   const PHASE = { rest: '停靠', empty: '空驶', work: '作业', lift: '起箱', carry: '送出', drop: '交出', pick: '取箱', return: '回位', place: '落箱', sel: '选中', break: '损坏' };
   const statusColor = { rest: '#e2b15c', empty: '#6eb6ff', work: '#3dff7a', break: '#ff5a4a' };
 
+  const signalPaint=mat({ color:'#db6d38',roughness:.6,metalness:.24 });
+  const bright=mat({ color:'#edf1e5',roughness:.55,metalness:.22 });
   const makeGantry = () => {
     const gantry = new THREE.Group();
     gantry.position.y = y0;
@@ -1138,13 +1140,41 @@ function buildGrubTrough(opts) {
     };
     for (const s of [-1, 1]) {
       addG(0.34, legH, 0.34, 0, legH / 2, s * legZ, steelMat);
-      addG(0.85, 0.2, 0.62, 0, 0.12, s * legZ, darkMat);
+      const z=s*legZ;
+      addG(1.52,.24,.71,0,.14,z,darkMat);
+      addG(1.33,.25,.61,0,.37,z,steelMat);
+      addG(.59,.98,.53,0,.92,z,bright);
+      addG(.62,.23,.57,0,1.13,z,signalPaint);
+      addG(.41,.47,.41,0,legH-.24,z,railMat);
+      addG(.43,.16,.44,0,legH-.54,z,signalPaint);
+      addG(.42,.13,.46,0,legH+.2,z,signalPaint);
+      addG(.11,2.56,.126,-.202,2.66,z,darkMat);
+      addG(.12,1.65,.17,0,legH-.65,z-s*.59,railMat).rotation.x=-s*.8;
+      for(const x of [-.52,.52]){
+        addG(.23,.18,.73,x,.2,z,railMat);
+        addG(.15,.1,.63,x,.43,z,signalPaint);
+      }
     }
     addG(0.46, 0.34, legZ * 2 + 0.7, 0, legH, 0, steelMat);
     addG(0.16, 0.12, legZ * 2 - 0.4, 0, legH - 0.72, 0, steelMat);
     addG(1.25, 0.62, 0.9, 0, legH + 0.46, 0, darkMat);
+    // 伸缩导向杆上下端分别固定在横梁与升降头，随提箱、落箱实时改变长度。
+    const rods=[-.19,.19].map(z=>addG(.105,1,.105,0,0,z,steelMat));
+    addG(.66,.32,.91,0,legH-.35,0,railMat);
+    addG(1.34,.14,.98,0,legH+.52,0,signalPaint);
+    addG(1.03,.09,.84,0,legH+.81,0,steelMat);
+    addG(.27,.24,.27,0,legH+.91,0,darkMat);
+    addG(1.2,.13,.28,.71,legH-.18,0,railMat);
+    for(const side of [-1,1]){
+      addG(.51,.091,legZ-.84,0,legH+.18,side*legZ*.535,bright);
+      addG(.51,.078,legZ-.65,0,legH-.081,side*legZ*.535,signalPaint);
+      for(let i=0;i<3;i++)addG(.55,.17,.087,0,legH+.02,side*(legZ-.51-i*.16),darkMat).rotation.x=-.38;
+    }
     const head = new THREE.Group();
     gantry.add(head);
+    head.add(box(.75,.16,.8,0,.18,0,signalPaint));
+    head.add(box(.43,.16,.43,0,-.19,0,railMat));
+    head.add(box(.27,.13,.27,0,-.79,0,signalPaint));
     const headBody = box(0.62, 0.28, 0.62, 0, 0, 0, steelMat);
     headBody.castShadow = false;
     head.add(headBody);
@@ -1184,7 +1214,7 @@ function buildGrubTrough(opts) {
     groups.rig.meshes.push(lamp, tip);
     groups.status.meshes.push(beacon, label);
     g.add(gantry);
-    return { gantry, head, carried, fill, statusMat, label, labelMat, labelText: '停靠', lampHalo, tipHalo, statusHalo };
+    return { gantry, head, rods, carried, fill, statusMat, label, labelMat, labelText: '停靠', lampHalo, tipHalo, statusHalo };
   };
 
   const westOf = (row) => (row < 2 ? x0 + pitchX - troughL / 2 + 1.4 : xStart);
@@ -1327,14 +1357,14 @@ function buildGrubTrough(opts) {
     ring,
     ownState: true,
     lightGroups: [...plot.lightGroups, groups.vat, groups.rig, groups.status],
-    motion(_p, st) {
+    motion(_p, st, elapsed) {
       plot.motion(_p, st);
       if (st !== 'job') jobAnchor = null;
       else if (env.frozen == null && jobAnchor == null) {
         jobAnchor = performance.now() / 1000;
         futureJobs.patrol();
       }
-      const live = jobAnchor == null ? 0 : performance.now() / 1000 - jobAnchor;
+      const live = elapsed ?? (jobAnchor == null ? 0 : performance.now() / 1000 - jobAnchor);
       const t0 = env.frozen != null && st === 'job' ? ((env.frozen % 1) + 1) % 1 * rigs[0].script.total : live;
       const hidden = new Set();
       const phases = [];
@@ -1366,14 +1396,18 @@ function buildGrubTrough(opts) {
           head.position.y = 3.35;
           kind = st === 'sel' ? 'sel' : 'rest';
         }
+        for(const rod of rig.rods){
+          rod.position.y=(legH+head.position.y)/2;
+          rod.scale.y=Math.max(.02,legH-head.position.y);
+        }
         gantry.position.x = pose.x;
         gantry.position.z = pose.z;
         const key = st === 'break' ? 'break' : st !== 'job' ? 'rest' : (mode === 'empty' ? 'empty' : 'work');
         statusMat.emissive.set(statusColor[key]);
         statusMat.emissiveIntensity = key === 'break' ? 1.4 : key === 'rest' ? 2.6 : 4.6;
         for (const s of rig.statusHalo) s.material.color.set(statusColor[key]);
-        fadeHalos(rig.statusHalo, key === 'break' ? 0.4 : key === 'rest' ? 0.72 : 1);
-        fadeHalos(rig.lampHalo, st === 'break' ? 0.16 : 1);
+        fadeHalos(rig.statusHalo, key === 'break' ? 0.26 : key === 'rest' ? 0.42 : 0.61);
+        fadeHalos(rig.lampHalo, st === 'break' ? 0.16 : 0.44);
         fadeHalos(rig.tipHalo, st === 'break' ? 0.16 : 1);
         const caption = PHASE[kind] || (mode === 'empty' ? '空驶' : '作业');
         setLabel(rig, caption);

@@ -2,6 +2,13 @@
 
 环穗 (Ringsheaf) is a browser farm on the inner surface of a colony ring. This slice is one person's plot on the test satellite 农神VIII: about 3.9 km along the ring by the full width of the band. 农神VIII is the satellite, not the title of the game. The rest of the ring is a frozen neighbor backdrop, so the curl, the walls, and the parent planet still read the way the v3.1 art sample does. Nothing here is multiplayer. Your farm is one JSON document that can later be saved or handed over as a neighbor snapshot.
 
+## 平行版 v6.47-gpt.11 · 四槽值守
+
+- 按 B，或从仓库、培育层、联供进入蛋白培育。分区图和世界里的培养槽共用位置。点击空槽、选择分区和产物，再点开槽。四槽可同时工作，中枢、加工厂与在用区不可重复占用。沿用既有地下范围，未改动表层产权。每个槽号代表一批货。
+- 只有一个自动收获名额。成熟前可指定、解除或改派，值守的批次到期自动收获一次，其他批次保持手动。空槽不会自动再开。原料、薯皮抵料、虫粪沙回流、联供优先装舱都复用原有规则。黑水虻 13 日可收，蛴螬 65 日可收。收获时间必须早于开航。日程横条表示距成熟还有多久，虚线表示距本班开航还有多久。
+- 「到现场」跟随分区内的巡检龙门，近景可切换全区。按 B 回到槽位，C 回地表。巡检动画随暂停停下，伸缩导杆连接横梁和工作头。两个品种复用现场模型。值守为操作层的单批自动化，暂未模拟跨区移动和实物运输。
+- 新档 J 接远航，05 号田种拉斯提卡，K 建厂预约冻干。B 开蛴螬并交给机械臂，480× 运行至第 72 日可看联供回执。旧档 v9 至 v1 默认保持手动操作，新档单独写 v10。新增 `test/culture.test.mjs`、`node tools/protein-check.mjs`。版本中的机具、配方、收获周期与经济数字均为游戏原型参数。
+
 ## 平行版 v6.46-gpt.10 · 加工车间
 
 - 按 K 或从仓库、联供货单打开车间。拖动画面查看料斗、滚筒、管路与输送台，点复位视角回正。三条工艺共用一套程序生成的机组示意模型，工位状态、动作相位和指示灯读取当前批次。可在未建厂时预览，建厂仍受资金和选址限制。

@@ -1,4 +1,4 @@
-import { freightWatch, reserveFreight, cancelFreight, millWatch, cultureWatch, tanks } from './_shared.js';
+import { freightWatch, reserveFreight, cancelFreight, millWatch, cultureWatch, cultureDuty, tanks } from './_shared.js';
 import { FREIGHT_DAYS, routes } from './freight.js';
 import { recipeById } from './products.js';
 
@@ -41,6 +41,10 @@ function hint(route, item, remaining) {
   if (route.active && ready(item)) return '已装齐';
   if (item.available >= item.need - 1e-8) return '现货齐';
   if (item.crop === 'grub') {
+    const assigned=cultureDuty().slot;
+    const guard=assigned==null?null:cultureWatch(tanks[assigned]);
+    if (guard?.id==='grub' && guard.days-guard.day<remaining-1e-9)
+      return days(guard.days-guard.day)+' 日后自动收获';
     const runs = tanks.map(cultureWatch).filter(w=>w?.id==='grub');
     const left = runs.length ? Math.min(...runs.map(w=>w.days-w.day)) : recipeById('grub-culture').timeDays;
     if (left<=0) return '去仓库收获';
