@@ -1,13 +1,15 @@
 // 农场的一次连续作业。持久化数据不引用场景、DOM、回调或已经发过的事件。
 import { JOBS, PLANT_CROPS, PREP_RECIPES, requestPrep, setNextCrop } from './framework-b.js';
 
+import { canBale } from './straw.js';
 import { validReceipt } from './inputs.js';
 import { CONTRACT, makeContractRig } from './contract.js';
 
-export const SAVE_KEY = 'ringsheaf.gpt.parallel.farm.v22';
-export const PREVIOUS_SAVE = 'ringsheaf.gpt.parallel.farm.v21';
+export const SAVE_KEY = 'ringsheaf.gpt.parallel.farm.v23';
+export const PREVIOUS_SAVE = 'ringsheaf.gpt.parallel.farm.v22';
 export function readFarmSave(storage) {
   return storage.getItem(SAVE_KEY) ?? storage.getItem(PREVIOUS_SAVE) ??
+    storage.getItem('ringsheaf.gpt.parallel.farm.v21') ??
     storage.getItem('ringsheaf.gpt.parallel.farm.v20') ??
     storage.getItem('ringsheaf.gpt.parallel.farm.v19') ??
     storage.getItem('ringsheaf.gpt.parallel.farm.v18') ??
@@ -75,6 +77,10 @@ export function validSeason(s) {
   } else if (machines.has(CONTRACT.id)) return false;
   if (ids.size !== s.fields.length || machines.size !== s.machines.length) return false;
   for (const f of s.fields) {
+    if (f.bale != null && (f.bale !== true || (f.plant?.cropId ?? f.defer?.cropId ?? f.nextCrop) !== 'feed_barley' ||
+        (f.plant?.stored && !canBale(f)))) return false;
+    if (f.lastSeason?.baled != null && (f.lastSeason.baled !== true || f.lastSeason.crop !== 'feed_barley' ||
+        f.lastSeason.outcome !== 'stored')) return false;
     if (f.inputs != null && (!validReceipt(f.inputs, f.plant?.cropId ?? f.defer?.cropId ?? f.nextCrop) || !(f.defer || f.prep || f.plant || f.nextCrop))) return false;
     if (f.lastSeason?.inputs != null && !validReceipt(f.lastSeason.inputs, f.lastSeason.crop)) return false;
     if (f.serviceFee != null && (!s.contract || f.serviceFee !== CONTRACT.fee || !(f.defer || f.prep || f.plant || f.nextCrop))) return false;
@@ -88,7 +94,8 @@ export function validSeason(s) {
       if (!crop || (crop.graph.entry.job !== f.plant.stageId && !crop.stages.some(t => t.id === f.plant.stageId))) return false;
     }
   }
-  const known = item => ids.has(item.fieldId) && !!JOBS[item.jobId];
+  const known = item => ids.has(item.fieldId) && !!JOBS[item.jobId] &&
+    (item.jobId !== 'bale' || item.lane === 'plant' && canBale(s.fields.find(f=>f.id===item.fieldId)));
   return s.queue.every(known)
     && s.vehicles.every(r => machines.has(r.machineId) && [r.x, r.z, r.ang].every(Number.isFinite))
     && s.orders.every(o => known(o) && drives.has(o.machineId) && o.progress >= 0 && o.progress <= 1

@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import { createSurfaceBuilders } from './lab-surface.js';
 import { CELL } from './modulus.js';
+import { balerKit, strawKit } from './baler-art.js';
 import { CONTRACT } from './contract.js';
 import { Kit, omniKit } from './prefabs.js';
 
@@ -102,6 +103,8 @@ for (const id of IDS) {
   span[id] = spanOf(surfaceKits[id]);
 }
 surfaceKits.omni = omniKit();
+surfaceKits.baler = balerKit();
+surfaceKits.straw = strawKit();
 
 // 代收机在工坊的薯收获底盘上加装两翼。绕纵向铰链折起，机身与翼端共用一组尺寸。
 export function lifterWings(open, width = CELL * CONTRACT.cells) {

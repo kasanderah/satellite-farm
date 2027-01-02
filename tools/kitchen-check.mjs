@@ -44,7 +44,7 @@ try {
   const close=async()=>{await key('Escape');await wait('#rack:not([open])');};
   const restore=async s=>{
     await page.goto(new URL('flow.html',url).href);
-    await page.evaluate(save=>localStorage.setItem('ringsheaf.gpt.parallel.farm.v22',JSON.stringify(save)),s);
+    await page.evaluate(save=>localStorage.setItem('ringsheaf.gpt.parallel.farm.v23',JSON.stringify(save)),s);
     await page.goto(url);await ready();
   };
   const advance=async (button='next')=>{

@@ -15,7 +15,7 @@ const $ = id => document.getElementById(id);
 const fmt = n => Math.round(n).toLocaleString('en-US');
 const perDay = data => dailyYield(data) == null ? '—' : dailyYield(data).toFixed(1) + ' L/日';
 
-export function openForecast(meshes, numbers, gap, speed, commit, clock, cropId = 'lastika') {
+export function openForecast(meshes, numbers, gap, speed, commit, clock, cropId = 'lastika', bale = false) {
   const dialog = $('forecast');
   if (dialog.open || !meshes.length) return;
   const ids = meshes.map(fieldKey);
@@ -95,13 +95,13 @@ export function openForecast(meshes, numbers, gap, speed, commit, clock, cropId 
   function prepare() {
     quote = recycle ? quoteInputs(ids.length, stores, true, cropId) : plain;
     // 余额不足仍可看收成。副本只补到刚够下单，余额为零，关闭推演即丢弃。
-    const clone = trialSource(false, recycle);
+    const clone = trialSource(false, recycle, bale);
     source = () => {
       const trial = clone();
       trial.wallet.revenue = Math.max(trial.wallet.revenue, quote.paid);
       return trial;
     };
-    extra = !busy && economy.revenue >= quote.paid + fee ? trialSource(true, recycle) : null;
+    extra = !busy && economy.revenue >= quote.paid + fee ? trialSource(true, recycle, bale) : null;
     if (!extra) hire = false;
     hireButton.disabled = !extra;
     const savings = plain.paid - quote.paid;
@@ -269,6 +269,7 @@ export function openForecast(meshes, numbers, gap, speed, commit, clock, cropId 
     }
     if (greens) notes.push('预计可上柜 '+counter.count+' 批 · 比直售多 '+fmt(counter.extra));
     if (barley) {
+      if (bale) notes.push('慢速打捆 · 收拾完成预计得 '+data.rows.filter(r=>r.baled).length+' 捆麦秸，已计入腾田日');
       const reserve = cargo && !cargo.late && !cargo.missing ? board.chosen.items.find(i=>i.crop===cropId).missing : 0;
       notes.push((reserve ? '装舱后余粮最多制料 ' : '本批最多制料 ') + feedBatches(Math.max(0,data.liters-reserve)) * feedLine.outputs[0].qty + ' 份');
     }

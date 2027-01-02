@@ -3569,6 +3569,10 @@ addEventListener('keydown', e => {
   if(e.code==='KeyI' && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey){
     picker.open(mode==='store'?pickedStack:undefined);return;
   }
+  if (document.body.classList.contains('bale-view') && !e.ctrlKey && !e.altKey && !e.metaKey) {
+    if (['1','2','3'].includes(e.key)){document.querySelector('[data-baler-view="'+e.key+'"]').click();return;}
+    if (e.code==='KeyT') { if (!e.repeat) $('ba-return').click(); return; }
+  }
   keys[e.key.toLowerCase()] = true;
   if (e.code === 'KeyT' && !e.repeat && !e.ctrlKey && !e.altKey && !e.metaKey) { shiftBoard.open(); return; }
   if (e.code === 'KeyJ' && !e.repeat && !e.ctrlKey && !e.altKey && !e.metaKey) { freightPanel.open(); return; }
@@ -4607,7 +4611,7 @@ function updateLabels(d) {
   if (!camS.deck && labelMode !== 3) for (const r of withContract(rigs)) {
     if (r.kind === 'plow') continue;
     const st = r.bDrive ? rigStandby(r) : null;
-    const pace = r.kind === CONTRACT.id ? (r.busy ? CONTRACT.cells + ' 格宽 · 跨区代收' : '跨区服务') : (r.kind === 'omni' || r.machineId === 'omni') && r.busy ? '1 格宽 · 32 格/分' : '';
+    const pace = r.bRead?.job==='bale' ? '后挂打捆 · 半速清田' : r.kind === CONTRACT.id ? (r.busy ? CONTRACT.cells + ' 格宽 · 跨区代收' : '跨区服务') : (r.kind === 'omni' || r.machineId === 'omni') && r.busy ? '1 格宽 · 32 格/分' : '';
     const mark = r.navFail ? r.navFail : st?.standby ? `待机剩余: ${st.clock}` : st?.waiting ? '完成当前作业后待机' : pace;
     if (!showRigs && !mark) continue;
     const html = mark ? `<b>${r.label}</b><span>${mark}</span>` : `<b>${r.label}</b>`;
@@ -5638,10 +5642,24 @@ const plotPanel = installPlotPanel({
       x:service.x,z:service.z,d:5.1,yaw:-1.22,pOff:-.30,lookUp:6.7,fovAdd:0,
     });
     document.body.classList.add('contract-view');
-    return () => {
-      document.body.classList.remove('contract-view');
-      Object.assign(camT, before);
+    const back=()=>{
+      document.body.classList.remove('contract-view','bale-view');
+      Object.assign(camT,before);
     };
+    if(service.baler){
+      document.body.classList.add('bale-view');
+      back.camera=n=>{
+        const [offset,angle,d,pitch,up]=[
+          [4.3,2.18,17.7,-.13,2.65],
+          [4.35,1.10,10.1,.07,1.3],
+          [7.65,2.55,9.7,-.065,2.9],
+        ][n-1];
+        Object.assign(camT,{x:service.x-offset*Math.cos(service.ang),
+          z:service.z-offset*Math.sin(service.ang),d:d*Math.max(1,1.16*innerHeight/innerWidth),
+          yaw:Math.PI/2-service.ang+angle,pOff:pitch,lookUp:up,fovAdd:1});
+      };
+    }
+    return back;
   },
   clock: runClock,
   speed: () => ({ paused, rate: economy.timeScale }),
@@ -5785,6 +5803,7 @@ sideEye=sidePanel({
   back:wait=>shiftBoard.returnTruck(wait),
   advance:max=>shiftBoard.advanceSide(max),
 });
+$('ba-return').onclick=()=>{plotPanel.toggle(false);shiftBoard.open();};
 shiftBoard=installShift({
   side:plot=>sideEye.open(plot),
   clock:runClock,save:saveNow,history:savedLedger,refresh:refreshProduction,
@@ -5967,7 +5986,8 @@ function frame(now) {
     if (r.kind === 'plow') continue;
     if (r.bDrive) {
       r.va = r.ang;
-      const mesh = r.kind === CONTRACT.id ? 'harvester_potato' : r.kind === 'tractor' ? 'tractor_gen' : 'omni';
+      const baling = r.bRead?.job === 'bale';
+      const mesh = baling ? 'tractor_gen' : r.kind === CONTRACT.id ? 'harvester_potato' : r.kind === 'tractor' ? 'tractor_gen' : 'omni';
       showRig(mesh, r.x, r.z, r.va);
       if (r.kind === CONTRACT.id) {
         const open = r.bRead?.phase === 'work' || r.bRead?.phase === 'turn';
@@ -5978,7 +5998,17 @@ function frame(now) {
           harvestLamp.visible = true;
         }
       }
-      if (mesh === 'tractor_gen' && r.impl && hitchOffset[r.impl] != null) {
+      if (baling) {
+        showRig('baler',r.x,r.z,r.va);
+        const exit = 6.91 + 2.25 * Math.sqrt(r.bRead.frac);
+        if (r.bRead.frac>0) showRig('straw',r.x-exit*Math.cos(r.va),r.z-exit*Math.sin(r.va),r.va);
+        if (d<130 && Math.hypot(r.x-camS.x,r.z-camS.z)<100) {
+          harvestLamp.position.set(r.x-8*Math.cos(r.va)-2.4*Math.sin(r.va),6.2,r.z-8*Math.sin(r.va)+2.4*Math.cos(r.va));
+          harvestLamp.intensity=35+105*nt;
+          harvestLamp.visible=true;
+        }
+      }
+      if (!baling && mesh === 'tractor_gen' && r.impl && hitchOffset[r.impl] != null) {
         const ox = hitchOffset[r.impl];
         showRig(r.impl, r.x + ox * Math.cos(r.va), r.z + ox * Math.sin(r.va), r.va);
       }

@@ -21,7 +21,11 @@ export function shiftEvents(a,b) {
   };
   for (const field of b.fields) {
     const previous=a.fields.find(f=>f.id===field.id);
-    if(field.heading && !previous?.heading)add('fields',field.plot+(field.heading==='soy'?' 大豆结荚':' 甘蓝结球')+' · 可近看');
+    if(field.baling>=.4 && !(previous?.baling>=.4))
+      add('fields',field.plot+' 麦秸打捆中 · 点田间图看打捆',true);
+    if(field.baled && !previous?.baled)
+      add('fields',field.plot+' 麦秸入库 1 捆 · 回肥仓可分配',true);
+    if(field.heading && field.heading!=='bale' && !previous?.heading)add('fields',field.plot+(field.heading==='soy'?' 大豆结荚':' 甘蓝结球')+' · 可近看');
     const result=field.last;
     if (!result || result===previous?.last) continue;
     const failed=result.outcome==='rot';
@@ -39,7 +43,7 @@ export function shiftEvents(a,b) {
   }
   const bin=b.compost, prevBin=a.compost;
   if(bin && prevBin){
-    if(bin.busy && bin.start!==prevBin.start)add('warehouse','薯皮送回肥仓 · 开始处理',false,bin.start);
+    if(bin.busy && bin.start!==prevBin.start)add('warehouse',(bin.source==='straw'?'麦秸':'薯皮')+'送回肥仓 · 开始处理',false,bin.start);
     if(bin.early && (!prevBin.early || bin.start!==prevBin.start))
       add('warehouse','回肥仓 · 可早取半份或等待整份',true,bin.first);
     if(bin.last && bin.last!==prevBin.last){

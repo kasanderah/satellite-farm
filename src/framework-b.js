@@ -12,6 +12,7 @@ import { CELL, cellsFromLegacyMps, mpsFromCells } from './modulus.js';
 import { FIELD_BLOCK_LIST, prepSteps, blockBlurb } from './field-blocks.js';
 import { freshSoil } from './soil.js';
 import { moistureDelta } from './manual-jobs.js';
+import { canBale, STRAW, workPace } from './straw.js';
 
 export const HUB_PLOT = 'C0';
 
@@ -63,6 +64,7 @@ export function installFieldBlocks(list) {
 // brush 是另外的可选刷色，默认关。关着时软作业不扫，做完也不写入田面。
 const BRUSH_OFF = { enabled: false };
 export const JOBS = {
+  bale: { id: 'bale', name: '打捆', kind: 'hard', caps: ['收拾'], look: 'general', brush: { ...BRUSH_OFF, look: 'general' } },
   plow: { id: 'plow', name: '犁地', kind: 'hard', caps: ['犁田'], look: 'general', brush: { ...BRUSH_OFF, look: 'general' } },
   sow: { id: 'sow', name: '播种', kind: 'hard', caps: ['播种'], look: 'sown', brush: { ...BRUSH_OFF, look: 'sown' } },
   harvest: { id: 'harvest', name: '收割', kind: 'hard', caps: ['收割'], look: 'harvested', brush: { ...BRUSH_OFF, look: 'harvested' } },
@@ -616,6 +618,7 @@ function fieldLocked(farm, field) {
 }
 
 function clearCrop(farm, field) {
+  delete field.bale;
   delete field.inputs;
   delete field.serviceFee;
   delete field.estimate;
@@ -699,6 +702,7 @@ export function setNextCrop(farm, fieldId, cropId) {
   const field = farm.fields.get(fieldId);
   if (!field) return { ok: false, reason: 'field' };
   if (field.defer) return { ok: false, reason: 'lock' };
+  if (!field.plant && (!cropId || (PLANT_CROPS[cropId] && cropId !== 'feed_barley'))) delete field.bale;
   if (cropId == null || cropId === '') {
     field.nextCrop = null;
     return { ok: true, cleared: true };
@@ -838,7 +842,7 @@ function wouldMissHarvest(farm, item, field, best, env) {
   if (deadline == null) return false;
   const passes = Math.ceil(field.width / best.width);
   const travel = env?.travel?.(farm, field.id, best.id) || 0;
-  let cost = passes * field.length / best.machine.workSpeed + (passes - 1) * TURN_SECONDS + travel;
+  let cost = passes * field.length / workPace(best.machine, item.jobId) + (passes - 1) * TURN_SECONDS + travel;
   const row = item.lane === 'soft' && field.plant?.soft?.[item.jobId];
   if (row && !row.full && Number.isFinite(row.to)) cost = Math.min(cost, (row.to - growthAge(field)) * DAY_SECONDS);
   return cost + 45 >= deadline;
@@ -896,7 +900,7 @@ function dispatch(farm, env = null) {
       hitchId: best.hitchId,
       lane: item.lane,
       width: best.width,
-      origin: best.origin,
+      origin: item.jobId === 'bale' ? STRAW.origin : best.origin,
       progress: 0,
       phase: 'cruise',
       pose: null,
@@ -988,7 +992,7 @@ function secondsLeft(farm, order) {
   const field = farm.fields.get(order.fieldId);
   const machine = orderMachine(farm, order);
   const remain = (1 - order.progress) * metersOf(order, field);
-  return remain / machine.workSpeed;
+  return remain / workPace(machine, order.jobId);
 }
 
 function secondsToTurn(farm, order) {
@@ -1000,7 +1004,7 @@ function secondsToTurn(farm, order) {
   if (cur >= passes - 1) return Infinity;
   const remain = (cur + 1) * field.length - order.progress * metersOf(order, field);
   if (remain <= 1e-8) return 0;
-  return remain / machine.workSpeed;
+  return remain / workPace(machine, order.jobId);
 }
 
 function advanceWork(farm, order, slice) {
@@ -1008,7 +1012,7 @@ function advanceWork(farm, order, slice) {
   const machine = orderMachine(farm, order);
   const total = metersOf(order, field);
   const travel0 = order.progress * total;
-  const travel1 = Math.min(total, travel0 + machine.workSpeed * slice);
+  const travel1 = Math.min(total, travel0 + workPace(machine, order.jobId) * slice);
   const passes = passesOf(order, field);
   const cur = Math.min(passes - 1, Math.floor(travel0 / field.length + 1e-9));
   if (cur < passes - 1) {
@@ -1153,6 +1157,7 @@ function queueJob(farm, field, jobId, lane) {
 function enterStage(farm, field, stageId, how) {
   if (!field?.plant) return;
   if (stageId === 'exit') {
+    delete field.bale;
     field.ground = 'general';
     field.plant = null;
     field.look = 'general';
@@ -1171,6 +1176,7 @@ function enterStage(farm, field, stageId, how) {
   // 阶段切换会清空软作业表。只保留结算时的追肥进度，离开工坊后也能复盘。
   const topdress = field.plant.soft?.topdress;
   if (topdress) field.plant.topdress = topdress.progress;
+  if (stage.role === 'rot') delete field.bale;
   if (stage.role === 'rot') recordSeason(field, { crop: crop.id, liters: 0, outcome: 'rot' });
   field.plant.stageId = stage.id;
   field.plant.soft = null;
@@ -1195,6 +1201,8 @@ function enterStage(farm, field, stageId, how) {
     pushEvent(farm, { type: 'clock-start', fieldId: field.id, stageId: stage.id });
   }
   bindSoft(field);
+  // 先确认实收，再派清田单。失收的麦田不能打捆。
+  if (how === 'harvest') storePlantHarvest(farm, field, crop);
   openHard(farm);
 }
 
@@ -1410,7 +1418,7 @@ export function irrigate(field) {
   field.moisture = Math.max(0, Math.min(100, field.moisture + moistureDelta('irrigate')));
 }
 
-function finishOrder(farm, order) {
+function finishOrder(farm, order, env) {
   const field = farm.fields.get(order.fieldId);
   const job = JOBS[order.jobId];
   const machine = orderMachine(farm, order);
@@ -1477,10 +1485,16 @@ function finishOrder(farm, order) {
     if (entry && job.id === entry.job && field.plant.stageId === entry.job) {
       enterStage(farm, field, entry.to);
     } else {
-      const edge = edgesFrom(crop, field.plant.stageId).find(item => item.kind === 'hard' && item.job === job.id);
+      // 打捆与普通收拾共用离田边，只有整田完工才交货。推演只写副本的季报。
+      const exitJob = job.id === 'bale' ? 'tidy' : job.id;
+      const edge = edgesFrom(crop, field.plant.stageId).find(item => item.kind === 'hard' && item.job === exitJob);
       if (edge) {
-        enterStage(farm, field, edge.to);
-        if (job.kind === 'hard' && job.look === 'harvested') storePlantHarvest(farm, field, crop);
+        if (job.id === 'bale' && canBale(field)) {
+          field.lastSeason.baled = true;
+          pushEvent(farm, { type: 'baled', fieldId: field.id });
+          if (!farm.preview) env?.onBale?.(field.id);
+        }
+        enterStage(farm, field, edge.to, job.look === 'harvested' ? 'harvest' : undefined);
       }
     }
   }
@@ -1680,7 +1694,7 @@ function openHard(farm) {
       farm.queue = farm.queue.filter(item => item.fieldId !== field.id || (item.lane !== 'manual' && item.lane !== 'soft'));
     }
     if (farm.queue.some(item => item.fieldId === field.id)) continue;
-    queueJob(farm, field, spec.job, 'plant');
+    queueJob(farm, field, spec.job === 'tidy' && canBale(field) ? 'bale' : spec.job, 'plant');
   }
 }
 
@@ -1787,7 +1801,7 @@ export function stepFarm(farm, dt, env = null) {
     applyGrowth(farm, slice, skip);
     left -= slice;
     for (const order of [...farm.orders]) {
-      if (order.phase === 'work' && order.progress >= 1 - 1e-9) finishOrder(farm, order);
+      if (order.phase === 'work' && order.progress >= 1 - 1e-9) finishOrder(farm, order, env);
     }
     finishGrowth(farm);
     env?.elapsed?.(slice);
@@ -1820,6 +1834,7 @@ const BADGE = {
   plow: { wait: '等待整地', cruise: '整地中', run: '犁地中' },
   sow: { wait: '等待播种', cruise: '播种中', run: '播种中' },
   harvest: { wait: '等待收割', cruise: '收割中', run: '收割中' },
+  bale: { wait: '等待打捆', cruise: '前往打捆', run: '打捆中' },
   tidy: { wait: '等待收拾', cruise: '收拾中', run: '收拾中' },
   topdress: { wait: '等待追肥', cruise: '追肥中', run: '追肥中' },
   hill: { wait: '等待培土', cruise: '培土中', run: '培土中' },

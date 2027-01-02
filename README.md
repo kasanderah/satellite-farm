@@ -2,6 +2,13 @@
 
 环穗 (Ringsheaf) is a browser farm on the inner surface of a colony ring. This slice is one person's plot on the test satellite 农神VIII: about 3.9 km along the ring by the full width of the band. 农神VIII is the satellite, not the title of the game. The rest of the ring is a frozen neighbor backdrop, so the curl, the walls, and the parent planet still read the way the v3.1 art sample does. Nothing here is multiplayer. Your farm is one JSON document that can later be saved or handed over as a neighbor snapshot.
 
+## 平行版 v6.60-gpt.24 · 麦秸打捆
+
+- G 田间图选饲料大麦，可给这批田增加「后挂打捆」。收获后把清田改为半速打捆，使用同一机队的工时和道路。失收仍普通清田。推演计入新工时，收成先按麦粒记，整格清田后再交一捆秸秆。
+- 新档暂停，选 05 号大麦，点后挂打捆并排种。T 连续两次快进到交接，点田间图看打捆。1／2／3 看全车、拾禾轴与出捆口。T 回到值班台，继续快进到入库，选择回肥仓。
+- 包装点每次收一捆，立即付 440。另一条路是花 120 水电，在回肥仓用一捆替代一批薯皮。满 8 日可早取半份，等满 18 日自动收到一份肥料。只抵以后新单的底肥缺口。设备换装、包装点、产出比例和工时均为游戏试验，暂不模拟麦捆转运与独立挂具的库存。
+- 存档独立写入 v23，按序兼容旧平行版 v22～v1。新增 test/straw.test.mjs 与 tools/bale-check.mjs 覆盖推演、撤单、失收、交付、旧档及机位操作。
+
 ## 平行版 v6.59-gpt.23 · 随车冷罩
 
 - T → 田边挂车。侧卸结束、发车前，可在调度台或三维现场选择一厢结球甘蓝预冷。再次确认付 1,800，包含转仓后的保冷。每趟一次，不可转给另一厢。仅采后未满 4 日的甘蓝可以装罩，延长至采后未满 14 日可上柜。保留原采收时刻、货量和牌价。过期仍可直售。期限和服务费是本版试验。

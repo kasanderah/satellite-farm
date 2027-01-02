@@ -13,13 +13,15 @@ export function readyToPlant(farm, field, cropId = 'lastika') {
   return !farm.orders.some(o => o.fieldId === field.id) && !farm.queue.some(q => q.fieldId === field.id);
 }
 
-export function bookBatch(farm, ids, offsets, crop, hire, wallet, pad, inventory, recycle = true) {
+export function bookBatch(farm, ids, offsets, crop, hire, wallet, pad, inventory, recycle = true, bale = false) {
+  if (bale && crop !== 'feed_barley') return false;
   if (hire && (farm.contract || !pad)) return false;
   const cost = hire ? CONTRACT.fee * ids.length : 0;
   const quote = quoteInputs(ids.length, inventory, recycle, crop);
   if (!(wallet.revenue >= cost + quote.paid)) return false;
   if (!planBatch(farm, ids, offsets, crop)) return false;
   ids.forEach((id, i) => takeInputs(farm.fields.get(id), quote.tickets[i], inventory, wallet));
+  if (bale) for (const id of ids) farm.fields.get(id).bale = true;
   if (hire) hireLifter(farm, ids, wallet, pad, cost);
   return true;
 }
@@ -61,6 +63,7 @@ export function runBatch(farm, dt) {
 export function cancelStart(unit) {
   if (!unit?.defer) return false;
   delete unit.defer;
+  delete unit.bale;
   delete unit.estimate;
   return true;
 }
@@ -99,7 +102,7 @@ export function cellReport(farm, field, truss, blocked) {
   return {
     id, text, tone, level, due, record,
     cropId: field.plant?.cropId || field.nextCrop || (field.defer ? field.defer.cropId ?? 'lastika' : null),
-    deferred: !!field.defer, inputs: field.inputs, serviceFee: field.serviceFee || 0,
+    bale: !!field.bale, deferred: !!field.defer, inputs: field.inputs, serviceFee: field.serviceFee || 0,
     moisture: field.soil.moisture, ready: !truss && readyToPlant(farm, field),
     running: !!(field.prep || field.plant || field.defer || field.nextCrop || active || queued),
   };

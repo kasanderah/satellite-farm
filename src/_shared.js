@@ -10,6 +10,7 @@ import { basalPlan } from './inputs.js';
 import { productById, recipeById, deviceById, shopRows, utilityCost, LOOP_OFFSETS } from './products.js';
 import { emptyFreight, validFreight, freightBoard, bookFreight, unloadFreight, advanceFreight } from './freight.js';
 import { pickPlan } from './picking.js';
+import { supplyPacking, validStraw } from './straw.js';
 import { emptyCompost, validCompost, compostBoard, chargeCompost, releaseCompost } from './compost.js';
 import { validCooling, chillBin, coldQuote } from './cold.js';
 import { emptyFresh, validFresh, freshBoard, consignFresh, settleFresh, COLD, FRESH } from './fresh.js';
@@ -277,7 +278,7 @@ export const SHOP = shopRows();
 const START_FERTILIZER = FERT_PER_FIELD;
 const START_SPRAY = 6;
 const START_FEED = 2;
-export const stores = { seed: SEED_PER_FIELD, fertilizer: START_FERTILIZER, spray: START_SPRAY, feed: START_FEED, peel: 0, frass: 0, seed_soy: 0, seed_barley: 0, seedling_cabbage: 0, plate: 80 };
+export const stores = { seed: SEED_PER_FIELD, fertilizer: START_FERTILIZER, spray: START_SPRAY, feed: START_FEED, straw: 0, peel: 0, frass: 0, seed_soy: 0, seed_barley: 0, seedling_cabbage: 0, plate: 80 };
 // 培育层两种蛋白。天数取自发表的幼虫历期，牌价读产品表。
 // 蛴螬：白星花金龟 Protaetia brevitarsis 幼虫，30°C 发酵基质上幼虫期 64.8 日，这里记 65 日。
 // 黑水虻：Hermetia illucens，30°C 配方饲料上幼虫期 12.8 日，这里记 13 日。
@@ -311,7 +312,8 @@ export let worldDay = 0;
 let suppliedCycle = -1;
 let compost=emptyCompost();
 export const compostWatch=()=>compostBoard(compost,worldDay,stores,economy);
-export const loadCompost=()=>chargeCompost(compost,worldDay,stores,economy);
+export const loadCompost=source=>chargeCompost(compost,worldDay,stores,economy,source);
+export const sellStraw=()=>supplyPacking(stores,economy);
 export const takeCompost=()=>releaseCompost(compost,worldDay,stores,true);
 let fresh=emptyFresh();
 let rack=blankRack();
@@ -2726,6 +2728,7 @@ export function resetGame() {
   stores.fertilizer = START_FERTILIZER;
   stores.spray = START_SPRAY;
   stores.feed = START_FEED;
+  stores.straw = 0;
   stores.peel = 0;
   stores.frass = 0;
   stores.seed_soy = 0;
@@ -2998,7 +3001,7 @@ export function exportSnapshot() {
     works: exportWorks(),
     trusses: exportTruss(),
     timeScale: economy.timeScale,
-    stores: { seed: stores.seed, fertilizer: stores.fertilizer, spray: stores.spray, feed: stores.feed, peel: stores.peel, frass: stores.frass, seed_soy: stores.seed_soy || 0, seed_barley: stores.seed_barley || 0, seedling_cabbage: stores.seedling_cabbage || 0, plate: stores.plate || 0 },
+    stores: { seed: stores.seed, fertilizer: stores.fertilizer, spray: stores.spray, feed: stores.feed, straw: stores.straw, peel: stores.peel, frass: stores.frass, seed_soy: stores.seed_soy || 0, seed_barley: stores.seed_barley || 0, seedling_cabbage: stores.seedling_cabbage || 0, plate: stores.plate || 0 },
     warehouse: warehouse.map(lot => ({ ...lot })),
     keepBuildings: true,
     buildings: buildings.map(b => ({ id: b.id, kind: b.kind, name: b.name, x: +b.x.toFixed(2), z: +b.z.toFixed(2), ang: b.ang || 0 })),
@@ -3102,6 +3105,7 @@ export function applySnapshot(data) {
   if (data.duty !== undefined && (!validWatch(data.duty,data.tanks,CULTURES) ||
       data.tanks.length!==tanks.length || data.tanks.some((t,i)=>t?.id!==i))) return false;
   if (data.freight !== undefined && !validFreight(data.freight, data.warehouse || [])) return false;
+  if (data.stores?.straw !== undefined && !validStraw(data.stores.straw)) return false;
   if (data.compost !== undefined && !validCompost(data.compost)) return false;
   if(data.kitchen!==undefined&&!validKitchen(data.kitchen))return false;
   if(data.rack!==undefined && (!Array.isArray(data.tanks)||!Array.isArray(data.devices)||
@@ -3151,6 +3155,7 @@ export function applySnapshot(data) {
     } else delete f.laneW;
   }
   economy.revenue = +data.revenue || 0;
+  stores.straw = data.stores?.straw ?? 0;
   if (data.stores) {
     stores.seed = Number.isFinite(+data.stores.seed) ? +data.stores.seed : 0;
     stores.fertilizer = +data.stores.fertilizer || 0;

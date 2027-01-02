@@ -818,6 +818,27 @@ body.pb-scene #pb-scene{display:block}
 #sh-bin{background:#15232b;border:1px solid #415a61;padding:14px;min-width:0}
 #sh-bin[hidden],#sh-bin button[hidden],#sh-stations[hidden]{display:none}
 #shift #sh-bin h3{font-size:15px;color:#c6e7e0;gap:5px;flex-wrap:wrap}
+#plot-map #plot-bale:not([hidden]){display:flex;align-items:center;width:100%;gap:8px;justify-content:space-between;margin:6px 0;letter-spacing:.02em}
+#plot-bale b{color:#eac18c;font-weight:500;white-space:nowrap}
+#plot-bale span{font-size:11px;text-align:right}
+#rc-straw:not([hidden]){display:grid;align-items:center;grid-template-columns:1fr auto auto;gap:6px;margin:8px 0;padding:9px;border:1px solid #745c40;background:#302b25;color:#e4cfb1}
+#rc-straw svg{width:56px;height:40px;flex:none}
+#rc-straw>div{display:flex;align-items:center;gap:9px;font-size:13px}
+#rc-straw small{display:block;font-size:12px;color:#d0b891;margin-top:3px}
+#shift #rc-straw button{font-size:13px;letter-spacing:.02em;padding:10px 8px}
+#shift #rc-straw button:disabled{opacity:.5}
+#shift #rc-bale:enabled{background:#edbf87;color:#16262a}
+@media(max-width:660px){#rc-straw:not([hidden]){grid-template-columns:1fr 1fr}#rc-straw>div{grid-column:1/-1}}
+#ba-views{display:none}
+body.bale-view #aimhud,body.bale-view #machud,body.bale-view #picks,body.bale-view #tiers,
+body.bale-view #plot-map > :not(#plot-service):not(#ba-views){display:none!important}
+body.bale-view #plot-map{width:min(520px,calc(100vw - 52px));top:auto;bottom:54px;left:50%;right:auto;transform:translateX(-50%);padding:9px 12px;background:#101a20f5;max-height:none;border-color:#8ca8a477}
+body.bale-view #ba-views{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+#ba-views span{font-size:10px;letter-spacing:.1em;color:#e2ba84;margin-right:auto}
+body.bale-view #plot-service{margin:6px 0 0;padding:3px 7px}
+body.bale-view #plot-spot{font-size:12px}
+#plot-map #ba-return{color:#9bdfd0}
+@media(max-width:570px){#ba-views span{display:none}#plot-map #ba-views button{padding:7px 4px;font-size:11px;flex:1;white-space:nowrap}}
 #rc-art{background:#101d24}
 #rc-art svg{width:100%;max-height:172px;display:block}
 #rc-count,#rc-schedule,#rc-ctrl{display:flex;gap:9px;align-items:center}
@@ -1200,6 +1221,15 @@ body.side-inspect>:not(#app):not(#side-eye){visibility:hidden!important}
       <h3><span id="rc-name"></span><small id="rc-date"></small></h3>
       <div id="rc-art"></div>
       <div id="rc-count"><span>薯皮库存 <b id="rc-peel"></b></span><span>肥料库存 <b id="rc-fert"></b></span><span id="rc-state"></span></div>
+      <div id="rc-straw" hidden>
+        <div><svg viewBox="0 0 68 48" aria-hidden="true">
+          <path d="M3 16L43 5L65 14L25 26Z" fill="#efd092"/><path d="M3 16L25 26V45L3 35Z" fill="#ac773e"/>
+          <path d="M25 26L65 14V33L25 45Z" fill="#ce9c56"/>
+          <path d="M6 22L22 29M6 26L22 33M6 30L22 37M29 30L61 20M29 36L61 26M14 16L41 9" stroke="#8b602f"/>
+          <path d="M12 13L34 23V42M33 8L55 17V36" stroke="#34484a" stroke-width="4" fill="none"/>
+        </svg><span><b id="rc-stack"></b><small id="rc-value"></small></span></div>
+        <button id="rc-pack"></button><button id="rc-bale"></button>
+      </div>
       <div id="rc-schedule">
         <div><b>提前出仓　0.5 份</b><span id="rc-half"></span></div>
         <div><b>自动入库　1 份</b><span id="rc-all"></span></div>
@@ -1345,8 +1375,14 @@ body.side-inspect>:not(#app):not(#side-eye){visibility:hidden!important}
   <div class="plot-legend">沿环方向 → <span id="plot-tally"></span></div>
   <div id="plot-grid"></div>
   <div id="plot-result"></div>
+  <div id="ba-views" aria-label="打捆作业机位">
+    <span>机械观察　/　BR–01</span>
+    <button data-baler-view="1">1　全车</button><button data-baler-view="2">2　拾禾轴</button><button data-baler-view="3">3　出捆口</button>
+    <button id="ba-return">返回值班台　T</button>
+  </div>
   <div id="plot-service" hidden><span id="plot-fleet"></span><button id="plot-spot" title="保持田间图打开，专机开始收割时自动暂停并拉近镜头">到田暂停</button></div><span id="plot-note"></span><div id="plot-detail" hidden></div><button id="plot-drop" hidden>撤回此单元</button>
-  <div class="plot-line sowing"><button data-sow="lastika">拉斯提卡<small>加工</small></button><button data-sow="tuber">短季薯<small>补给</small></button><button data-sow="feed_barley">饲料大麦<small>制料</small></button><button data-sow="cabbage">结球甘蓝<small>鲜柜</small></button><button data-sow="soy">大豆<small>榨油 ＋ 豆粕</small></button></div>
+  <div class="plot-line sowing"><button data-sow="lastika">拉斯提卡<small>加工</small></button><button data-sow="tuber">短季薯<small>补给</small></button><button data-sow="feed_barley">饲料大麦<small>制料 / 打捆</small></button><button data-sow="cabbage">结球甘蓝<small>鲜柜</small></button><button data-sow="soy">大豆<small>榨油 ＋ 豆粕</small></button></div>
+  <button id="plot-bale" type="button" hidden aria-pressed="false"><b>后挂打捆</b><span></span></button>
   <div class="plot-line"><button id="plot-row">选本行</button><button id="plot-clear">清空选择</button><button id="plot-now">并行</button><button id="plot-gap">错峰</button></div>
   <span id="plot-hint"></span><div class="plot-line"><button id="plot-forecast" disabled>排种推演 ›</button><button id="plot-submit" disabled>排种拉斯提卡</button></div>
   <div class="plot-line plot-time"><span>全场</span><button id="plot-pause">暂停</button><button data-speed="1">1×</button><button data-speed="120">120×</button><button data-speed="480">480×</button></div>

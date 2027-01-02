@@ -162,7 +162,7 @@ test('成熟后收割再收拾，回到可种的一般田地', () => {
   assert.equal(JOBS.plow.kind, 'hard');
   assert.deepEqual(
     Object.values(JOBS).filter(job => job.kind === 'hard').map(job => job.id).sort(),
-    ['harvest', 'plow', 'sow', 'tidy'],
+    ['bale', 'harvest', 'plow', 'sow', 'tidy'],
   );
   for (const job of Object.values(JOBS)) {
     assert.equal(job.next, undefined);
@@ -982,7 +982,7 @@ test('窗内追肥能派时，先于手动喷灌', () => {
 });
 
 test('拉斯提卡阶段和版本戳来自同一份定义', () => {
-  assert.equal(HUD_VERSION, '环穗 v6.59-gpt.23');
+  assert.equal(HUD_VERSION, '环穗 v6.60-gpt.24');
   const doc = parseFieldStageDoc(structuredClone(lastikaRaw));
   const windows = jobWindows(doc, alignFieldCalendar(doc)).filter(item => item.op.kind === 'optional');
   assert.deepEqual(windows.map(item => item.op.id), ['topdress', 'spray', 'hill']);

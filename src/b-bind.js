@@ -8,6 +8,7 @@ import {
 import { roadRoute, L, stores, economy, contractPad, worldDay, RING } from './_shared.js';
 import { NAV_RETRY_S } from './build/nav.js';
 import { exportTruss, resumeTrusses, slotKey, claimJob, tickTrusses, syncSlots, trussSlots, tipOnce, listRigs, decideTrussClaim, SPRAY_NEED, FERT_NEED, TRUSS_POWER, TRUSS_SPEED } from './truss.js';
+import { workPace } from './straw.js';
 import { releaseContract } from './contract.js';
 import { bookBatch, cellReport, cancelStart, runBatch } from './plot-plan.js';
 import { quoteInputs, takeInputs, refundInputs } from './inputs.js';
@@ -148,7 +149,7 @@ function readout(order, unit) {
   else if (order?.phase === 'work') doing = job?.name || '作业';
   else if (!home) doing = '返回机库';
   const moving = (!!order || !home) && !unit?.navFail;
-  const rated = order?.phase === 'work' ? (machine?.workSpeed || 0) : (machine?.cruiseSpeed || 0);
+  const rated = order?.phase === 'work' ? (machine ? workPace(machine, order.jobId) : 0) : (machine?.cruiseSpeed || 0);
   return {
     speed: moving && !ctx.paused() ? rated : 0,
     doing, phase: order?.phase,
@@ -274,9 +275,9 @@ export function plotReports(meshes) {
     return cellReport(farm, unit, active.find(r => r.job.fieldId === id), order && rigFor(order.machineId)?.navFail);
   });
 }
-export function submitPlot(meshes, spaced, expected, cropId = 'lastika', hire = false, recycle = true) {
+export function submitPlot(meshes, spaced, expected, cropId = 'lastika', hire = false, recycle = true, bale = false) {
   if (plotReports(meshes).some(r => !r.ready)) return false;
-  const ok = bookBatch(farm, meshes.map(fieldKey), spaced, cropId, hire, economy, contractPad(), stores, recycle);
+  const ok = bookBatch(farm, meshes.map(fieldKey), spaced, cropId, hire, economy, contractPad(), stores, recycle, bale);
   if (ok) meshes.forEach((mesh, i) => {
     const unit = farm.fields.get(fieldKey(mesh));
     if (Number.isFinite(expected?.[i])) unit.estimate = expected[i];
@@ -308,6 +309,11 @@ export function noonView(age,mesh,crop){
   const phase=worldDay-(age-start)-(mesh.x0+L.FIELD/2)/RING.CIRC;
   return age>=start+Math.ceil(phase-1e-8)-phase-1e-8;
 }
+export function activeBaler(id) {
+  const o = farm.orders.find(o=>o.fieldId===id && o.jobId==='bale' && o.phase!=='cruise');
+  const rig = o && rigFor(o.machineId);
+  return rig ? { x:rig.x, z:rig.z, ang:rig.ang, baler:true, progress:o.progress } : null;
+}
 export function shiftFields() {
   const fields=[];
   for(const f of farm.fields.values()) {
@@ -315,7 +321,9 @@ export function shiftFields() {
     if(active || f.lastSeason) {
       const crop=f.plant?.cropId, age=inspectionDay[crop]?growthAge(f):0;
       const close=!farm.contract && noonView(age,meshOf(f.id),crop) && age<(crop==='soy'?65:56);
-      fields.push({id:f.id,plot:f.plot,active,last:f.lastSeason,heading:close?crop:null});
+      const baler=f.bale && activeBaler(f.id);
+      fields.push({id:f.id,plot:f.plot,active:active || !!f.bale,last:f.lastSeason,
+        heading:baler?'bale':close?crop:null, baling:baler?.progress ?? null, baled:!!f.lastSeason?.baled});
     }
   }
   return fields;
@@ -571,7 +579,7 @@ function orderSimSeconds(order) {
     const span = order.width > 0 ? order.width : field.width;
     const passes = Math.max(1, Math.ceil(field.width / span));
     const remain = Math.max(0, 1 - (order.progress || 0)) * passes * field.length;
-    return machine.workSpeed > 0 ? remain / machine.workSpeed : null;
+    return machine.workSpeed > 0 ? remain / workPace(machine,order.jobId) : null;
   }
   if (order.phase === 'cruise') {
     const mesh = meshOf(order.fieldId);
@@ -652,6 +660,7 @@ function driveJobs(dt, farm, fleet, rails, soft, preview) {
   if (pending.length) runBatch(farm, 0);
   if (!preview) releaseUnlinkedCruise();
   stepFarm(farm, dt, {
+    onBale() { if (!preview) stores.straw++; },
     nextEvent() {
       let wait = Infinity;
       for (const f of pending) if (f.defer?.seconds > 0) wait = Math.min(wait, f.defer.seconds);
@@ -752,7 +761,7 @@ function finishTrusses(farm, rails, dt) {
 }
 
 // 同一份起点可以反复调时间，不读写实际库存、订单、车辆或仓库。
-export function trialSource(hire = false, recycle = true) {
+export function trialSource(hire = false, recycle = true, bale = false) {
   const pad = contractPad();
   const fleet = driveRigs().filter(r => r !== farm.contract).map(({ machineId, x, z, ang, parkX, parkZ, route, routeKey, ri, navFail }) =>
     ({ machineId, x, z, ang, parkX, parkZ, route, routeKey, ri, navFail }));
@@ -770,7 +779,7 @@ export function trialSource(hire = false, recycle = true) {
     const rails = [...trial.trusses.values()];
     const soft = (sim, field, job) => claimSoft(sim, field, job, trial);
     return {
-      farm: trial.farm, wallet: trial.wallet, inventory: trial.inventory, recycle, hire, pad,
+      farm: trial.farm, wallet: trial.wallet, inventory: trial.inventory, recycle, hire, pad, bale,
       step(dt) {
         const fleet = trial.farm.contract ? [...trial.fleet, trial.farm.contract] : trial.fleet;
         driveJobs(dt, trial.farm, fleet, rails, soft, true);

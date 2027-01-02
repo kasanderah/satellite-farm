@@ -28,7 +28,8 @@ export function drumArt(b){
       <text x="19" y="99" font-size="11" text-anchor="middle" fill="${on?fill:steel}" stroke="none">0.5</text></g>`;
   });
   const ticks=repeat(19,i=>'<path d="M'+(93+i*12)+' 148v'+(i===8||i===18?-9:-4)+'" stroke="'+(i===8?warm:steel)+'"/>');
-  const hopper=repeat(Math.min(4,Math.floor(b.stock)),i=>'<path d="M26 '+(54-i*6)+'h37" stroke="'+warm+'" stroke-width="4"/>');
+  const hopper=b.source==='straw'||(!b.busy&&b.straw)?
+    '<path d="M27 38h35v19H27Z" fill="#d5a35d"/><path d="M28 43h33m-33 5h33m-33 5h33" stroke="#996c3a"/><path d="M34 38v19m21 0V38" stroke="#233137" stroke-width="4"/>':repeat(Math.min(4,Math.floor(b.stock)),i=>'<path d="M26 '+(54-i*6)+'h37" stroke="'+warm+'" stroke-width="4"/>');
   return `<svg viewBox="0 0 500 162" role="img" aria-label="回肥仓剖面，处理进度 ${Math.floor(p*100)}%">
   <g fill="none" stroke="#30454c" stroke-width=".55">${grid}</g>
   <g fill="none" stroke="${steel}" stroke-linejoin="round">
@@ -54,7 +55,7 @@ export function drumArt(b){
   </g>
   ${active?'<path d="M100 110h205v-'+bed+'h-205Z" fill="#594735"/>'+grains:''}
   <g font-size="10.5" fill="#adbec0" font-family="monospace">
-    <text x="14" y="18">IN / 薯皮</text><text x="93" y="18" fill="${stroke}">RC–01   /   ${active?'处理中':'待投料'}</text>
+    <text x="14" y="18">IN / ${b.source==='straw'||(!b.busy&&b.straw)?'麦秸':'薯皮'}</text><text x="93" y="18" fill="${stroke}">RC–01   /   ${active?'处理中':'待投料'}</text>
     <text x="382" y="18">OUT / 肥料</text>
     <text x="382" y="39" fill="${active?warm:mint}">${active?(ready?'可早取':'未出仓'):b.last?'上批已入库':'空仓'}</text>
     <text x="15" y="152">进度</text><text x="65" y="152">0 日</text><text x="160" y="139" fill="#e4ad73">8 日</text><text x="319" y="152">18 日</text>

@@ -6,10 +6,11 @@ import { productById, recipeById, utilityCost } from './products.js';
 import { stationArt, timeChart } from './shift-art.js';
 import { haulWatch, requestHaul, dispatchHaul } from './_shared.js';
 import { installHaul } from './haul-panel.js';
+import { STRAW } from './straw.js';
 import { installCompost } from './compost-panel.js';
 import { freshName } from './fresh.js';
 import { menu } from './kitchen.js';
-import { mealWatch, rackWatch, compostWatch, loadCompost, takeCompost, freshWatch } from './_shared.js';
+import { mealWatch, rackWatch, compostWatch, loadCompost, sellStraw, takeCompost, freshWatch } from './_shared.js';
 import { requestText } from './requisitions.js';
 
 const $=id=>document.getElementById(id);
@@ -38,10 +39,11 @@ function read() {
     mill:{state:mill.state,readyAt:plant?.readyAt,job:plant?.job,next:plant?.next,left:mill.left},
     ship:freightWatch(),offer:supplyWatch(),fresh:freshWatch(),compost:compostWatch()};
 }
+const watchField=s=>s.fields.find(f=>f.heading==='bale') || s.fields.find(f=>f.heading);
 function describe(s) {
   const {mill:m,slots,stock,offer,ship}=s, cargo=ship.chosen;
   const active=s.fields.filter(f=>f.active).length;
-  const heads=s.fields.find(f=>f.heading);
+  const heads=watchField(s);
   const supply=offer.ready;
   const f=s.fresh;
   const cabinet=f.ready?freshName(f.crop)+'可上柜 · 剩 '+days(f.closes-s.day):f.run?'鲜菜柜 · '+days(f.left)+' 后结款':f.old?'鲜菜已过上柜期 · 可直售':'';
@@ -66,7 +68,7 @@ function describe(s) {
     meal.order?menu(meal.order.id).name+' · '+days(meal.end-s.day)+' 内开工':'';
   const trays=s.rack.rows.filter(t=>t.due!==null).sort((a,b)=>a.due-b.due);
   const rows=[
-    [active,heads?heads.plot+(heads.heading==='soy'?' · 大豆结荚':' · 甘蓝结球'):active?active+' 个单元 · 农机按排期作业':'选择田块 · 可先推演收成与交期',heads?(heads.heading==='soy'?'近看豆荚':'近看甘蓝'):active?'作业中':'去排种'],
+    [active,heads?.heading==='bale'?heads.plot+' · 后挂打捆 '+Math.floor(heads.baling*100)+'%':heads?heads.plot+(heads.heading==='soy'?' · 大豆结荚':' · 甘蓝结球'):active?active+' 个单元 · 农机按排期作业':'选择田块 · 可先推演收成与交期',heads?.heading==='bale'?'看打捆':heads?(heads.heading==='soy'?'近看豆荚':'近看甘蓝'):active?'作业中':'去排种'],
     [m.state==='none'?0:1,process,m.job||m.state==='build'?(next?'已约下批':'可预约'):next?'待投料':m.state==='none'?'建厂':'选产线'],
     [slots.length,protein,task?'待收获':s.issues.length?s.issues.length+' 张领料单':slots.length+' / 4 槽',!!task],
     [warehouse.length,supply&&f.ready?'鲜薯可交 · '+cabinet:supply?'鲜薯补给可交付  +'+fmt(offer.price):cabinet||'在仓 '+warehouse.length+' 批 · 鲜薯补给'+(offer.filled?'已交':'缺 '+Math.ceil(offer.input.missing)+' L'),f.ready?'去上柜':supply?'去交付':'查库存',supply||f.ready],
@@ -107,7 +109,9 @@ export function installShift({clock,step,hold,go,save,refresh,history,side}) {
       close();go(op,op==='protein'?target:undefined);
       return;
     }
-    if(op==='start' && loadCompost())report='薯皮已投料 · 可快进到早取日';
+    if(op==='straw' && loadCompost('straw'))report='麦秸投料 1 捆 · 薯皮仍可领用';
+    else if(op==='pack' && sellStraw())report='包装点签收 1 捆 · 到账 +'+STRAW.pack;
+    else if(op==='start' && loadCompost())report='薯皮已投料 · 可快进到早取日';
     else if(op==='take' && takeCompost())report='已提前出仓 · 肥料入库 0.5 份';
     else return;
     paint();save();
@@ -158,7 +162,7 @@ export function installShift({clock,step,hold,go,save,refresh,history,side}) {
     button.dataset.station=id;
     button.innerHTML=`<span></span><span><b>${names[i]} <i>${keys[i]}</i></b><small></small></span><em></em><strong>›</strong>`;
     button.onclick=()=>{ if(!run){
-      const field=state.fields.find(f=>f.heading)?.id;
+      const field=watchField(state)?.id;
       close();go(id,target,field);
     }};
     $('sh-stations').append(button);
