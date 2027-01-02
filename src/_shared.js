@@ -11,7 +11,8 @@ import { productById, recipeById, deviceById, shopRows, utilityCost, LOOP_OFFSET
 import { emptyFreight, validFreight, freightBoard, bookFreight, unloadFreight, advanceFreight } from './freight.js';
 import { pickPlan } from './picking.js';
 import { emptyCompost, validCompost, compostBoard, chargeCompost, releaseCompost } from './compost.js';
-import { emptyFresh, validFresh, freshBoard, consignFresh, settleFresh, FRESH } from './fresh.js';
+import { validCooling, chillBin, coldQuote } from './cold.js';
+import { emptyFresh, validFresh, freshBoard, consignFresh, settleFresh, COLD, FRESH } from './fresh.js';
 import { splitNeeds } from './split-needs.js';
 import { sendSplit, returnSupply, emptyHaul, haulBoard, assignHaul, catchHarvest, sendHaul, settleHaul, validHaul } from './haul.js';
 import { supplyOffer } from './supply.js';
@@ -373,6 +374,12 @@ let haul=emptyHaul();
 export const haulWatch=()=>haulBoard(haul,worldDay);
 export const haulSupply=b=>returnSupply(b,worldDay,warehouse,suppliedCycle);
 export const haulNeeds=b=>splitNeeds(b.bins,worldDay,warehouse,freightWatch(),millWatch().mill?.next,suppliedCycle);
+export const coldWatch=()=>coldQuote(haulWatch(),worldDay,warehouse,freshWatch(),economy.revenue);
+export function chillHaul(id){
+  if(!chillBin(haul,worldDay,economy,id))return false;
+  log.push({type:'utility',name:'甘蓝 · 随车预冷',crop:'cabbage',pay:COLD.fee,t:worldDay});
+  return true;
+}
 export const requestHaul=filter=>assignHaul(haul,filter);
 export const dispatchHaul=to=>Array.isArray(to)?sendSplit(haul,to,worldDay):sendHaul(haul,to,worldDay);
 function checkHaul(){
@@ -3100,6 +3107,7 @@ export function applySnapshot(data) {
   if(data.rack!==undefined && (!Array.isArray(data.tanks)||!Array.isArray(data.devices)||
     !validRack(data.rack,site=>rackFree(site,data.tanks,data.devices))))return false;
   if (data.fresh !== undefined && !validFresh(data.fresh)) return false;
+  if (!validCooling(data)) return false;
   if (data.haul !== undefined && !validHaul(data.haul,data)) return false;
   if (data.suppliedCycle != null && (!Number.isSafeInteger(data.suppliedCycle) || data.suppliedCycle < -1)) return false;
   if ((data.devices || []).some(d => d.kind === 'mill' && (!validMillJob(d.job) || (d.next != null && !plannedLine(d.next))))) return false;

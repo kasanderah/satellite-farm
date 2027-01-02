@@ -66,7 +66,7 @@ export function openForecast(meshes, numbers, gap, speed, commit, clock, cropId 
   const multi = ids.length > 1;
   choices.hidden = !multi;
   $('fc-explain').textContent = greens
-    ? '采后 4 日内手动上柜，每批占用 12 日。按本批及时轮换估算，不含仓中余菜和其他田。日期从现在起算。'
+    ? '按常温采后 4 日内上柜，不含冷罩，每批占用 12 日。按本批及时轮换估算，不含仓中余菜和其他田。日期从现在起算。'
     : soy
     ? '第 65–77 个生长日收。每 '+pressLine.inputs[0].qty+' L 占用车间 '+pressLine.timeDays+' 日，豆油可卖，豆粕可卖或调作饲料。'
     : barley

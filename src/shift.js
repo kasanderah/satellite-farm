@@ -3,7 +3,7 @@ import { DAY_SECONDS } from './world-clock.js';
 import { productById, recipeById } from './products.js';
 import { routes, FREIGHT_DAYS } from './freight.js';
 import { menu, KITCHEN } from './kitchen.js';
-import { FRESH, freshName } from './fresh.js';
+import { FRESH, COLD, freshName } from './fresh.js';
 import { sourceName } from './requisitions.js';
 
 const eps = 1e-9;
@@ -49,6 +49,8 @@ export function shiftEvents(a,b) {
   }
   const truck=b.haul, old=a.haul;
   if(truck && old){
+    const cold=truck.bins.findIndex(l=>l.coldAt!=null && !old.bins.some(p=>p.id===l.id && p.coldAt!=null));
+    if(cold>=0 && truck.ready)add('fields','挂车 0'+(cold+1)+' 厢预冷  −'+fmt(COLD.fee),false,truck.bins[cold].coldAt);
     if(truck.ready && (!old.ready || truck.bins.length!==old.bins.length)){
       add('fields','挂车 '+truck.bins.length+' / 2 厢 · '+truck.liters+' L 待发',true);
     }

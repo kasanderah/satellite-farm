@@ -2,6 +2,13 @@
 
 环穗 (Ringsheaf) is a browser farm on the inner surface of a colony ring. This slice is one person's plot on the test satellite 农神VIII: about 3.9 km along the ring by the full width of the band. 农神VIII is the satellite, not the title of the game. The rest of the ring is a frozen neighbor backdrop, so the curl, the walls, and the parent planet still read the way the v3.1 art sample does. Nothing here is multiplayer. Your farm is one JSON document that can later be saved or handed over as a neighbor snapshot.
 
+## 平行版 v6.59-gpt.23 · 随车冷罩
+
+- T → 田边挂车。侧卸结束、发车前，可在调度台或三维现场选择一厢结球甘蓝预冷。再次确认付 1,800，包含转仓后的保冷。每趟一次，不可转给另一厢。仅采后未满 4 日的甘蓝可以装罩，延长至采后未满 14 日可上柜。保留原采收时刻、货量和牌价。过期仍可直售。期限和服务费是本版试验。
+- 试排以立即整车回仓、按截止先后及时人工交接为前提，计入当前柜位及在库甘蓝。未计后续其他新菜和临时改变发车策略。同品种按上柜截止时间排序。分送按实际入仓量寄售，另一站照常结款。鲜菜柜以外的售货渠道不加价。
+- 新档 G 在 05、06 同时排种甘蓝，派车接菜，快进到交接两次。看现场，选 02 厢预冷，按 T 返回并立刻送仓。到仓立即上第一批。第 72 日换船期后继续快进，结款时接着上第二批。两次寄售扣冷藏费后共收 34,200，较一批寄售一批直售多 5,400，均未扣种植开销。
+- 独立写入 v22，兼容 v21 至 v1。node tools/cold-check.mjs 实测双厢、冷罩确认、上柜、读档和签收，test/cold.test.mjs 另覆盖分送、时间边界、异常批签及试排对账。
+
 ## 平行版 v6.58-gpt.22 · 食堂配餐
 
 - 从双层叶菜架 L 进入「食堂配餐」。站内服务每 24 世界日接受一单，开工须早于本班结束前 2 日。整批使用 96 L 采后未满 4 日的速生叶菜，优先领用最早到期的批次。鲜切清装服务费 400，签收回款 11,600。豆油拌装另需仓内 2 kg 豆油，服务费 600，签收回款 15,000。两种均历时 2 日，签收后整单结款，不产生二次可售的库存。

@@ -841,6 +841,23 @@ body.pb-scene #pb-scene{display:block}
 #sh-haul:has(#ht-plan:not([hidden])) #ht-site{display:none}
 #shift #ht-site{padding:6px 9px;background:#284944;color:#a6f1d7;border-color:#58998b;font-size:13px}
 #sh-haul h3{flex-wrap:wrap;gap:6px}
+/* 冷链工位与车边机位共用同一份试排。 */
+.cold-panel{border-left:2px solid #82c7e1;background:#152b35;box-sizing:border-box;margin:8px 0;padding:8px 12px;text-align:left}
+.cold-panel b,.cold-panel small{display:block;font-size:13px;line-height:1.5;color:#a8d8ec;font-weight:500}
+.cold-panel small{color:#c6d6d7;font-size:12px}
+.cold-panel>div:not([hidden]){display:flex;gap:6px;margin:5px 0}
+#shift .cold-panel button,#side-eye .cold-panel button{flex:1;padding:7px 6px;color:#edbe91;border-color:#80654d;font-size:13px}
+#shift .cold-panel .worth,#side-eye .cold-panel .worth{background:#21434b;color:#9cead6;border-color:#5caaa9}
+#shift .cold-panel button[aria-pressed=true],#side-eye .cold-panel button[aria-pressed=true]{background:#a6dcee;color:#14242a;border-color:#d0ecfd}
+#side-eye .cold-panel button:disabled,#shift .cold-panel button:disabled{opacity:.6;cursor:default}
+#se-cold{background:#101f27ed;max-width:min(600px,64%);margin:0;border-left:0;border-top:2px solid #93d5eb;padding:12px 18px}
+#se-cold:not([hidden])+#se-panel{display:none}
+#side-eye footer:has(#se-cold:not([hidden])) nav{flex-wrap:wrap;justify-content:flex-end}
+@media(max-width:780px){#se-cold{max-width:100%;padding:8px 10px}#se-cold:not([hidden]){width:100%}
+#side-eye footer:has(#se-cold:not([hidden])){flex-wrap:wrap;gap:6px;bottom:2%}
+#side-eye footer:has(#se-cold:not([hidden])) nav{width:100%}}
+@media(max-width:450px){#side-eye .cold-panel button,#shift .cold-panel button,.cold-panel b{font-size:12px}}
+@media(max-height:510px){#side-eye footer:has(#se-cold:not([hidden])){flex-wrap:nowrap;bottom:1%}#side-eye footer:has(#se-cold:not([hidden])) nav{width:auto;max-width:29%}#se-cold{padding:3px 7px}}
 #ht-time{margin-left:auto}
 body.side-inspect>:not(#app):not(#side-eye){visibility:hidden!important}
 #side-eye{margin:0;box-sizing:border-box;position:fixed;inset:0;width:100%;height:100%;max-width:none;max-height:none;overflow:hidden;color:#e4ece9;background:linear-gradient(#0b161ccc,transparent 20%,transparent 68%,#07151feb);border:0;padding:0;font:14px var(--font);font-variant-numeric:tabular-nums}
@@ -1139,6 +1156,7 @@ body.side-inspect>:not(#app):not(#side-eye){visibility:hidden!important}
     <nav aria-label="田边机位"><button data-lens="0">01　全车</button><button data-lens="1">02　厢顶</button><button data-lens="2">03　车头</button></nav>
   </header>
   <footer>
+    <section class="cold-panel" id="se-cold" hidden aria-label="甘蓝冷罩"></section>
     <div id="se-panel"><div>本厢装载<b id="se-qty"></b></div>
       <progress id="se-gauge" max="1" aria-label="本厢侧卸进度"></progress>
       <span id="se-memo"></span></div>
@@ -1154,7 +1172,7 @@ body.side-inspect>:not(#app):not(#side-eye){visibility:hidden!important}
       <h3><span id="ht-title"></span><small id="ht-time"></small><button type="button" id="ht-site" hidden title="打开车边机位。等车时推进到侧卸或下一次交接，推进会实际生产。"></button></h3>
       <div id="ht-art"></div>
       <div id="ht-empty">
-        <p>选择要接的作物。下一批收成先装车，暂不入仓。每厢只装一块田。</p>
+        <p>选择要接的作物。下一批收成先装车，暂不入仓。每厢只装一块田。甘蓝装完可选一厢预冷。</p>
         <div id="ht-filters"></div>
         <p>停车侧卸需 0.25 日。装好后可送仓、整车出售或分送。首批采收满 8 日自动回仓。忙时其他收成照常入仓。</p>
         <div id="ht-bottom"><span id="ht-receipt"></span><button id="ht-assign" type="button"></button></div>
@@ -1173,6 +1191,7 @@ body.side-inspect>:not(#app):not(#side-eye){visibility:hidden!important}
       <div id="ht-order" hidden>
         <div id="ht-bins"><span id="ht-bin0"></span><span id="ht-bin1"></span></div>
         <div class="ht-row"><span id="ht-base"></span><span id="ht-diff"></span></div>
+        <section class="cold-panel" id="ht-cold" hidden aria-label="试排冷链"></section>
         <div id="ht-actions"><button id="ht-store" type="button"></button><button id="ht-hub" type="button"></button><button id="ht-split" type="button">分送 ›</button></div>
         <p id="ht-note"></p><div id="ht-alt" hidden></div>
       </div>

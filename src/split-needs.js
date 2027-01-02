@@ -2,7 +2,7 @@ import { HAUL } from './haul.js';
 import { plannedLine } from './mill.js';
 import { productById } from './products.js';
 import { SUPPLY, supplyOffer } from './supply.js';
-import { FRESH } from './fresh.js';
+import { freshUntil } from './fresh.js';
 
 // 估算不冻结库存。先满足开航前可装的联供，再看预约的一批加工和补给。
 // 所有建议按整升向上取整，避免仓库百分比出售后留下小数缺口。
@@ -30,7 +30,7 @@ export function splitNeeds(bins,day,stock,ship,recipe,filled){
       need+=SUPPLY.liters;
       notes.push('鲜薯补给 '+SUPPLY.liters+' L（手交）');
     }
-    if(crop==='cabbage' && bins.some(l=>l.crop===crop && eta>=l.t+FRESH.window-1e-9))
+    if(crop==='cabbage' && bins.some(l=>l.crop===crop && eta>=freshUntil(l)-1e-9))
       notes.push('甘蓝到仓时有过期批次，可普通直售');
     if(need>0)needs.push({crop,name,liters:Math.max(0,Math.ceil(need-have-1e-8))});
   }

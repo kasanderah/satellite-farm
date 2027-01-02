@@ -195,8 +195,85 @@ function contents(parent,curved){
   };
 }
 
+
+// 前沿卷收的保温帘，后沿是回风箱。合拢是操作反馈，不能推进农场时间。
+function coldHood(parent,materials){
+  const ice='#b2d1d6',blue='#387a90',cyan='#83efff';
+  const kit=new Kit();
+  for(const s of sides){
+    box(kit,0,.018,s*1.59,4.4,.105,.24,black);
+    box(kit,s*2.105,.105,0,.185,.28,3.34,ice);
+    box(kit,s*2.015,.19,0,.045,.065,3.18,black);
+    box(kit,0,.123,s*1.62,4.37,.13,.115,blue);
+    lamp(kit,0,.119,s*1.685,2.08,.034,.022,cyan);
+    for(const x of [-1.82,1.82]){
+      box(kit,x,-.065,s*1.68,.21,.52,.09,steel);
+      box(kit,x,-.085,s*1.741,.115,.21,.05,orange);
+    }
+    for(let i=0;i<6;i++)box(kit,s*2.11,.25,.12+i*.2,.14,.02,.085,i%2?black:orange);
+  }
+  // 风机舱、两排翅片与可更换的压缩机芯。
+  skin(kit,0,.285,-.97,4.08,.48,1.3,ice);
+  skin(kit,0,.27,-.28,3.87,.32,.16,blue);
+  box(kit,0,.252,-.19,3.51,.2,.035,black);
+  for(let i=0;i<31;i++)box(kit,-1.68+i*.112,.25,-.164,.022,.171,.02,silver,[0,.25,0]);
+  skin(kit,0,.535,-.975,.62,.26,1.19,steel);
+  box(kit,0,.68,-1.09,.48,.04,.65,black);
+  for(let i=0;i<5;i++)box(kit,0,.706,-1.33+i*.125,.41,.036,.04,blue);
+  lamp(kit,0,.68,-.6,.37,.048,.083,cyan);
+  for(const s of sides){
+    const x=s*.973;
+    kit.cyl('light',.577,.577,.083,[x,.552,-.96],zero,steel,40);
+    kit.cyl('dark',.514,.514,.018,[x,.601,-.96],zero,black,40);
+    for(let j=0;j<9;j++){
+      const a=2*PI*j/9;
+      box(kit,x+.294*Math.sin(a),.634,-.96+.294*Math.cos(a),.144,.043,.358,ice,[.15,a+.28,0]);
+    }
+    kit.cyl('light',.148,.148,.116,[x,.652,-.96],zero,blue,24);
+    kit.cyl('light',.075,.075,.022,[x,.719,-.96],zero,orange,16);
+    for(let j=-3;j<=3;j++){
+      const dz=j*.134;
+      box(kit,x,.757,-.96+dz,2*Math.sqrt(.539**2-dz**2),.022,.02,steel);
+    }
+    box(kit,s*1.789,.56,-.963,.284,.076,1.094,blue);
+    for(let i=0;i<9;i++)box(kit,s*1.789,.604,-1.38+i*.105,.22,.025,.047,black);
+  }
+  const g=mount(kit.build(),materials,parent);
+  const sheet=new Kit();
+  box(sheet,0,0,0,4.012,.13,1.85,ice);
+  for(let i=0;i<14;i++){
+    const z=-.852+i*.131;
+    box(sheet,0,.073,z,3.97,.025,.014,steel);
+    for(const s of sides)box(sheet,s*1.57,.081,z+.057,.203,.017,.118,blue);
+  }
+  box(sheet,0,.079,0,.88,.038,.87,blue);
+  for(let i=0;i<3;i++)box(sheet,0,.11,0,.65,.017,.052,paper,[0,i*PI/3,0]);
+  const curtain=mount(sheet.build(),materials,g);
+  const rail=new Kit();
+  box(rail,0,0,0,4.05,.18,.12,steel);
+  lamp(rail,0,.1,0,1.26,.036,.076,cyan);
+  const end=mount(rail.build(),materials,g);
+  const reduce=matchMedia('(prefers-reduced-motion: reduce)');
+  let tag=null,at;
+  return board=>{
+    const slot=board.bins.findIndex(l=>l.coldAt!=null);
+    g.visible=slot>=0;
+    if(slot<0){tag=null;return;}
+    const id=board.bins[slot].id;
+    if(id!==tag){
+      tag=id;at=performance.now();
+    }
+    g.position.set(BAY_X[slot],3.6,0);
+    const t=reduce.matches?1:Math.min(1,(performance.now()-at)/1280);
+    const p=.034+.966*t*t*(3-2*t);
+    curtain.scale.z=p;
+    curtain.position.set(0,.08,1.53-.925*p);
+    end.position.set(0,.121,1.53-1.85*p);
+  };
+}
+
 export function sideStation(scene,materials,curved){
-  let root,loader,heaps,light;
+  let root,loader,heaps,light,hood;
   function build(){
     root=new THREE.Group();
     root.name='field-transfer';
@@ -216,6 +293,8 @@ export function sideStation(scene,materials,curved){
     root.visible=true;
     root.position.set(p.x,.03,p.z);
     light.intensity=62+night*196;
+    if(!hood && board.bins.some(l=>l.coldAt!=null))hood=coldHood(root,materials);
+    hood?.(board);
     loader.visible=!v.done;
     loader.position.x=BAY_X[v.slot];
     for(const [i,draw] of heaps.entries())draw(board.bins[i],i,i===v.slot?v.fill:1,i===v.slot?v.elapsed:1);

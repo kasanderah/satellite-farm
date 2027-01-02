@@ -1,3 +1,4 @@
+import { coldPanel } from './cold-panel.js';
 import { sideView, SITE_SPEED } from './side-view.js';
 import { productById } from './products.js';
 import { HAUL } from './haul.js';
@@ -12,16 +13,22 @@ export function sidePanel({read,enter,aim,leave,advance,save,back}){
   const panel=$('side-eye');
   const views=[...panel.querySelectorAll('[data-lens]')];
   let running=false,lens=0,lotId=null,message='',location='';
+  let coverSlot=null;
+  const cold=coldPanel($('se-cold'),i=>{
+    coverSlot=i;
+    save();change(1);
+  });
   function display(){
     const {board:b,day}=read();
     const v=sideView(b,day);
     if(!v||v.lot.id!==lotId){close(false);return;}
     const {slot,lot,loaded,done}=v;
     if(done)running=false;
-    aim(lens,slot);
+    cold.paint(b,day,!done);
+    aim(lens,lens===1 && done ? coverSlot??slot : slot);
     $('se-title').textContent=productById(lot.crop).nameZh+'　/　'+two(slot+1)+' 号厢';
     $('se-time').textContent=stamp(day)+'　·　'+(running?SITE_SPEED+'×':'暂停');
-    $('se-bay').textContent=location+'　·　'+(done?'装好待发':'停车侧卸');
+    $('se-bay').textContent=location+'　·　'+(done?($('se-cold').hidden?'装好待发':stamp(v.close)+' 自动回仓'):'停车侧卸');
     $('se-gauge').value=v.fill;
     $('se-qty').textContent=loaded+' / '+lot.liters+' L';
     $('se-memo').textContent=message || (done ? (slot?'两厢已满。':'可等下一厢。')+stamp(v.close)+' 自动回仓。':
@@ -36,6 +43,7 @@ export function sidePanel({read,enter,aim,leave,advance,save,back}){
     if(!v || !enter(v.lot))return false;
     location=plot||('F-'+v.lot.i+'-'+two(v.lot.j));
     running=false;message='';lotId=v.lot.id;lens=0;
+    coverSlot=v.done && board.bins.some(l=>l.coldAt!=null)?board.bins.findIndex(l=>l.coldAt!=null):null;
     document.body.classList.add('side-inspect');
     panel.showModal();
     change(0);
@@ -44,7 +52,7 @@ export function sidePanel({read,enter,aim,leave,advance,save,back}){
   function close(wait){
     if(!panel.open)return;
     running=false;lotId=null;
-    panel.close();
+    cold.reset();panel.close();
     document.body.classList.remove('side-inspect');
     leave();
     save();

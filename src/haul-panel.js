@@ -3,7 +3,8 @@ import { haulSupply, haulNeeds } from './_shared.js';
 import {HAUL,haulCrops,haulSlots} from './haul.js';
 import {trailerArt} from './haul-art.js';
 import {productById} from './products.js';
-import {FRESH} from './fresh.js';
+import { freshUntil, chilled } from './fresh.js';
+import { coldPanel } from './cold-panel.js';
 const $=id=>document.getElementById(id);
 const num=n=>n.toLocaleString('en-US');
 const name=id=>id==='all'?'不限品种':productById(id).nameZh;
@@ -15,6 +16,8 @@ const phase={idle:'空车待命',wait:'驻田等货',load:'停车侧卸',choose:
 
 export function installHaul(act){
   const split=installSplit(act,day);
+  const cold=coldPanel($('ht-cold'),i=>act('chill',i));
+  $('ht-split').addEventListener('click',cold.reset);
   const box=$('sh-haul'),tab=$('sh-truck');
   let selected='all',current,now,busy;
   const filter=$('ht-filters');
@@ -33,7 +36,7 @@ export function installHaul(act){
     current=b;now=t;busy=running;
     tab.textContent='田边挂车'+(b.ready?' · 待发':b.filter?' · '+b.bins.length+'/2':'');
     tab.classList.toggle('loaded',b.ready);
-    if(box.hidden)return;
+    if(box.hidden){cold.reset();return;}
     const loaded=b.bins.length>0;
     const delta=b.pay-b.base;
     const last=b.last;
@@ -45,6 +48,7 @@ export function installHaul(act){
     $('ht-empty').hidden=loaded;
     const guide=b.ready?haulNeeds(b):{notes:[],needs:[]};
     split(b,t,running,guide);
+    cold.paint(b,t,running||$('ht-order').hidden);
     if(!loaded){
       for(const btn of filter.children){
         btn.disabled=running || !!b.filter;
@@ -59,7 +63,7 @@ export function installHaul(act){
     }
     for(let i=0;i<2;i++){
       const l=haulSlots(b)[i];
-      $('ht-bin'+i).textContent='0'+(i+1)+'　'+(l?name(l.crop)+'　'+l.liters+' L · '+num(l.listPrice):b.trip?'未装载':'空厢 · 可等下一批');
+      $('ht-bin'+i).textContent='0'+(i+1)+'　'+(l?(chilled(l)?'冷链':'')+name(l.crop)+'　'+l.liters+' L · '+num(l.listPrice):b.trip?'未装载':'空厢 · 可等下一批');
     }
     $('ht-base').textContent='牌价合计 '+num(b.base)+'　/　中枢加 20%　− 运费 '+num(HAUL.fee);
     const margin=$('ht-diff');
@@ -69,21 +73,21 @@ export function installHaul(act){
     $('ht-hub').textContent='中枢出售 · '+HAUL.hub+' 日　'+num(b.pay);
     $('ht-store').disabled=$('ht-hub').disabled=running||!b.ready;
     $('ht-actions').hidden=!!b.trip;
-    const cabbage=b.bins.find(l=>l.crop==='cabbage');
-    const expires=cabbage && cabbage.t+FRESH.window;
+    const cabbage=b.bins.filter(l=>l.crop==='cabbage').sort((a,b)=>freshUntil(a)-freshUntil(b))[0];
+    const expires=cabbage && freshUntil(cabbage);
     const eta=b.trip?b.due:(b.ready?t:b.due)+HAUL.store;
     const offer=haulSupply(b);
     const alt=$('ht-alt');
     alt.hidden=!offer;
     if(offer)alt.textContent='按现有库存估算，送仓后手交鲜薯补给可收 '+num(offer.price)+'，比所用原料直售多 '+num(offer.gain)+'。';
-    $('ht-actions').classList.toggle('favor-store',delta<0 || !!offer && offer.gain>delta);
+    $('ht-actions').classList.toggle('favor-store',b.bins.some(chilled) || delta<0 || !!offer && offer.gain>delta);
     const note=$('ht-note');
     note.classList.toggle('low',!!cabbage && eta>=expires-1e-9 && b.phase!=='hub');
     note.textContent=b.trip?(b.phase==='hub'?'整车直售 · 签收后到账 '+num(b.pay)+'，不再入仓。':'整车回仓 · 签收后可供联供和车间领用。'):
       (b.phase==='load'?'侧卸期间无法发车。':b.bins.length===1?'快进可等第二批。':'两厢已满。')+'可整车送达，也可分送，先卸一部分再卖余货。';
     if(b.trip?.via)note.textContent='仓库已签收 '+b.trip.via.liters+' L。余货 '+b.liters+' L 在途，签收后到账 '+num(b.pay)+'。';
     if(b.ready && guide.notes.length && !offer)note.textContent='分送可先留料　'+guide.notes.join(' · ');
-    if(cabbage && b.phase!=='hub')note.textContent+=' 甘蓝'+(eta>=expires-1e-9?'到仓时已过上柜期。':'须在'+day(expires)+'前上柜。');
+    if(cabbage && b.phase!=='hub')note.textContent+=' 甘蓝'+(eta>=expires-1e-9?'有到仓超期批次。':'最早截止 '+day(expires)+'。');
   }
-  return {paint};
+  return {paint,reset:cold.reset};
 }

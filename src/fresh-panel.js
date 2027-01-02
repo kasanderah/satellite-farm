@@ -1,4 +1,4 @@
-import { FRESH, freshName } from './fresh.js';
+import { FRESH, COLD, freshName, chilled } from './fresh.js';
 const fmt=n=>Math.round(n).toLocaleString('en-US');
 const qty=n=>Number(n.toFixed(2));
 const repeat=(n,fn)=>Array.from({length:n},(_,i)=>fn(i)).join('');
@@ -33,12 +33,12 @@ export function paintFresh(b,day){
   panel.classList.toggle('busy',!!run);
   panel.classList.toggle('ready',ready);
   $('fs-light').setAttribute('height',run?54*Math.max(0,1-b.left/FRESH.days):ready?54:0);
-  set('fs-state','鲜菜柜　/　'+(run?freshName(run.crop)+'寄售中 · '+qty(run.liters)+' L':ready?freshName(b.crop)+'可上柜 · '+qty(b.qty)+' L':back?'等待时钟恢复':'等待新菜'));
-  const terms='一柜一批 · 采后 '+FRESH.window+' 日内上柜，'+FRESH.days+' 日后收款';
+  set('fs-state','鲜菜柜　/　'+(run?(chilled(run)?'冷链':'')+freshName(run.crop)+'寄售中 · '+qty(run.liters)+' L':ready?(b.options[0].cooled?'冷链':'')+freshName(b.crop)+'可上柜 · '+qty(b.qty)+' L':back?'等待时钟恢复':'等待新菜'));
+  const terms='采后普通 '+FRESH.window+' 日、冷链甘蓝 '+COLD.window+' 日内上柜 · '+FRESH.days+' 日后收款';
   set('fs-terms',run?'本批到款 +'+fmt(run.pay)+'　·　比直售多 '+fmt(run.pay-run.base):
     ready?'直售 '+fmt(b.base)+'　·　寄售多得 '+fmt(b.extra)+'　·　占柜 '+FRESH.days+' 日':terms);
   const slots=b.fresh?'新菜 '+b.fresh+' 批 · '+(run?(b.waiting?'腾柜时仍有新菜':'等不到腾柜，可直售'):'同种先上最早到期一批'):'仓内暂无新菜';
-  set('fs-lots',slots+(b.old?'　/　仅直售 '+b.old+' 批':''));
+  set('fs-lots',(b.cooled?'冷链 '+b.cooled+' 批 · ':'')+slots+(b.old?'　/　仅直售 '+b.old+' 批':''));
   set('fs-eta',run?'距收款 '+days(b.left):ready?'距截止 '+days(b.closes-day):'普通直售保留');
   const button=$('fs-send');
   button.disabled=!ready;
@@ -50,7 +50,7 @@ export function paintFresh(b,day){
   if(alt){
     other.dataset.lot=alt.id;
     other.title=terms+'。本批剩 '+days(alt.closes-day)+'。';
-    set('fs-other','改上'+freshName(alt.crop)+'　+'+fmt(alt.pay));
+    set('fs-other','改上'+(alt.cooled?'冷链':'')+freshName(alt.crop)+'　+'+fmt(alt.pay));
   }
   const direct=$('fs-direct');
   direct.hidden=!b.old;

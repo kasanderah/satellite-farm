@@ -1,7 +1,7 @@
 // 仓内从同一格中挑料，试排不动库存。确认时按同一份清单校验，并使用原始批次对象扣量。
 import { selectStock, plannedLine, millQuote } from './mill.js';
 import { supplyOffer, SUPPLY } from './supply.js';
-import { FRESH } from './fresh.js';
+import { freshUntil } from './fresh.js';
 const eps=1e-8;
 export const stockKey=l=>l.crop+'|'+(l.unit||'L');
 const quality=l=>Number.isFinite(l.quality)?l.quality:1;
@@ -39,7 +39,7 @@ export function pickPlan(lots,day,filled,request){
     left-=keep;
     const sell=lot.liters-keep;
     const price=sell===lot.liters?lot.listPrice:lot.listPrice*(sell/lot.liters);
-    return {lot,keep,sell,price,stale:(crop==='cabbage'||crop==='greens')&&day+1e-9>=lot.t+FRESH.window};
+    return {lot,keep,sell,price,stale:(crop==='cabbage'||crop==='greens')&&day+1e-9>=freshUntil(lot)};
   });
   const parts=rows.filter(r=>r.sell>0).map(({lot,sell,price})=>({lot,liters:sell,price}));
   const pay=parts.reduce((n,l)=>n+l.price,0);
@@ -60,7 +60,7 @@ export function pickPlan(lots,day,filled,request){
   const proportional=selected?preview(group.map(l=>({...l,liters:l.liters*target/total,listPrice:l.listPrice*target/total}))):null;
   const gain=proportional?selected.bonus-proportional.bonus:0;
   const token=JSON.stringify([key,mode,lead,target,offer?.cycle,offer?.filled,
-    group.map(l=>[l.id,l.liters,l.listPrice,l.quality,l.t,l.receivedAt])]);
+    group.map(l=>[l.id,l.liters,l.listPrice,l.quality,l.t,l.receivedAt,l.coldAt])]);
   return {key,name,crop,unit,total,value,target,goal,purpose,offer,selected,normal,delta,proportional,gain,rows,
     sale,pay,token,canSell:total-target>eps && parts.length>0};
 }

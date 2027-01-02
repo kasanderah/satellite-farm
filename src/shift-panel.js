@@ -141,6 +141,10 @@ export function installShift({clock,step,hold,go,save,refresh,history,side}) {
   }
   const trailer=installHaul((op,arg)=>{
     if(run)return;
+    if(op==='chill'){
+      report='0'+(arg+1)+' 厢已预冷 · 仓库接续冷藏，直售价不变';
+      paint();save();return;
+    }
     const ok=op==='assign'?requestHaul(arg):dispatchHaul(arg);
     if(!ok)return;
     report=op==='assign'?(arg?'挂车已派出 · 等待下一批收获':'已撤回空车'):
@@ -284,6 +288,7 @@ export function installShift({clock,step,hold,go,save,refresh,history,side}) {
   function close(){
     if(run)finish('已手动停止');
     clock();
+    trailer.reset();
     panel.close();
     refresh();
   }

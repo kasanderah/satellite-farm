@@ -24,7 +24,7 @@ export function installPicking({clock,save,refresh}){
       const pinned=req.lead===l.id;
       b.setAttribute('aria-pressed',String(pinned));
       b.title=pinned?'取消指定':'优先从这批留料，其余按上方顺序';
-      const old=r.stale?' · 已过上柜期':'';
+      const old=(l.coldAt!=null?' · 冷链':'')+(r.stale?' · 已过上柜期':'');
       const arrived=l.receivedAt!=null?' · '+stamp(l.receivedAt)+'到仓':'';
       const from=Number.isInteger(l.sourceId)?' ← #'+l.sourceId:'';
       b.innerHTML=`<span>${lotIcon(r)}${pinned?'已指定':'#'+l.id}</span>
@@ -51,7 +51,7 @@ export function installPicking({clock,save,refresh}){
         '可供 '+Math.floor((p.target+1e-8)/use.qty)+' 批'+use.name+'。')+
         (p.crop==='tuber'?'留足 80 L 可在这里挑批交付，每班一单。':'加工领用仍按入仓顺序。');
     }
-    if(p.crop==='cabbage'||p.crop==='greens')return '鲜菜柜仍按采收时间判断。点新鲜批次优先留用，再回仓库上柜。';
+    if(p.crop==='cabbage'||p.crop==='greens')return '采后普通 4 日，冷链甘蓝 14 日。可点批次优先留用，回仓库上柜。';
     if(p.crop==='soy-meal')return '豆粕可在培育层转成饲料。出售前留意已经排好的领料单。';
     return '仅列在仓可用库存。已装入联供舱的货物不参与拣选。';
   }

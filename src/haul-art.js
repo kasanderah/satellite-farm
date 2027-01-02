@@ -19,6 +19,10 @@ function bin(l,i,fill,loading){
     <path d="M13 79H131L114 93H30Z" fill="#31434b"/>
     <path d="M56 95V79H89V95" stroke="#768e94" fill="#17252c"/>
     <text x="72" y="91" font-size="11" fill="${l?c:'#91a7ac'}" text-anchor="middle">0${i+1}</text>
+    ${l?.coldAt!=null?`<rect x="2" y="38" width="140" height="9" rx="2" fill="#98d3e5"/>
+      <rect x="9" y="48" width="126" height="25" fill="#234955" stroke="#92cee5"/>
+      ${[25,119].map(x=>'<circle cx="'+x+'" cy="60" r="9" stroke="#a5dcf1" stroke-width="4" stroke-dasharray="2 2"/>').join('')}
+      <text x="72" y="65" fill="#beedff" font-size="13" text-anchor="middle">冷 链</text>`:''}
     <path d="M6 31H137M6 27V35M137 27V35" stroke="#576e76"/>
     <rect x="31" y="23" width="82" height="15" fill="#111e25"/>
     <text x="72" y="34" text-anchor="middle" font-size="12" fill="${l?c:'#9ab0b5'}">${l?loading?'':l.liters+' L':'空厢'}</text>
