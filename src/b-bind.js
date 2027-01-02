@@ -8,7 +8,7 @@ import {
 import { roadRoute, L, stores, economy, contractPad, worldDay, RING } from './_shared.js';
 import { NAV_RETRY_S } from './build/nav.js';
 import { exportTruss, resumeTrusses, slotKey, claimJob, tickTrusses, syncSlots, trussSlots, tipOnce, listRigs, decideTrussClaim, SPRAY_NEED, FERT_NEED, TRUSS_POWER, TRUSS_SPEED } from './truss.js';
-import { workPace } from './straw.js';
+import { workPace, isTransplant, densityFactor } from './field-tools.js';
 import { releaseContract } from './contract.js';
 import { bookBatch, cellReport, cancelStart, runBatch } from './plot-plan.js';
 import { quoteInputs, takeInputs, refundInputs } from './inputs.js';
@@ -140,19 +140,24 @@ function readout(order, unit) {
   const job = order ? JOBS[order.jobId] : null;
   const machine = order ? machineOf(order.machineId) : machineOf(unit?.machineId);
   const home = !order && unit && Math.hypot(unit.x - unit.parkX, unit.z - unit.parkZ) <= 1.2;
+  const field = order && farm.fields.get(order.fieldId);
+  const transplant = isTransplant(field, order?.jobId);
+  const dense = transplant && densityFactor(field) > 1;
   let doing = '停在机库';
   if (unit?.navFail) doing = unit.navFail;
   else if (machine?.standby > 0) doing = `待机剩余 ${standbyClock(machine)}`;
   else if (machine?.recall === 'wait') doing = '等硬作业做完';
   else if (order?.phase === 'cruise') doing = '开往田块';
   else if (order?.phase === 'turn') doing = '地头转弯';
-  else if (order?.phase === 'work') doing = job?.name || '作业';
+  else if (order?.phase === 'work') doing = transplant ? (dense ? '加密移栽' : '甘蓝移栽') : job?.name || '作业';
   else if (!home) doing = '返回机库';
   const moving = (!!order || !home) && !unit?.navFail;
-  const rated = order?.phase === 'work' ? (machine ? workPace(machine, order.jobId) : 0) : (machine?.cruiseSpeed || 0);
+  const rated = order?.phase === 'work' ? (machine ? workPace(machine, order.jobId, field) : 0) : (machine?.cruiseSpeed || 0);
   return {
     speed: moving && !ctx.paused() ? rated : 0,
-    doing, phase: order?.phase,
+    planted: transplant && order.phase === 'work' ? order.pose?.along : null,
+    spacing: transplant ? PLANT_CROPS.cabbage.visual.along / densityFactor(field) : null,
+    doing, transplant, dense, phase: order?.phase,
     frac: order ? order.progress : 0,
     eta: order ? formatWallEta(orderSimSeconds(order)) : '',
     charge: unit?.charge ?? 1,
@@ -275,9 +280,9 @@ export function plotReports(meshes) {
     return cellReport(farm, unit, active.find(r => r.job.fieldId === id), order && rigFor(order.machineId)?.navFail);
   });
 }
-export function submitPlot(meshes, spaced, expected, cropId = 'lastika', hire = false, recycle = true, bale = false) {
+export function submitPlot(meshes, spaced, expected, cropId = 'lastika', hire = false, recycle = true, bale = false, dense = false) {
   if (plotReports(meshes).some(r => !r.ready)) return false;
-  const ok = bookBatch(farm, meshes.map(fieldKey), spaced, cropId, hire, economy, contractPad(), stores, recycle, bale);
+  const ok = bookBatch(farm, meshes.map(fieldKey), spaced, cropId, hire, economy, contractPad(), stores, recycle, bale, dense);
   if (ok) meshes.forEach((mesh, i) => {
     const unit = farm.fields.get(fieldKey(mesh));
     if (Number.isFinite(expected?.[i])) unit.estimate = expected[i];
@@ -314,6 +319,13 @@ export function activeBaler(id) {
   const rig = o && rigFor(o.machineId);
   return rig ? { x:rig.x, z:rig.z, ang:rig.ang, baler:true, progress:o.progress } : null;
 }
+export function activePlanter(id) {
+  const field = farm.fields.get(id);
+  if (!isTransplant(field, 'sow')) return null;
+  const o = farm.orders.find(o=>o.fieldId===id && o.jobId==='sow' && o.phase!=='cruise');
+  const rig = o && rigFor(o.machineId);
+  return rig ? {x:rig.x, z:rig.z, ang:rig.ang, transplant:true, dense:densityFactor(field)>1, progress:o.progress} : null;
+}
 export function shiftFields() {
   const fields=[];
   for(const f of farm.fields.values()) {
@@ -322,8 +334,9 @@ export function shiftFields() {
       const crop=f.plant?.cropId, age=inspectionDay[crop]?growthAge(f):0;
       const close=!farm.contract && noonView(age,meshOf(f.id),crop) && age<(crop==='soy'?65:56);
       const baler=f.bale && activeBaler(f.id);
+      const planter=f.inputs?.dense && activePlanter(f.id);
       fields.push({id:f.id,plot:f.plot,active:active || !!f.bale,last:f.lastSeason,
-        heading:baler?'bale':close?crop:null, baling:baler?.progress ?? null, baled:!!f.lastSeason?.baled});
+        heading:baler?'bale':planter?'transplant':close?crop:null, planting:planter?.progress ?? null, baling:baler?.progress ?? null, baled:!!f.lastSeason?.baled});
     }
   }
   return fields;
@@ -475,7 +488,7 @@ function syncFields() {
       paintGround: shown,
       plot: unit.plot,
       cropId: unit.plant?.cropId || '',
-      row: shownRow,
+      row: shownRow, along: desc?.along,
       ridgeWidth: shownRow,
       ridgeScale: Number(unit.ridgeScale) > 0 ? Number(unit.ridgeScale) : 1,
     };
@@ -579,7 +592,7 @@ function orderSimSeconds(order) {
     const span = order.width > 0 ? order.width : field.width;
     const passes = Math.max(1, Math.ceil(field.width / span));
     const remain = Math.max(0, 1 - (order.progress || 0)) * passes * field.length;
-    return machine.workSpeed > 0 ? remain / workPace(machine,order.jobId) : null;
+    return machine.workSpeed > 0 ? remain / workPace(machine,order.jobId,field) : null;
   }
   if (order.phase === 'cruise') {
     const mesh = meshOf(order.fieldId);
@@ -761,7 +774,7 @@ function finishTrusses(farm, rails, dt) {
 }
 
 // 同一份起点可以反复调时间，不读写实际库存、订单、车辆或仓库。
-export function trialSource(hire = false, recycle = true, bale = false) {
+export function trialSource(hire = false, recycle = true, bale = false, dense = false) {
   const pad = contractPad();
   const fleet = driveRigs().filter(r => r !== farm.contract).map(({ machineId, x, z, ang, parkX, parkZ, route, routeKey, ri, navFail }) =>
     ({ machineId, x, z, ang, parkX, parkZ, route, routeKey, ri, navFail }));
@@ -779,7 +792,7 @@ export function trialSource(hire = false, recycle = true, bale = false) {
     const rails = [...trial.trusses.values()];
     const soft = (sim, field, job) => claimSoft(sim, field, job, trial);
     return {
-      farm: trial.farm, wallet: trial.wallet, inventory: trial.inventory, recycle, hire, pad, bale,
+      farm: trial.farm, wallet: trial.wallet, inventory: trial.inventory, recycle, hire, pad, bale, dense,
       step(dt) {
         const fleet = trial.farm.contract ? [...trial.fleet, trial.farm.contract] : trial.fleet;
         driveJobs(dt, trial.farm, fleet, rails, soft, true);
@@ -847,7 +860,7 @@ export function dockOf(f) {
     desc.advice = desc.stageName + ' · 本阶段' + formatWallEta(Math.max(0, left));
   } else if (sim.plant?.stored) desc.advice = '已收获 · 等待收拾';
   else if (sim.plant) desc.advice = desc.stat;
-  else desc.advice = sim.ground === 'raw' ? '试种一季会自动整地、播种拉斯提卡' : '田面就绪 · 可直接种下一季';
+  else desc.advice = sim.ground === 'raw' ? '选其他作物按 G · 排种会自动整地' : '田面就绪 · 可直接种下一季';
   if (pending || order || truss) {
     desc.actions.find(a => a.id === 'irrigate').enabled = false;
     const running = order || truss;

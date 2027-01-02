@@ -818,9 +818,9 @@ body.pb-scene #pb-scene{display:block}
 #sh-bin{background:#15232b;border:1px solid #415a61;padding:14px;min-width:0}
 #sh-bin[hidden],#sh-bin button[hidden],#sh-stations[hidden]{display:none}
 #shift #sh-bin h3{font-size:15px;color:#c6e7e0;gap:5px;flex-wrap:wrap}
-#plot-map #plot-bale:not([hidden]){display:flex;align-items:center;width:100%;gap:8px;justify-content:space-between;margin:6px 0;letter-spacing:.02em}
-#plot-bale b{color:#eac18c;font-weight:500;white-space:nowrap}
-#plot-bale span{font-size:11px;text-align:right}
+#plot-map :is(#plot-bale,#plot-dense):not([hidden]){display:flex;align-items:center;width:100%;gap:8px;justify-content:space-between;margin:6px 0;letter-spacing:.02em}
+:is(#plot-bale,#plot-dense) b{color:#eac18c;font-weight:500;white-space:nowrap}
+:is(#plot-bale,#plot-dense) span{font-size:11px;text-align:right}
 #rc-straw:not([hidden]){display:grid;align-items:center;grid-template-columns:1fr auto auto;gap:6px;margin:8px 0;padding:9px;border:1px solid #745c40;background:#302b25;color:#e4cfb1}
 #rc-straw svg{width:56px;height:40px;flex:none}
 #rc-straw>div{display:flex;align-items:center;gap:9px;font-size:13px}
@@ -1089,6 +1089,100 @@ body.side-inspect>:not(#app):not(#side-eye){visibility:hidden!important}
 #rack #kt-order{display:block;width:100%;margin:15px 0 10px}
 @media(max-width:970px){#kt-body{grid-template-columns:1.26fr 1fr;padding:10px;gap:9px}#rack #kt-menus button{padding:8px}#lr-place{display:none}}
 @media(max-width:790px){#kt-body{grid-template-columns:1fr}#kt-left{grid-template-rows:auto auto}#rack #kt-page{padding:6px;font-size:12px}#kt-machine svg{max-height:none}#rack #kt-name,#rack #kt-count{font-size:14px}}
+/* 初次值班。引导不遮住可操作的田块、农机观察或仓库。 */
+#brand{cursor:pointer;pointer-events:auto;font:inherit;color:var(--fg);text-align:left;box-sizing:border-box;height:52px}
+#brand:hover,#brand:focus-visible{border-color:var(--data)}
+#brand .mk{display:grid;place-items:center;color:var(--data);font-size:15px;border-color:#70afaa}
+#brand .mk:after{display:none}
+#brand small{letter-spacing:.12em;color:#94cfc5}
+#guide-rail{top:108px;left:20px;display:flex;gap:6px;align-items:center;z-index:4}
+#guide-rail[hidden],body:is(.contract-view,.pb-scene,.underground) #guide-rail,body:has(#admin.on,#sheet.on,#viewer.on) #guide-rail,body.charting:not(.drill) #guide-rail{display:none}
+#guide-rail button,#manual button,#visit-again,#sh-back,#store-next{font:13px var(--font);cursor:pointer;background:#19292f;color:#dcf1ef;border:1px solid #58767c;line-height:1.45;padding:8px 12px}
+#guide-rail #guide-go,#manual .primary,#visit-again,#sh-back,#store-next{color:#0e2928;background:#91e8d5;border-color:#91e8d5}
+#guide-rail button:hover,#manual button:hover,#visit-again:hover,#store-next:hover,#sh-back:hover{filter:brightness(1.2)}
+#guide-rail #guide-hide{padding:8px}
+#manual{box-sizing:border-box;max-width:95vw;width:850px;max-height:92vh;padding:0;border:1px solid #5a777e;font:15px var(--font);color:#deebe9;background:#111b22;overflow:auto}
+#manual::backdrop{background:rgba(5,12,18,.76)}
+#manual header,#manual footer,#manual nav{display:flex;gap:10px;align-items:center;padding:16px 22px}
+#manual header{background:#1a282f;border-bottom:1px solid #3c545b}
+#manual header small{color:#a2b7bb;letter-spacing:.18em}
+#manual h2{font-size:21px;font-weight:500;letter-spacing:.06em;margin:0 0 4px}
+#manual #guide-close{margin-left:auto;font-size:17px}
+#manual nav{padding-bottom:0;gap:6px}
+#manual nav button[aria-pressed=true]{background:#234640;border-color:#79d8c7;color:#acfff0}
+#guide-page{padding:18px 22px;line-height:1.65}
+#guide-page figure{display:flex;align-items:center;gap:20px;margin:0 0 14px;background:linear-gradient(115deg,#153439,#192831);border:1px solid #38545d;padding:12px 20px}
+#guide-page svg{width:180px;max-width:30%;flex:none}
+#guide-page h3{font-size:19px;font-weight:500;letter-spacing:.05em;margin:0 0 4px;color:#b2f6e6}
+#guide-page ol{margin:0;padding:0;list-style:none}
+#guide-page li{display:grid;grid-template-columns:32px minmax(112px,22%) 1fr;gap:8px;padding:9px 0;align-items:baseline;border-top:1px solid #2c4048}
+#guide-page li span,#manual footer small{color:#bbced1}
+#guide-page b{font-weight:500;color:#e3eee7}
+#guide-page i{font:14px var(--font);letter-spacing:.07em;color:#f2b989}
+@media(max-height:760px),(max-width:820px){#manual footer{position:sticky;bottom:0;z-index:1}#manual header{padding:10px 14px}}
+#manual footer{border-top:1px solid #42555a;background:#17252e;flex-wrap:wrap}
+#manual footer small{flex:1;min-width:180px;font-size:13px;line-height:1.65}
+#manual footer button[hidden],#visit-again[hidden],#sh-back[hidden],#store-next[hidden]{display:none}
+#plot-map #visit-again{width:100%;margin:3px 0 6px}
+#plot-map .instruct,#store-path,#sh-path:not(:empty){color:#dcf7ed;font:13px/1.55 var(--font);letter-spacing:.02em;padding:8px 10px;border-left:2px solid #f8ba78;background:#1d393b;margin:7px 0}
+#store-path{display:flex;align-items:center;gap:8px;margin:0 0 10px}
+#store-path span{flex:1}
+#shift #sh-back{min-width:0;height:auto;float:right;margin-left:7px;padding:4px 8px}
+#shift #sh-path{margin-top:0}
+#sh-path:empty{display:none}
+#plot-map button.cue,#shift button.cue,#sheet button.cue,#shift-toggle.cue,#plot-toggle.cue{outline:2px solid #f5b476;outline-offset:-2px;box-shadow:inset 0 0 12px #df983027}
+body.drill #brand small,body.drill #save-state{color:#fbca91}
+body.drill.charting #dock,body.drill #dock #season,#plot-map.learning #plot-result{display:none}
+#plot-map.learning .plot-time{display:none}
+#plot-map.learning .instruct{margin:5px 0}
+body.drill #plot-map.learning{max-height:calc(100vh - 154px)}
+#plot-map #plot-submit,#plot-map #visit-again{scroll-margin:10px}
+#guide-rail button,#manual button{white-space:nowrap}
+@media(max-height:740px){#plot-map.learning #plot-grid button{height:34px}}
+@media(max-width:760px){#tiers button{flex:none;white-space:nowrap}#modread{display:none}#guide-page li{font-size:13px}}
+body.drill #sh-note{color:#e6dbbd}
+body.drill #shift footer{position:sticky;bottom:0;z-index:1}
+@media(max-width:820px){body.drill #shift footer{position:static}}
+body.drill #plot-map{max-height:calc(100vh - 168px)}
+@media(max-width:1400px){#hint{display:none}}
+@media(max-width:1170px){#guide-rail{top:120px}}
+@media(max-width:850px){
+ #guide-rail{left:12px;top:118px}
+ #guide-rail button{font-size:12px;padding:7px}
+ body.charting #guide-rail{display:none}
+ #manual nav,#manual header,#manual footer,#guide-page{padding:11px}
+ #manual nav button{padding:6px 8px}
+ #manual nav{padding-bottom:0}
+ #guide-page{font-size:14px}
+ #guide-page figure{padding:12px}
+ #guide-page li{grid-template-columns:26px 1fr;gap:4px}
+ #guide-page li span{grid-column:2}
+ #guide-page svg{display:none}
+}
+@media(max-width:760px){
+ #brand{left:10px;top:10px;height:42px;width:102px;padding:5px 8px;gap:7px}
+ #brand b{font-size:13px}#brand small{font-size:9px}
+ #kpi{left:118px;top:10px;right:10px;width:auto;height:42px;justify-content:space-around;padding:3px 0;overflow:hidden}
+ #kpi div[class]{width:auto;flex:auto;padding:0 5px}
+ #kpi small{font-size:9px}
+ #kpi b,#kpi #kpi-rate{font-size:13px}
+ #kpi .k-act,#kpi .face,#clock,#admin-toggle,#flow-link,#hint,#layers{display:none}
+ #kpi #kpi-hm,#kpi #kpi-day,#kpi #kpi-rev{width:auto;min-width:0}
+ #plot-toggle,#freight-toggle,#shift-toggle{top:59px;height:34px;box-sizing:border-box;width:calc((100vw - 32px)/3);padding:0 4px;justify-content:center;gap:3px;font-size:12px}
+ #plot-toggle{left:10px}
+ #freight-toggle{left:calc((100vw - 32px)/3 + 16px);overflow:hidden}
+ #freight-toggle svg,#freight-toggle small,#shift-toggle small{display:none}
+ #shift-toggle{left:auto;right:10px}
+ #guide-rail{top:103px;left:10px}
+ #dock.on{width:calc(100vw - 46px);left:10px;bottom:91px;max-height:34vh}
+ body.charting #dock.on{display:none}
+ body:not(.bale-view) #plot-map{top:100px;left:10px;right:10px;box-sizing:border-box;width:auto;max-height:calc(100vh - 174px)}
+ #sheet.store-mode .split{grid-template-columns:1fr}
+ #sheet.store-mode{width:calc(100vw - 48px);max-height:calc(100vh - 207px)}
+ #tiers{width:calc(100vw - 32px);max-width:none;overflow:auto;justify-content:flex-start}
+}
+@media(max-height:610px){#guide-rail{display:none}}
+
 </style></head><body>
 <div class="hud panel hit" id="pb-scene">
   <b id="pb-caption"></b><small id="pb-state"></small>
@@ -1283,7 +1377,7 @@ body.side-inspect>:not(#app):not(#side-eye){visibility:hidden!important}
       <section><h3>交班记录<small id="sh-count"></small></h3><div id="sh-list" tabindex="0"></div></section>
     </div>
   </div>
-  <footer><div><b id="sh-notice" role="status"></b><small id="sh-note"></small></div>
+  <footer><div><button type="button" id="sh-back" hidden>看其他路线</button><div id="sh-path"></div><b id="sh-notice" role="status"></b><small id="sh-note"></small></div>
     <button type="button" id="sh-next" title="快进到下一条新记录">快进一项　›</button>
     <button type="button" id="sh-skip" title="略过自动流转，在新待办、缺货预警或开航时暂停">快进到交接　»</button>
     <button type="button" id="sh-stop" hidden>立即停止</button>
@@ -1400,7 +1494,14 @@ body.side-inspect>:not(#app):not(#side-eye){visibility:hidden!important}
 </dialog>
 <div id="app"></div>
 <div id="labels"></div>
-<div class="hud panel" id="brand"><div class="mk"></div><div><b>环穗</b><small>Ringsheaf</small></div></div>
+<button type="button" class="hud panel hit" id="brand" title="环穗 · 打开试玩手册（?）" aria-haspopup="dialog"><span class="mk">?</span><span><b>环穗</b><small>试玩手册</small></span></button>
+<div class="hud hit" id="guide-rail" hidden><button type="button" id="guide-go">第一次值班　›</button><button id="guide-open" type="button">玩法索引</button><button id="guide-hide" type="button" title="收起提示，点左上角环穗可再打开" aria-label="收起提示">×</button></div>
+<dialog id="manual" aria-labelledby="guide-title">
+  <header><div><h2 id="guide-title">环穗　/　试玩手册</h2><small>RINGSHEAF　·　农神 VIII　/　环带内表面</small></div><button type="button" id="guide-close" aria-label="关闭手册">×</button></header>
+  <nav aria-label="手册章节"><button data-guide="0">第一笔收入</button><button data-guide="1">产线与去向</button><button data-guide="2">操作与存档</button></nav>
+  <div id="guide-page"></div>
+  <footer><small id="guide-slot"></small><button id="guide-switch" class="primary">开始独立演练</button><button id="guide-stay">继续经营</button></footer>
+</dialog>
 <button class="hud panel hit" id="plot-toggle" aria-controls="plot-map" aria-expanded="false">田间图<em>G</em></button>
 <aside class="hud panel hit" id="plot-map" hidden aria-label="田间图">
   <header><b>田间图</b><span class="cap">PLOT / <span id="plot-id"></span></span><button id="plot-close" aria-label="关闭田间图">×</button></header>
@@ -1413,8 +1514,9 @@ body.side-inspect>:not(#app):not(#side-eye){visibility:hidden!important}
     <button data-baler-view="1">1　全车</button><button data-baler-view="2">2　拾禾轴</button><button data-baler-view="3">3　出捆口</button>
     <button id="ba-return">返回值班台　T</button>
   </div>
-  <div id="plot-service" hidden><span id="plot-fleet"></span><button id="plot-spot" title="保持田间图打开，专机开始收割时自动暂停并拉近镜头">到田暂停</button></div><span id="plot-note"></span><div id="plot-detail" hidden></div><button id="plot-drop" hidden>撤回此单元</button>
+  <div id="plot-service" hidden><span id="plot-fleet"></span><button id="plot-spot" title="保持田间图打开，专机开始收割时自动暂停并拉近镜头">到田暂停</button></div><span id="plot-note"></span><button type="button" id="visit-again" hidden>下一步　值班台　T　›</button><div id="plot-detail" hidden></div><button id="plot-drop" hidden>撤回此单元</button>
   <div class="plot-line sowing"><button data-sow="lastika">拉斯提卡<small>加工</small></button><button data-sow="tuber">短季薯<small>补给</small></button><button data-sow="feed_barley">饲料大麦<small>制料 / 打捆</small></button><button data-sow="cabbage">结球甘蓝<small>鲜柜</small></button><button data-sow="soy">大豆<small>榨油 ＋ 豆粕</small></button></div>
+  <button id="plot-dense" type="button" hidden aria-pressed="false"><b>加密移栽</b><span></span></button>
   <button id="plot-bale" type="button" hidden aria-pressed="false"><b>后挂打捆</b><span></span></button>
   <div class="plot-line"><button id="plot-row">选本行</button><button id="plot-clear">清空选择</button><button id="plot-now">并行</button><button id="plot-gap">错峰</button></div>
   <span id="plot-hint"></span><div class="plot-line"><button id="plot-forecast" disabled>排种推演 ›</button><button id="plot-submit" disabled>排种拉斯提卡</button></div>
@@ -1437,7 +1539,7 @@ body.side-inspect>:not(#app):not(#side-eye){visibility:hidden!important}
 <div class="hud panel hit" id="dock"></div>
 <div class="hud" id="toasts"></div>
 <div class="hud" id="suspend"></div>
-<div class="hud" id="hint">点一块田。信息框或右键菜单里点整地、种植，再选类型或作物<br>拖动 平移 · 右键短按 选中并打开菜单 · 右键拖动 旋转 · 滚轮 缩放 · C 培育层</div>
+<div class="hud" id="hint">点左上角环穗看试玩手册 · G 选田排种 · T 快进到交接<br>拖动 平移 · 右键短按 选中并打开菜单 · 右键拖动 旋转 · 滚轮 缩放 · C 培育层</div>
 <div id="picks"></div>
 <div id="machud"></div>
 <div id="aimhud"></div>

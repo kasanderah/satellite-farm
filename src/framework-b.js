@@ -12,7 +12,8 @@ import { CELL, cellsFromLegacyMps, mpsFromCells } from './modulus.js';
 import { FIELD_BLOCK_LIST, prepSteps, blockBlurb } from './field-blocks.js';
 import { freshSoil } from './soil.js';
 import { moistureDelta } from './manual-jobs.js';
-import { canBale, STRAW, workPace } from './straw.js';
+import { canBale, STRAW } from './straw.js';
+import { isTransplant, TRANSPLANT, densityFactor, workPace } from './field-tools.js';
 
 export const HUB_PLOT = 'C0';
 
@@ -842,7 +843,7 @@ function wouldMissHarvest(farm, item, field, best, env) {
   if (deadline == null) return false;
   const passes = Math.ceil(field.width / best.width);
   const travel = env?.travel?.(farm, field.id, best.id) || 0;
-  let cost = passes * field.length / workPace(best.machine, item.jobId) + (passes - 1) * TURN_SECONDS + travel;
+  let cost = passes * field.length / workPace(best.machine, item.jobId, field) + (passes - 1) * TURN_SECONDS + travel;
   const row = item.lane === 'soft' && field.plant?.soft?.[item.jobId];
   if (row && !row.full && Number.isFinite(row.to)) cost = Math.min(cost, (row.to - growthAge(field)) * DAY_SECONDS);
   return cost + 45 >= deadline;
@@ -900,7 +901,7 @@ function dispatch(farm, env = null) {
       hitchId: best.hitchId,
       lane: item.lane,
       width: best.width,
-      origin: item.jobId === 'bale' ? STRAW.origin : best.origin,
+      origin: item.jobId === 'bale' ? STRAW.origin : isTransplant(field, item.jobId) ? TRANSPLANT.origin : best.origin,
       progress: 0,
       phase: 'cruise',
       pose: null,
@@ -992,7 +993,7 @@ function secondsLeft(farm, order) {
   const field = farm.fields.get(order.fieldId);
   const machine = orderMachine(farm, order);
   const remain = (1 - order.progress) * metersOf(order, field);
-  return remain / workPace(machine, order.jobId);
+  return remain / workPace(machine, order.jobId, field);
 }
 
 function secondsToTurn(farm, order) {
@@ -1004,7 +1005,7 @@ function secondsToTurn(farm, order) {
   if (cur >= passes - 1) return Infinity;
   const remain = (cur + 1) * field.length - order.progress * metersOf(order, field);
   if (remain <= 1e-8) return 0;
-  return remain / workPace(machine, order.jobId);
+  return remain / workPace(machine, order.jobId, field);
 }
 
 function advanceWork(farm, order, slice) {
@@ -1012,7 +1013,7 @@ function advanceWork(farm, order, slice) {
   const machine = orderMachine(farm, order);
   const total = metersOf(order, field);
   const travel0 = order.progress * total;
-  const travel1 = Math.min(total, travel0 + workPace(machine, order.jobId) * slice);
+  const travel1 = Math.min(total, travel0 + workPace(machine, order.jobId, field) * slice);
   const passes = passesOf(order, field);
   const cur = Math.min(passes - 1, Math.floor(travel0 / field.length + 1e-9));
   if (cur < passes - 1) {
@@ -1245,7 +1246,7 @@ export function groundRidge(field) {
 // 有效株数 = 面积 / (行距 × 株距)。没有作物时不算株。
 export function standCount(field, crop) {
   const row = groundRow(field);
-  const along = Number(crop?.visual?.along);
+  const along = Number(crop?.visual?.along) / densityFactor(field);
   const length = Number(field?.length);
   const width = Number(field?.width);
   if (!(row > 0) || !(along > 0) || !(length > 0) || !(width > 0)) return 0;
@@ -1257,7 +1258,7 @@ export function standDensity(field) {
   const row = groundRow(field);
   const ref = groundRow({ ground: 'general' });
   if (!(row > 0) || !(ref > 0)) return 1;
-  return ref / row;
+  return ref / row * densityFactor(field);
 }
 
 export function groundYieldMul(field, crop) {
@@ -1983,7 +1984,7 @@ export function describeField(farm, fieldId) {
     maturity,
     yieldValue,
     row: groundRow({ ground: paintGroundOf(field) }) || groundRow(field),
-    along: crop?.visual?.along || 0,
+    along: Number(((crop?.visual?.along || 0) / densityFactor(field)).toFixed(4)),
     stands,
     ridgeScale: Number(field.ridgeScale) > 0 ? Number(field.ridgeScale) : 1,
     quality,

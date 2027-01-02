@@ -21,11 +21,13 @@ export function shiftEvents(a,b) {
   };
   for (const field of b.fields) {
     const previous=a.fields.find(f=>f.id===field.id);
+    if(field.planting>=.4 && !(previous?.planting>=.4))
+      add('fields',field.plot+' 甘蓝加密移栽中 · 点田间图看落苗',true);
     if(field.baling>=.4 && !(previous?.baling>=.4))
       add('fields',field.plot+' 麦秸打捆中 · 点田间图看打捆',true);
     if(field.baled && !previous?.baled)
       add('fields',field.plot+' 麦秸入库 1 捆 · 回肥仓可分配',true);
-    if(field.heading && field.heading!=='bale' && !previous?.heading)add('fields',field.plot+(field.heading==='soy'?' 大豆结荚':' 甘蓝结球')+' · 可近看');
+    if((field.heading==='soy' || field.heading==='cabbage') && !previous?.heading)add('fields',field.plot+(field.heading==='soy'?' 大豆结荚':' 甘蓝结球')+' · 可近看');
     const result=field.last;
     if (!result || result===previous?.last) continue;
     const failed=result.outcome==='rot';

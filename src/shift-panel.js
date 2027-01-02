@@ -1,4 +1,4 @@
-import { worldDay, economy, paused, tanks, stores, cultureDuty, cultureWatch, freightWatch, millWatch, supplyWatch, warehouse } from './_shared.js';
+import { worldDay, economy, START_REVENUE, paused, tanks, stores, cultureDuty, cultureWatch, freightWatch, millWatch, supplyWatch, warehouse } from './_shared.js';
 import { shiftFields } from './b-bind.js';
 import { shiftSeconds, shiftEvents, runShift, slotName, stations, restoreLedger } from './shift.js';
 import { DAY_SECONDS } from './world-clock.js';
@@ -8,6 +8,7 @@ import { haulWatch, requestHaul, dispatchHaul } from './_shared.js';
 import { installHaul } from './haul-panel.js';
 import { STRAW } from './straw.js';
 import { installCompost } from './compost-panel.js';
+import { shiftCue } from './pilot.js';
 import { freshName } from './fresh.js';
 import { menu } from './kitchen.js';
 import { mealWatch, rackWatch, compostWatch, loadCompost, holdCompost, dropCompost, rushCompost, sellStraw, takeCompost, freshWatch } from './_shared.js';
@@ -39,7 +40,7 @@ function read() {
     mill:{state:mill.state,readyAt:plant?.readyAt,job:plant?.job,next:plant?.next,left:mill.left},
     ship:freightWatch(),offer:supplyWatch(),fresh:freshWatch(),compost:compostWatch()};
 }
-const watchField=s=>s.fields.find(f=>f.heading==='bale') || s.fields.find(f=>f.heading);
+const watchField=s=>s.fields.find(f=>f.planting>=.4) || s.fields.find(f=>f.heading==='bale') || s.fields.find(f=>f.heading);
 function describe(s) {
   const {mill:m,slots,stock,offer,ship}=s, cargo=ship.chosen;
   const active=s.fields.filter(f=>f.active).length;
@@ -68,7 +69,7 @@ function describe(s) {
     meal.order?menu(meal.order.id).name+' · '+days(meal.end-s.day)+' 内开工':'';
   const trays=s.rack.rows.filter(t=>t.due!==null).sort((a,b)=>a.due-b.due);
   const rows=[
-    [active,heads?.heading==='bale'?heads.plot+' · 后挂打捆 '+Math.floor(heads.baling*100)+'%':heads?heads.plot+(heads.heading==='soy'?' · 大豆结荚':' · 甘蓝结球'):active?active+' 个单元 · 农机按排期作业':'选择田块 · 可先推演收成与交期',heads?.heading==='bale'?'看打捆':heads?(heads.heading==='soy'?'近看豆荚':'近看甘蓝'):active?'作业中':'去排种'],
+    [active,heads?.heading==='transplant'?heads.plot+' · 加密移栽 '+Math.floor(heads.planting*100)+'%':heads?.heading==='bale'?heads.plot+' · 后挂打捆 '+Math.floor(heads.baling*100)+'%':heads?heads.plot+(heads.heading==='soy'?' · 大豆结荚':' · 甘蓝结球'):active?active+' 个单元 · 农机按排期作业':'选择田块 · 可先推演收成与交期',heads?.heading==='transplant'?'看移栽':heads?.heading==='bale'?'看打捆':heads?(heads.heading==='soy'?'近看豆荚':'近看甘蓝'):active?'作业中':'去排种'],
     [m.state==='none'?0:1,process,m.job||m.state==='build'?(next?'已约下批':'可预约'):next?'待投料':m.state==='none'?'建厂':'选产线'],
     [slots.length,protein,task?'待收获':s.issues.length?s.issues.length+' 张领料单':slots.length+' / 4 槽',!!task],
     [warehouse.length,supply&&f.ready?'鲜薯可交 · '+cabinet:supply?'鲜薯补给可交付  +'+fmt(offer.price):cabinet||'在仓 '+warehouse.length+' 批 · 鲜薯补给'+(offer.filled?'已交':'缺 '+Math.ceil(offer.input.missing)+' L'),f.ready?'去上柜':supply?'去交付':'查库存',supply||f.ready],
@@ -89,7 +90,7 @@ function describe(s) {
   return {rows,alert,slot:task?.slot??waiting?.slot??c?.slot,brief:alert||(soonest?days(soonest[0])+' · '+soonest[1]:active?'等待收成':'全站日程')};
 }
 
-export function installShift({clock,step,hold,go,save,refresh,history,side}) {
+export function installShift({clock,step,hold,go,save,refresh,history,side,practice}) {
   const panel=$('shift'), toggle=$('shift-toggle');
   let ledger=restoreLedger(history), state=read(), run=null, paintAt=0, report='', target;
   let seek=false;
@@ -238,7 +239,11 @@ export function installShift({clock,step,hold,go,save,refresh,history,side}) {
     $('sh-skip').hidden=!!run;
     $('sh-stop').hidden=!run;
     $('sh-note').textContent=run?'可以随时叫停，已完成的作业会保留。':
-      '快进会实际生产并存档，最远到开航。交接模式略过自动流转和已提醒的待办。';
+      practice?'快进会保存演练进度。正式农场保持不变。':
+      state.fresh.ready?'先去仓库上柜。继续快进可能错过鲜菜期限。':
+      state.haul.ready?'挂车需手动发车。点上方「田边挂车」选择去向。':
+      '快进会实际生产并存档。一项看下一条记录，交接跳到需要处理的事或新船期。';
+    if(practice)shiftCue(state,run,economy.revenue-START_REVENUE);
   }
   function finish(text){
     run=null;seek=false;

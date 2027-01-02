@@ -15,12 +15,12 @@ const $ = id => document.getElementById(id);
 const fmt = n => Math.round(n).toLocaleString('en-US');
 const perDay = data => dailyYield(data) == null ? '—' : dailyYield(data).toFixed(1) + ' L/日';
 
-export function openForecast(meshes, numbers, gap, speed, commit, clock, cropId = 'lastika', bale = false) {
+export function openForecast(meshes, numbers, gap, speed, commit, clock, cropId = 'lastika', bale = false, dense = false) {
   const dialog = $('forecast');
   if (dialog.open || !meshes.length) return;
   const ids = meshes.map(fieldKey);
   clock();
-  const plain = quoteInputs(ids.length, stores, false, cropId);
+  const plain = quoteInputs(ids.length, stores, false, cropId, dense);
   let source, extra, quote, shortfall;
   let recycle = true;
   const fee = ids.length * CONTRACT.fee;
@@ -93,15 +93,15 @@ export function openForecast(meshes, numbers, gap, speed, commit, clock, cropId 
   const reuse = $('fc-recycle');
   const qty = n => String(+n.toFixed(3));
   function prepare() {
-    quote = recycle ? quoteInputs(ids.length, stores, true, cropId) : plain;
+    quote = recycle ? quoteInputs(ids.length, stores, true, cropId, dense) : plain;
     // 余额不足仍可看收成。副本只补到刚够下单，余额为零，关闭推演即丢弃。
-    const clone = trialSource(false, recycle, bale);
+    const clone = trialSource(false, recycle, bale, dense);
     source = () => {
       const trial = clone();
       trial.wallet.revenue = Math.max(trial.wallet.revenue, quote.paid);
       return trial;
     };
-    extra = !busy && economy.revenue >= quote.paid + fee ? trialSource(true, recycle, bale) : null;
+    extra = !busy && economy.revenue >= quote.paid + fee ? trialSource(true, recycle, bale, dense) : null;
     if (!extra) hire = false;
     hireButton.disabled = !extra;
     const savings = plain.paid - quote.paid;
@@ -267,7 +267,11 @@ export function openForecast(meshes, numbers, gap, speed, commit, clock, cropId 
       const n=pressBatches(data.liters);
       notes.push('最多榨 '+n+' 批 · 豆油 '+n*pressLine.outputs[0].qty+' kg ＋ 豆粕 '+n*pressLine.outputs[1].qty+' 份');
     }
-    if (greens) notes.push('预计可上柜 '+counter.count+' 批 · 比直售多 '+fmt(counter.extra));
+    if (greens) {
+      const outside = Math.max(0, data.liters - counter.liters);
+      notes.push((dense ? '加密移栽 · ' : '')+'预计可上柜 '+counter.count+' 批 · 比直售多 '+fmt(counter.extra) +
+        (outside ? ' · 另有 '+fmt(outside)+' L 可直售' : ''));
+    }
     if (barley) {
       if (bale) notes.push('慢速打捆 · 收拾完成预计得 '+data.rows.filter(r=>r.baled).length+' 捆麦秸，已计入腾田日');
       const reserve = cargo && !cargo.late && !cargo.missing ? board.chosen.items.find(i=>i.crop===cropId).missing : 0;

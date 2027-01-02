@@ -1,6 +1,7 @@
 // 只使用平面单元 ID。批次是单元上的一次性排种，日期按模拟秒递减。
 import { harvestDue, JOBS, PLANT_CROPS, growthAge, cycleDays } from './framework-b.js';
 import { CONTRACT, hireLifter } from './contract.js';
+import { isTransplant } from './field-tools.js';
 import { takeInputs, quoteInputs } from './inputs.js';
 import { startSeason } from './season.js';
 import { DAY_SECONDS } from './world-clock.js';
@@ -13,11 +14,12 @@ export function readyToPlant(farm, field, cropId = 'lastika') {
   return !farm.orders.some(o => o.fieldId === field.id) && !farm.queue.some(q => q.fieldId === field.id);
 }
 
-export function bookBatch(farm, ids, offsets, crop, hire, wallet, pad, inventory, recycle = true, bale = false) {
+export function bookBatch(farm, ids, offsets, crop, hire, wallet, pad, inventory, recycle = true, bale = false, dense = false) {
+  if (dense && crop !== 'cabbage') return false;
   if (bale && crop !== 'feed_barley') return false;
   if (hire && (farm.contract || !pad)) return false;
   const cost = hire ? CONTRACT.fee * ids.length : 0;
-  const quote = quoteInputs(ids.length, inventory, recycle, crop);
+  const quote = quoteInputs(ids.length, inventory, recycle, crop, dense);
   if (!(wallet.revenue >= cost + quote.paid)) return false;
   if (!planBatch(farm, ids, offsets, crop)) return false;
   ids.forEach((id, i) => takeInputs(farm.fields.get(id), quote.tickets[i], inventory, wallet));
@@ -83,7 +85,7 @@ export function cellReport(farm, field, truss, blocked) {
     text = field.defer.seconds ? (field.defer.seconds / DAY_SECONDS).toFixed(1) + ' 日' : '待机具';
     tone = 'later';
   } else if (active) {
-    text = JOBS[active.jobId]?.name || '作业';
+    text = isTransplant(field, active.jobId) ? (field.inputs?.dense ? '加密移栽' : '移栽') : JOBS[active.jobId]?.name || '作业';
     tone = active.jobId === 'harvest' ? 'harvest' : 'work';
     level = order?.progress ?? truss?.progress ?? 0;
   } else if (queued || field.nextCrop || field.manual?.length) {

@@ -2,6 +2,14 @@
 
 环穗 (Ringsheaf) is a browser farm on the inner surface of a colony ring. This slice is one person's plot on the test satellite 农神VIII: about 3.9 km along the ring by the full width of the band. 农神VIII is the satellite, not the title of the game. The rest of the ring is a frozen neighbor backdrop, so the curl, the walls, and the parent planet still read the way the v3.1 art sample does. Nothing here is multiplayer. Your farm is one JSON document that can later be saved or handed over as a neighbor snapshot.
 
+## 平行版 v6.62-gpt.26 · 第一次值班与甘蓝移栽
+
+首次试玩请点左上角「第一次值班」，再点「开始独立演练」。演练会自动暂停并展开田间图，跟随琥珀色描边走完第一次寄售。点左上角「环穗」或按 ? 可查手册、切换农场。演练使用独立的本机存档，不读取正式农场的排种或库存。确认切换前会尝试保存，写入失败时留在当前页面。新档可直接自由经营。用 `node tools/guide-check.mjs` 检查中途重载、演练结算及切回原农场。
+
+G 选结球甘蓝和 05 号格。普通移栽一份苗，常规田收 96 L。选「加密移栽」用 1.25 份苗，株距缩到 0.44 m，仅落苗时半速，常规田收 120 L。每单重选，未开工可按单元退料。排种推演会预告鲜柜之外的余量。
+T 快进到交接，点田间图观察后挂。1 看全车，2 看供苗盘，3 看落苗口。返回 T 继续至入仓，先把 96 L 上柜，余下 24 L 可另售。存档写 v25，仍可读取 v24 至 v1。
+新增 `node --test test/transplant.test.mjs` 与 `node tools/transplant-check.mjs` 验证推演、农机、抢占机时、储销及跨档结算。
+
 ## 平行版 v6.61-gpt.25 · 接料斗与双早取
 
 - 值班台回肥仓加了一个接料斗。当前批处理中，可以预装 4 份薯皮或 1 捆麦秸。原料和 120 水电会从可用库存与余额扣除，接班前可一起退回。首批手动早取或满期时自动换料，第二批沿用已经预付的水电。

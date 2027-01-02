@@ -1,12 +1,15 @@
 // 各作物独立领苗、种子或种薯，底肥共用。生长期间的追肥另从余库领取。
 import { productById, recipeById, LOOP_OFFSETS } from './products.js';
 
+import { TRANSPLANT } from './field-tools.js';
+
 const fertPrice = productById('fertilizer').buyPrice;
 const fertNeed = recipeById('potato-field').inputs.find(i => i.id === 'fertilizer').qty;
-function seedFor(cropId) {
+function seedFor(cropId, dense = false) {
   const byCrop = {soy:'soy-field', cabbage:'cabbage-field', feed_barley:'barley-field'};
   const recipe = recipeById(byCrop[cropId] || 'potato-field');
-  return recipe.inputs.find(i => i.id !== 'fertilizer');
+  const seed = recipe.inputs.find(i => i.id !== 'fertilizer');
+  return dense && cropId === 'cabbage' ? { ...seed, qty: seed.qty * TRANSPLANT.dose } : seed;
 }
 const offset = LOOP_OFFSETS.frassToFert;
 const clamp = (n, cap) => Math.max(0, Math.min(n || 0, cap));
@@ -27,20 +30,22 @@ function receipt(stock, { id, qty: seedNeed }) {
 }
 
 export function validReceipt(row, cropId) {
-  const seed = seedFor(cropId);
+  if ('dense' in Object(row) && (cropId !== 'cabbage' || row.dense !== true)) return false;
+  const seed = seedFor(cropId, row.dense);
   if ((row.seedId ?? 'seed') !== seed.id) return false;
   const canonical = receipt(row, seed);
   return ['seed','fertilizer','frass','paid'].every(k => Number.isFinite(row[k]) && row[k] === canonical[k]);
 }
 
 // 依点选顺序分配，不随开工日变化。每格保留自己的实物和订单金额，可独立撤回。
-export function quoteInputs(count, inventory, recycle = true, cropId = 'lastika') {
-  const grain = seedFor(cropId);
+export function quoteInputs(count, inventory, recycle = true, cropId = 'lastika', dense = false) {
+  const grain = seedFor(cropId, dense);
   const left = { seed: inventory[grain.id] ?? 0, fertilizer: inventory.fertilizer, frass: recycle ? inventory.frass : 0 };
   const tickets = [];
   let seed = 0, fertilizer = 0, frass = 0, paid = 0, cover = 0;
   for (let i = 0; i < count; i++) {
     const t = receipt(left, grain);
+    if (dense && cropId === 'cabbage') t.dense = true;
     tickets.push(t);
     for (const k of ['seed','fertilizer','frass']) left[k] -= t[k];
     seed += t.seed;

@@ -20,6 +20,7 @@ import { migrateSave } from './save-contract.js';
 import { productById, recipeById } from './products.js';
 import { NOISE, FARM, SWEEP_FRAGMENT, CURVE_DECL, CURVE_PROJECT } from './glsl.js';
 import { harvesterKit, haulerKit, droneKit, personKit, conveyorKit, depotKit, hubKit, plantGeometry, mastKit, irrigatorKit, growRackKit, tankKit, pumpKit, pipeRackKit, shedKit, warehouseKit, garageKit, processKit, cultureTankKit, armKit, deckLightKit } from './prefabs.js';
+import { TRANSPLANT } from './field-tools.js';
 import { surfaceKits, hitchOffset } from './surface-kits.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { CULT_EMPTY } from './lab-catalog.js';
@@ -39,6 +40,7 @@ import { installProtein } from './culture-panel.js';
 import { installWorkshop } from './workshop-panel.js';
 import { installFreight } from './freight-panel.js';
 import { installPicking } from './picking-panel.js';
+import { PRACTICE_KEY, installManual, storeCue } from './pilot.js';
 import { installShift } from './shift-panel.js';
 import { supplyPanel, updateSupply } from './supply-panel.js';
 import { sellSpareGrain } from './_shared.js';
@@ -66,6 +68,9 @@ import { DAY_SECONDS } from './world-clock.js';
 import { SOIL_STORE, defaultSoilCurves, normalizeSoilCurves, freshSoil, stepSoil, soilDrivers, soilText } from './soil.js';
 
 const Q = new URLSearchParams(location.search);
+const practice = Q.get('practice') === '1';
+const farmKey = practice ? PRACTICE_KEY : SAVE_KEY;
+let manual;
 const VIEW = Q.get('view') || '', PREWARM = +Q.get('t') || 0, NOPOST = Q.has('nopost'), SHOWFPS = Q.has('fps');
 if (Q.get('rate')) setTimeScale(+Q.get('rate'));
 else if (Q.get('speed')) setTimeScale(+Q.get('speed'));
@@ -1431,7 +1436,7 @@ function rebuildPlants(cx, cz, W) {
       const drawShape = !bActive || shape === 'stubble' ? shape :
         cropId === 'soy' ? 'soybean' : cropId === 'cabbage' ? 'heading' : cropId === 'feed_barley' ? 'barley' : cropId === 'tuber' ? 'tuber' : shape;
       const cr = bActive
-        ? { id: cropId || 'lastika', shape: drawShape, tex: vis.tex, row: vis.row, along: vis.along }
+        ? { id: cropId || 'lastika', shape: drawShape, tex: vis.tex, row: vis.row, along: f.bUnit.along || vis.along }
         : CROPS[f.crop];
       const im = plantMeshes[cr.shape];
       if (!im) continue;
@@ -3522,6 +3527,14 @@ R.domElement.addEventListener('wheel', e => {
 }, { passive: false });
 const keys = {};
 addEventListener('keydown', e => {
+  if ($('manual').open) {
+    if (e.key==='?' && !e.repeat) manual.close();
+    return;
+  }
+  if(e.key==='?' && manual && !e.repeat && !e.ctrlKey && !e.altKey && !e.metaKey &&
+      !e.target?.matches?.('input,textarea,[contenteditable]') && !document.querySelector('dialog[open]')) {
+    e.preventDefault(); manual.show();return;
+  }
   if(sideEye?.key(e))return;
   if($('rack').open){
     if(e.code==='KeyL' && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey)leafPanel.close();
@@ -3918,6 +3931,7 @@ function refreshStore(now) {
     updateMillPanel($('mill-panel'), watch, paused);
     updateSupply($('supply'), offer);
     paintFresh(freshWatch(),worldDay);
+    if(practice)storeCue(freshWatch(),warehouse,guideShift);
   }
 }
 function paintSheet() {
@@ -3995,6 +4009,7 @@ function paintSheet() {
     const offer = supplyWatch();
     $('mill-panel').insertAdjacentHTML('beforebegin', freshPanel()+'<button id="freight-reminder" type="button" hidden></button>' + supplyPanel(offer));
     paintFresh(freshWatch(),worldDay);
+    if(practice)storeCue(freshWatch(),warehouse,guideShift);
     updateSupply($('supply'), offer);
     storeStamp = stockStamp(watch, offer);
     updateMillPanel($('mill-panel'), watch, paused);
@@ -4611,7 +4626,7 @@ function updateLabels(d) {
   if (!camS.deck && labelMode !== 3) for (const r of withContract(rigs)) {
     if (r.kind === 'plow') continue;
     const st = r.bDrive ? rigStandby(r) : null;
-    const pace = r.bRead?.job==='bale' ? '后挂打捆 · 半速清田' : r.kind === CONTRACT.id ? (r.busy ? CONTRACT.cells + ' 格宽 · 跨区代收' : '跨区服务') : (r.kind === 'omni' || r.machineId === 'omni') && r.busy ? '1 格宽 · 32 格/分' : '';
+    const pace = r.bRead?.transplant ? (r.bRead.dense ? '甘蓝移栽 · 半速加密' : '后挂移栽 · 常规株距') : r.bRead?.job==='bale' ? '后挂打捆 · 半速清田' : r.kind === CONTRACT.id ? (r.busy ? CONTRACT.cells + ' 格宽 · 跨区代收' : '跨区服务') : (r.kind === 'omni' || r.machineId === 'omni') && r.busy ? '1 格宽 · 32 格/分' : '';
     const mark = r.navFail ? r.navFail : st?.standby ? `待机剩余: ${st.clock}` : st?.waiting ? '完成当前作业后待机' : pace;
     if (!showRigs && !mark) continue;
     const html = mark ? `<b>${r.label}</b><span>${mark}</span>` : `<b>${r.label}</b>`;
@@ -4724,15 +4739,16 @@ function saveNow() {
   try {
     const data = fullSnapshot();
     if (!validSeason(data.season)) throw new Error('无法保存当前作业');
-    localStorage.setItem(SAVE_KEY, JSON.stringify(data));
-    saveState('本机已存 · ' + new Date().toTimeString().slice(0, 8));
+    localStorage.setItem(farmKey, JSON.stringify(data));
+    saveState((practice?'演练已存 · ':'本机已存 · ') + new Date().toTimeString().slice(0, 8));
+    return true;
   } catch (e) { saveState('存档失败 · 请检查浏览器存储', true); }
 }
 function saveSoon() { clearTimeout(saveSoon.t); saveSoon.t = setTimeout(saveNow, 400); }
 function loadNow() {
   try {
     // 首次在同一来源打开时，复制前一平行版进度，后续不再写回旧档。
-    const text = readFarmSave(localStorage);
+    const text = practice ? localStorage.getItem(farmKey) : readFarmSave(localStorage);
     if (!text) return;
     const migrated = migrateSave(JSON.parse(text));
     const data = migrated.data;
@@ -4978,7 +4994,7 @@ function updateDock() {
     if (desc.canSchedule) {
       const quote = quoteInputs(1, stores);
       $('season-run').disabled = economy.revenue < quote.paid;
-      $('season-run').textContent = economy.revenue < quote.paid ? '还差 ' + fmt(quote.paid - economy.revenue) : '试种一季' + materialPrice();
+      $('season-run').textContent = economy.revenue < quote.paid ? '还差 ' + fmt(quote.paid - economy.revenue) : '种拉斯提卡' + materialPrice();
       $('season-run').title = '补购种薯 ' + quote.buySeed + ' 份、底肥 ' + quote.buyFert + ' 份，使用虫粪沙 ' + quote.frass + ' 份';
     }
     $('season-rate').textContent = economy.timeScale >= 120 ? '全场 1×' : '全场 120×';
@@ -5432,7 +5448,7 @@ $('reset-yes').addEventListener('click', () => {
   shiftBoard.reset();
   rebuildWorks();
   dropRigSelection();
-  try { localStorage.removeItem(SAVE_KEY); } catch (e) { /* private mode */ }
+  try { localStorage.removeItem(farmKey); } catch (e) { /* private mode */ }
   clearTimeout(saveSoon.t);
   seenLog = 0;
   shownRev = -1;
@@ -5569,6 +5585,8 @@ function toggleViewer() {
 }
 $('viewer-close').addEventListener('click', () => $('viewer').classList.remove('on'));
 if (!previewOnly) loadNow();
+const newDrill = practice && !loaded && !previewOnly && !holdSave;
+if(newDrill)setPaused(true);
 function bindSlice(data = null) {
   onAfterStep((dt) => { tickSlice(dt); tickWorks(dt); tickFieldSoil(); });
   clock = sessionClock((slice, rate) => step(slice / rate, t, rate), data?.due || 0);
@@ -5592,7 +5610,7 @@ if (!bindSlice(loaded)) {
 }
 if (holdSave) { offerUnreadableSave(); saveState('原档受保护 · 本局不写入', true); }
 else if (previewOnly) saveState('预览 · 不写入');
-else saveState(loaded ? '已接续本机进度' : '独立新档');
+else saveState(practice?'演练农场 · 单独保存':loaded ? '已接续本机进度' : '独立新档');
 rebuildWorks();
 {
   const opening = loaded?.selection ? fieldAt(...loaded.selection) : fieldAt(focus.i, focus.j);
@@ -5601,6 +5619,7 @@ rebuildWorks();
 const savedLedger=loaded?.shiftLog;
 loaded = null;
 const plotPanel = installPlotPanel({
+  practice,
   canShow: () => viewLayer === 'surface' && (mode === 'look' || mode === 'plan') && !cut.on,
   current: () => selected?.owned ? selected : null,
   group() {
@@ -5646,17 +5665,23 @@ const plotPanel = installPlotPanel({
       document.body.classList.remove('contract-view','bale-view');
       Object.assign(camT,before);
     };
-    if(service.baler){
+    if(service.baler || service.transplant){
       document.body.classList.add('bale-view');
       back.camera=n=>{
-        const [offset,angle,d,pitch,up]=[
+        const [offset,angle,d,pitch,up]=(service.transplant ? [
+          [3.2,2.2,15.9,-.09,2.75],
+          [4.45,2.55,9.2,.425,9.8],
+          [5.85,2.79,8.3,-.055,3.9],
+        ] : [
           [4.3,2.18,17.7,-.13,2.65],
           [4.35,1.10,10.1,.07,1.3],
           [7.65,2.55,9.7,-.065,2.9],
-        ][n-1];
+        ])[n-1];
         Object.assign(camT,{x:service.x-offset*Math.cos(service.ang),
           z:service.z-offset*Math.sin(service.ang),d:d*Math.max(1,1.16*innerHeight/innerWidth),
           yaw:Math.PI/2-service.ang+angle,pOff:pitch,lookUp:up,fovAdd:1});
+        // 近景机位按车体定位。低帧率切入时避免先掠过相邻田的边界。
+        if (service.transplant) Object.assign(camS, {x:camT.x,z:camT.z,d:camT.d,yaw:camT.yaw,pOff:pitch,lookUp:up,fovAdd:1});
       };
     }
     return back;
@@ -5805,6 +5830,7 @@ sideEye=sidePanel({
 });
 $('ba-return').onclick=()=>{plotPanel.toggle(false);shiftBoard.open();};
 shiftBoard=installShift({
+  practice,
   side:plot=>sideEye.open(plot),
   clock:runClock,save:saveNow,history:savedLedger,refresh:refreshProduction,
   hold(){setPaused(true);paintPause();},
@@ -5832,7 +5858,7 @@ shiftBoard=installShift({
   }
 });
 function runClock() {
-  clock.tick(performance.now(), economy.timeScale, paused || $('forecast').open || $('freight').open || $('shift').open || $('picking').open || $('rack').open);
+  clock.tick(performance.now(), economy.timeScale, paused || $('manual').open || $('forecast').open || $('freight').open || $('shift').open || $('picking').open || $('rack').open);
   if ($('workshop').open) workshop.observe();
 }
 document.addEventListener('visibilitychange', () => {
@@ -5987,7 +6013,8 @@ function frame(now) {
     if (r.bDrive) {
       r.va = r.ang;
       const baling = r.bRead?.job === 'bale';
-      const mesh = baling ? 'tractor_gen' : r.kind === CONTRACT.id ? 'harvester_potato' : r.kind === 'tractor' ? 'tractor_gen' : 'omni';
+      const planting = r.bRead?.transplant;
+      const mesh = baling || planting ? 'tractor_gen' : r.kind === CONTRACT.id ? 'harvester_potato' : r.kind === 'tractor' ? 'tractor_gen' : 'omni';
       showRig(mesh, r.x, r.z, r.va);
       if (r.kind === CONTRACT.id) {
         const open = r.bRead?.phase === 'work' || r.bRead?.phase === 'turn';
@@ -6008,11 +6035,29 @@ function frame(now) {
           harvestLamp.visible=true;
         }
       }
-      if (!baling && mesh === 'tractor_gen' && r.impl && hitchOffset[r.impl] != null) {
+      if (planting) {
+        showRig('planter', r.x, r.z, r.va);
+        const {planted, spacing}=r.bRead;
+        if (planted>0 && d<110) {
+          for (let i=0; i<RIG_CAP; i++) {
+            const gap=planted%spacing + i*spacing;
+            if (gap>planted-1.6) break;
+            if (planted-gap>L.FIELD-1.6) continue;
+            const dx=TRANSPLANT.origin-gap;
+            showRig('plugrow',r.x+dx*Math.cos(r.va),r.z+dx*Math.sin(r.va),r.va);
+          }
+        }
+        if (d<130 && Math.hypot(r.x-camS.x,r.z-camS.z)<100) {
+          harvestLamp.position.set(r.x-6*Math.cos(r.va),5.6,r.z-6*Math.sin(r.va));
+          harvestLamp.intensity=32+106*nt;
+          harvestLamp.visible=true;
+        }
+      }
+      if (!baling && !planting && mesh === 'tractor_gen' && r.impl && hitchOffset[r.impl] != null) {
         const ox = hitchOffset[r.impl];
         showRig(r.impl, r.x + ox * Math.cos(r.va), r.z + ox * Math.sin(r.va), r.va);
       }
-      if (r.busy && d < 700) for (let e = 0; e < 2; e++) emitDust(r.x, r.z, r.va);
+      if (r.busy && !paused && d < 700) for (let e = 0; e < 2; e++) emitDust(r.x, r.z, r.va);
       continue;
     }
     const profile = rigProfile(r.kind);
@@ -6269,4 +6314,15 @@ window.__farm = {
     writeFields();
   },
 };
+function guideShift(){
+  plotPanel.toggle(false);
+  setMode('look');
+  shiftBoard.open();
+}
+if(!previewOnly){
+  manual=installManual({practice,clock:runClock,save:saveNow,canSwitch:()=>!holdSave,
+    visit:guideShift,returnFarm:()=>shiftBoard.close()});
+  if(newDrill)plotPanel.toggle(true);
+  else if(practice&&!holdSave)requestAnimationFrame(()=>shiftBoard.open());
+}
 window.__ready = true;

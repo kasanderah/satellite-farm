@@ -30,7 +30,7 @@ export function freshBoard(state,lots,day){
   const options=fresh.filter((lot,i)=>fresh.findIndex(l=>l.crop===lot.crop)===i).map(lot=>{
     const qty=Math.min(lot.liters,FRESH.capacity);
     const base=lot.listPrice*(qty/lot.liters);
-    return {id:lot.id,crop:lot.crop,qty,base,pay:Math.round(base)+bonus(qty),closes:freshUntil(lot),cooled:chilled(lot)};
+    return {id:lot.id,crop:lot.crop,qty,remaining:lot.liters-qty,base,pay:Math.round(base)+bonus(qty),closes:freshUntil(lot),cooled:chilled(lot)};
   });
   const first=options[0];
   const {qty=0,base=0,closes=null}=first||{};
