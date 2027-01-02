@@ -2,6 +2,7 @@
 import { DAY_SECONDS } from './world-clock.js';
 import { productById, recipeById } from './products.js';
 import { routes, FREIGHT_DAYS } from './freight.js';
+import { menu, KITCHEN } from './kitchen.js';
 import { FRESH, freshName } from './fresh.js';
 import { sourceName } from './requisitions.js';
 
@@ -90,9 +91,23 @@ export function shiftEvents(a,b) {
   if(b.offer.ready && (!a.offer.ready || b.offer.cycle!==a.offer.cycle))
     add('warehouse','鲜薯补给可交付  +'+fmt(b.offer.price),true);
   if(!a.offer.filled && b.offer.filled) add('warehouse','鲜薯补给已交付  +'+fmt(a.offer.price));
-  for(const row of a.rack?.rows||[]){
-    if(row.due!==null && row.due>a.day+eps && row.due<=b.day+eps)
-      add('rack',(row.i===0?'上层':'下层')+'叶菜入仓 · 48 L',true,row.due);
+  const meal=b.meal,prevMeal=a.meal;
+  const start=meal?.job && meal.job!==prevMeal?.job;
+  if(meal && prevMeal){
+    if(start)add('rack',menu(meal.job.id).name+' · 食堂领料，开始装箱',true,meal.job.start);
+    else if(meal.order && !prevMeal.order)add('rack',menu(meal.order.id).name+' · 食堂等料');
+    if(meal.last && meal.last!==prevMeal.last){
+      const line=menu(meal.last.id);
+      add('rack',meal.last.expired?'食堂收单截止 · 未扣货款':line.name+' · 签收 '+KITCHEN.boxes+' 箱 +'+fmt(line.pay),true,meal.last.at);
+    }
+    if(meal.order && prevMeal.order && prevMeal.end-a.day>1+eps && meal.end-b.day<=1+eps)
+      add('rack','配餐开工剩最后一日',true,meal.end-1);
+  }
+  const cuts=(a.rack?.rows||[]).filter(t=>t.due!==null && t.due>a.day+eps && t.due<=b.day+eps);
+  for(const row of cuts){
+    const both=cuts.length===2 && Math.abs(cuts[0].due-cuts[1].due)<eps;
+    add('rack',both?'两层叶菜收齐 · 96 L':(row.i===0?'上层':'下层')+'叶菜入仓 · 48 L',!start,row.due);
+    if(both)break;
   }
   const f=b.fresh, prevFresh=a.fresh;
   if(f && prevFresh){
@@ -130,6 +145,8 @@ export function shiftSeconds(s,until) {
   if(s.compost?.busy)times.push(s.compost.first,s.compost.due);
   if(s.haul?.due!=null)times.push(s.haul.due);
   for(const row of s.rack?.rows||[])if(row.due!==null)times.push(row.due);
+  if(s.meal?.order)times.push(s.meal.end-1,s.meal.end);
+  if(s.meal?.job)times.push(s.meal.job.at);
   if(s.fresh?.run)times.push(s.fresh.due);
   if(s.fresh?.ready)times.push(s.fresh.closes-1,s.fresh.closes);
   if(s.ship.chosen && !s.ship.ready) times.push(s.ship.due-1);

@@ -62,6 +62,8 @@ export function timeChart(s) {
     marks+=mark(s.compost.due,y,color)+mark(s.compost.first,y,amber);
   }
   for(const r of s.rack?.rows||[])if(r.due!==null)marks+='<rect x="'+(x(r.due)-3)+'" y="'+(r.i?49:41)+'" width="6" height="6" fill="'+color+'" stroke="#16232b"/>';
+  if(s.meal?.job)marks+=mark(s.meal.job.at,54,color);
+  if(s.meal?.order)marks+=diamond(s.meal.end,54,amber);
   if(s.fresh?.run)marks+=mark(s.fresh.due,69,color);
   if(s.fresh?.ready)marks+=mark(s.fresh.closes,69,amber);
   if(s.mill.job) marks+=mark(s.mill.job.doneAt,27,color);

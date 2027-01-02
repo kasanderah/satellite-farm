@@ -2,6 +2,13 @@
 
 环穗 (Ringsheaf) is a browser farm on the inner surface of a colony ring. This slice is one person's plot on the test satellite 农神VIII: about 3.9 km along the ring by the full width of the band. 农神VIII is the satellite, not the title of the game. The rest of the ring is a frozen neighbor backdrop, so the curl, the walls, and the parent planet still read the way the v3.1 art sample does. Nothing here is multiplayer. Your farm is one JSON document that can later be saved or handed over as a neighbor snapshot.
 
+## 平行版 v6.58-gpt.22 · 食堂配餐
+
+- 从双层叶菜架 L 进入「食堂配餐」。站内服务每 24 世界日接受一单，开工须早于本班结束前 2 日。整批使用 96 L 采后未满 4 日的速生叶菜，优先领用最早到期的批次。鲜切清装服务费 400，签收回款 11,600。豆油拌装另需仓内 2 kg 豆油，服务费 600，签收回款 15,000。两种均历时 2 日，签收后整单结款，不产生二次可售的库存。
+- 可提前预约或齐料时直接开工。等料不锁库存，允许撤单，截止未开工不扣原料或费用。实际开工时一并核对鲜度、数量和余额，扣料和费用。试排仅计算在架的菜、在库的原料和已经开机的榨油工位。食堂与农场加工车间、鲜菜柜、原联供船期各自独立。
+- 新档 L 建架，上下层同时上苗，均分照明，预约清装。约第 18 日领料，点「看装箱」每次推进半日，约第 20 日签收。含装架净增 1,400。另一条路线可先给 05 种大豆，K 建厂预约榨油，T 到第 72 日再建架同时上苗，食堂预订拌装。约第 90 日齐料，第 92 日签收，余 8 kg 油、2 份豆粕和 60 L 大豆。
+- 独立写入 v21，兼容 v20 至 v1。node tools/kitchen-check.mjs 实测预约、取消、签收、切换班次、读档和自榨豆油。装箱线按批次绘制，配餐规则和设备位置均为本版试验。
+
 ## 平行版 v6.57-gpt.21 · 双层叶菜架
 
 - 按 L 或从生产值班台、仓库、培育层打开。安装占一个空闲分区，排除中枢、加工厂、已用与已预约蛋白槽。架上两层独立上苗，一份灯光功率可均分或优先给其中一层。收完一盘自动转供，切换保留已用的光照工时。设备、叶片及分区远景均参数化生成。

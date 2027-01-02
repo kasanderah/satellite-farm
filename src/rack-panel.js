@@ -1,6 +1,7 @@
 import { rackWatch, rackSpot, sowRack, installRack, powerRack, worldDay, economy, freshWatch, sendFresh, warehouse } from './_shared.js';
 import { TRAY, fee, trayName, shelfPlan } from './rack.js';
 import { FRESH, freshName } from './fresh.js';
+import { setupKitchen } from './kitchen-panel.js';
 import { makeRack } from './rack-art.js';
 const $=id=>document.getElementById(id);
 const fmt=n=>Math.round(n).toLocaleString('en-US');
@@ -33,6 +34,7 @@ function diagram(rows,plan,free){
 export function installLeafPanel({clock,refresh,save,advance,address,store}){
   const panel=$('rack'),modes=[...panel.querySelectorAll('[data-power]')];
   let scene,run,report='',next=0,rows;
+  const kitchen=setupKitchen({change,blocked:()=>!!run});
   const buttons=[0,1].map(i=>{
     const row=document.createElement('article');
     row.innerHTML='<div><div class="lr-row"><span>'+trayName(i)+'</span><em></em></div><i><u></u></i></div><button id="lr-sow'+i+'">上苗　−1,650</button><strong></strong>';
@@ -68,7 +70,7 @@ export function installLeafPanel({clock,refresh,save,advance,address,store}){
       c.date.textContent=planted?date(t.due)+'收':'';
     }
     set('lr-estimate',n?(live?'预计':'示例')+'可上柜 '+plan.count+' / '+n+' 批　加价 +'+fmt(plan.extra):'单盘上柜可收 6,300');
-    $('lr-plan').innerHTML=diagram(rows,plan,free);
+    if(!kitchen.active){$('lr-body').hidden=false;$('lr-plan').innerHTML=diagram(rows,plan,free);}
     set('lr-rule',n?'橙色为上柜窗口，青色为寄售期。只试排在架鲜菜，按最早可上柜时间估算，需手动上柜。':'两盘共用一柜。想让两批都赶上，采收时间要相隔超过 8 日。');
     const option=f.options.find(o=>o.crop==='greens');
     const stock=warehouse.filter(l=>l.crop==='greens').reduce((sum,l)=>sum+l.liters,0);
@@ -89,11 +91,14 @@ export function installLeafPanel({clock,refresh,save,advance,address,store}){
     $('lr-next').hidden=$('lr-grow').hidden=!!run;
     $('lr-grow').disabled=!live||!n;
     $('lr-stop').hidden=!run;
-    set('lr-msg',run?'全站推进中，遇到交接会停下。':b.locked?'请等待游戏时钟恢复':report||(!live?'装架后，可在这里推进全站生产。':n?'快进会实际生产并存档。':'空盘可以上苗。'));
-    scene?.draw(rows);
+    set('lr-grow',kitchen.active?'看装箱　+0.5 日':'看长势　+3 日');
+    const hint=kitchen.paint();
+    set('lr-msg',run?'全站推进中，遇到交接会停下。':b.locked?'请等待游戏时钟恢复':report||hint||(!live?'装架后，可在这里推进全站生产。':n?'快进会实际生产并存档。':'空盘可以上苗。'));
+    if(!kitchen.active)scene?.draw(rows);
   }
   function change(action,text){
     if(run)return;
+    if(!action){report=text;paint();return;}
     const ok=action();
     report=ok?text:'状态已变化，请核对分区、余额和批次。';
     if(ok)save();
@@ -112,25 +117,25 @@ export function installLeafPanel({clock,refresh,save,advance,address,store}){
   $('lr-bottom').onclick=()=>inspect(1);
   function finish(reason){run=null;report=reason;paint();save();}
   function start(days){
-    if(run)return;
-    run=advance(days);next=0;paint();
+    if(run||!(days>0))return;
+    kitchen.reset();run=advance(days);next=0;paint();
   }
-  $('lr-grow').onclick=()=>start(3);
+  $('lr-grow').onclick=()=>start(kitchen.skipDays());
   $('lr-next').onclick=()=>start(Infinity);
   $('lr-stop').onclick=()=>finish('已停止，全站进度已保存。');
   function frame(now){
-    if(!run){scene?.draw(rows);return;}
+    if(!run){if(!kitchen.active)scene?.draw(rows);return;}
     const limit=performance.now()+10;
     for(let i=0;i<24;i++){
       const result=run();
-      if(result){finish(result);return;}
+      if(result){finish(kitchen.active&&result==='已推进到观察日'?'已推进至'+day(worldDay):result);return;}
       if(performance.now()>=limit)break;
     }
     if(now>=next){paint();next=now+80;}
   }
   function open(){
     if(document.querySelector('dialog[open]'))return;
-    clock();report='';panel.showModal();panel.scrollTop=0;
+    clock();report='';kitchen.open();panel.showModal();panel.scrollTop=0;
     if(!scene)try{scene=makeRack($('lr-canvas'));}
     catch(e){console.warn('叶菜架三维视图不可用',e);set('lr-caption','三维视图不可用，仍可使用灯控和试排功能');}
     inspect(null);paint();

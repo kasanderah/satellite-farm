@@ -8,7 +8,8 @@ import { haulWatch, requestHaul, dispatchHaul } from './_shared.js';
 import { installHaul } from './haul-panel.js';
 import { installCompost } from './compost-panel.js';
 import { freshName } from './fresh.js';
-import { rackWatch, compostWatch, loadCompost, takeCompost, freshWatch } from './_shared.js';
+import { menu } from './kitchen.js';
+import { mealWatch, rackWatch, compostWatch, loadCompost, takeCompost, freshWatch } from './_shared.js';
 import { requestText } from './requisitions.js';
 
 const $=id=>document.getElementById(id);
@@ -33,7 +34,7 @@ function read() {
   const stock={};
   for(const l of warehouse) stock[l.crop]=(stock[l.crop]||0)+l.liters;
   const issues=tanks.filter(t=>t.request).map(t=>({slot:t.id,...t.request,waiting:!t.species}));
-  return {day:worldDay,rack:rackWatch(),haul:haulWatch(),fields:shiftFields(),stock,slots,issues,duty:cultureDuty().slot,
+  return {day:worldDay,rack:rackWatch(),meal:mealWatch(),haul:haulWatch(),fields:shiftFields(),stock,slots,issues,duty:cultureDuty().slot,
     mill:{state:mill.state,readyAt:plant?.readyAt,job:plant?.job,next:plant?.next,left:mill.left},
     ship:freightWatch(),offer:supplyWatch(),fresh:freshWatch(),compost:compostWatch()};
 }
@@ -60,6 +61,9 @@ function describe(s) {
     process='已约'+next.nameZh+' · '+(need>1e-8?'缺'+productById(input.id).nameZh+' '+Math.ceil(need)+' L':
       economy.revenue<utilityCost(next.utilities)?'缺水电款':'等开机');
   }else if(m.state==='ready') process='工位空闲 · 制粉、冻干、制料、榨油';
+  const meal=s.meal;
+  const kitchen=meal.job?menu(meal.job.id).name+' · '+days(meal.job.at-s.day)+' 后签收':
+    meal.order?menu(meal.order.id).name+' · '+days(meal.end-s.day)+' 内开工':'';
   const trays=s.rack.rows.filter(t=>t.due!==null).sort((a,b)=>a.due-b.due);
   const rows=[
     [active,heads?heads.plot+(heads.heading==='soy'?' · 大豆结荚':' · 甘蓝结球'):active?active+' 个单元 · 农机按排期作业':'选择田块 · 可先推演收成与交期',heads?(heads.heading==='soy'?'近看豆荚':'近看甘蓝'):active?'作业中':'去排种'],
@@ -67,10 +71,11 @@ function describe(s) {
     [slots.length,protein,task?'待收获':s.issues.length?s.issues.length+' 张领料单':slots.length+' / 4 槽',!!task],
     [warehouse.length,supply&&f.ready?'鲜薯可交 · '+cabinet:supply?'鲜薯补给可交付  +'+fmt(offer.price):cabinet||'在仓 '+warehouse.length+' 批 · 鲜薯补给'+(offer.filled?'已交':'缺 '+Math.ceil(offer.input.missing)+' L'),f.ready?'去上柜':supply?'去交付':'查库存',supply||f.ready],
     [cargo?cargo.items.filter(i=>i.missing<1e-8).length*2:0,cargo?cargo.name+' · '+(ship.ready?'已装齐':'缺'+missing):'一舱两选 · 第 '+ship.due+' 日开航',cargo?'剩 '+days(ship.remaining):'选货单',!!late],
-    [trays.length,trays.length?days(trays[0].due-s.day)+' 后采收 · 自动入仓':s.rack.site?'上苗 · 共用鲜菜柜':'培育层 · 调配两层人工光',s.rack.site?trays.length+' / 2 层':'装架'],
+    [trays.length,kitchen||(trays.length?days(trays[0].due-s.day)+' 后采收 · 自动入仓':s.rack.site?'上苗 · 鲜菜柜与食堂配餐':'培育层 · 人工光与食堂配餐'),meal.job?'装箱中':meal.order?'等料':s.rack.site?trays.length+' / 2 层':'装架'],
   ];
   const alert=late?'联供缺货':s.haul.ready?'挂车待发':task?slotName(task.slot)+'待收':f.ready?freshName(f.crop)+'可上柜':supply?'鲜薯可交':s.compost.early?'回肥可早取':null;
   const soonest=[
+    meal.job?[meal.job.at-s.day,'食堂签收']:meal.order?[meal.end-s.day,'配餐截止']:null,
     trays.length?[trays[0].due-s.day,'叶菜入仓']:null,
     s.compost.busy?[s.compost.due-s.day,'肥料入库']:null,
     s.haul.due!=null?[s.haul.due-s.day,'挂车交接']:null,

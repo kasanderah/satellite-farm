@@ -2,6 +2,7 @@
 //  环穗 (Ringsheaf) · v3.1 「环带殖民卫星」（轨道制图 × 冷静工业）
 //  _shared.js —— 色板 / 作物参数 / 农场布局 / 自动化模拟（纯数据与逻辑，不含渲染）
 // =====================================================================
+import { emptyKitchen, validKitchen, kitchenWatch, kitchenPlan, bookKitchen, dropKitchen, runKitchen } from './kitchen.js';
 import { blankRack, validRack, rackPlan, clearTrays, cutLot, plantTray, routePower, TRAY, trayName } from './rack.js';
 import { clearWatch, validWatch, sameCell } from './culture.js';
 import { validRequest, availableSite, validRequests, issueQuote, issueBalance, sourceName } from './requisitions.js';
@@ -347,6 +348,27 @@ function harvestRack(){
     log.push({type:'store',crop:lot.crop,name:lot.name+' · '+trayName(row.i),t:lot.t});
   }
 }
+let kitchen=emptyKitchen();
+export const mealWatch=()=>kitchenWatch(kitchen,worldDay);
+export const mealQuote=id=>kitchenPlan(kitchen,worldDay,warehouse,rackWatch().rows,millWatch().mill?.job,economy.revenue,id);
+export const cancelMeal=()=>dropKitchen(kitchen);
+function checkKitchen(){
+  const event=runKitchen(kitchen,warehouse,economy,worldDay);
+  if(event)log.push({...event,crop:'kitchen'});
+}
+export function orderMeal(id){
+  if(!bookKitchen(kitchen,worldDay,id))return false;
+  checkKitchen();
+  return true;
+}
+// 预约交接点与其他时钟共用同一个生产步，跨日快进也能按成熟时刻领料。
+function nextMealEvent(){
+  if(kitchen.job)return kitchen.job.at;
+  const m=millWatch().mill;
+  const times=[mealWatch().end,...rackWatch().rows.map(r=>r.due),m?.job?.doneAt];
+  if(fresh.run)times.push(fresh.run.start+FRESH.days);
+  return Math.min(...times.filter(t=>Number.isFinite(t)&&t>worldDay+1e-9));
+}
 let haul=emptyHaul();
 export const haulWatch=()=>haulBoard(haul,worldDay);
 export const haulSupply=b=>returnSupply(b,worldDay,warehouse,suppliedCycle);
@@ -426,6 +448,7 @@ export function setWorldDay(day) {
   harvestRack();
   checkFresh();
   checkFreight();
+  checkKitchen();
 }
 // 昼区中心在环向上的角。一世界日走一整圈，加速时跟这口钟，不跟墙钟。
 export function dayCenter(day = worldDay) {
@@ -2687,6 +2710,7 @@ export function resetGame() {
   compost=emptyCompost();
   fresh=emptyFresh();
   rack=blankRack();
+  kitchen=emptyKitchen();
   haul=emptyHaul();
   freight = emptyFreight();
   simTime = 0;
@@ -2959,7 +2983,7 @@ export function exportSnapshot() {
     simTime: worldDay,
     worldDay, suppliedCycle, freight: structuredClone(freight),
     compost:structuredClone(compost),
-    rack:structuredClone(rack),
+    rack:structuredClone(rack),kitchen:structuredClone(kitchen),
     fresh:structuredClone(fresh), haul:structuredClone(haul),
     revenue: economy.revenue,
     modulus: MODULUS_ID,
@@ -3072,6 +3096,7 @@ export function applySnapshot(data) {
       data.tanks.length!==tanks.length || data.tanks.some((t,i)=>t?.id!==i))) return false;
   if (data.freight !== undefined && !validFreight(data.freight, data.warehouse || [])) return false;
   if (data.compost !== undefined && !validCompost(data.compost)) return false;
+  if(data.kitchen!==undefined&&!validKitchen(data.kitchen))return false;
   if(data.rack!==undefined && (!Array.isArray(data.tanks)||!Array.isArray(data.devices)||
     !validRack(data.rack,site=>rackFree(site,data.tanks,data.devices))))return false;
   if (data.fresh !== undefined && !validFresh(data.fresh)) return false;
@@ -3178,6 +3203,8 @@ export function applySnapshot(data) {
   freight = structuredClone(data.freight ?? emptyFreight());
   compost=structuredClone(data.compost ?? emptyCompost());
   rack=structuredClone(data.rack ?? blankRack());
+  kitchen=structuredClone(data.kitchen??emptyKitchen());
+  for(const row of [kitchen.job,kitchen.last])for(const p of row?.picks||[])nextLot=Math.max(nextLot,p.id+1);
   fresh=structuredClone(data.fresh ?? emptyFresh());
   haul=structuredClone(data.haul ?? emptyHaul());
   for(const l of haul.bins)nextLot=Math.max(nextLot,l.id+1);
@@ -3224,6 +3251,17 @@ export function step(dt, t, scale = 1) {
   const start = worldDay;
   // 在值守槽成熟时分段，以免同一步内跨过开航日，错过提前完工的两种货。
   if(total>0)settleRequests();
+  if(total>0 && (kitchen.order||kitchen.job)){
+    checkKitchen();
+    if(kitchen.order||kitchen.job){
+      const wait=(nextMealEvent()-start)*DAY_SECONDS;
+      if(wait>1e-6&&wait<total-1e-6){
+        step(wait/sc,t,sc);
+        step((total-wait)/sc,t,sc);
+        return;
+      }
+    }
+  }
   // 先在挂车交割时刻截断，入仓后的联供与预约开机仍走正常结算顺序。
   if(total>0 && haul.bins.length){
     const left=(haulWatch().due-start)*DAY_SECONDS;
@@ -3286,7 +3324,7 @@ export function step(dt, t, scale = 1) {
   stepDrones(t);
   if (afterStepHook && total > 0) afterStepHook(total);
   checkFreight();
-  if (total>0) {runNextBatch();settleRequests();}
+  if (total>0) {checkKitchen();runNextBatch();settleRequests();}
 }
 let afterStepHook = null;
 export function onAfterStep(fn) { afterStepHook = typeof fn === 'function' ? fn : null; }

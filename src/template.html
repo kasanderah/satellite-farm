@@ -1005,6 +1005,32 @@ body.side-inspect>:not(#app):not(#side-eye){visibility:hidden!important}
 #lr-msg{flex:1;font-size:13px}
 @media(max-width:970px){#lr-body{grid-template-columns:1.26fr 1fr;padding:10px;gap:9px}#rack section{padding:11px}#rack button{padding:8px}#rack{font-size:13px}#rack header,#rack footer{gap:9px}}
 @media(max-width:790px){#lr-body{grid-template-columns:1fr}#rack header,#rack footer{flex-wrap:wrap;padding:10px}#lr-place{display:none}#rack h2{font-size:16px}#lr-msg{flex-basis:100%}#rack #lr-time{margin:0}#lr-view{min-height:270px}#rack #lr-exit{order:-1}#lr-chart .lr-row span{font-size:12px}#lr-plan svg{height:76px}#rack footer{position:sticky;bottom:0;z-index:2}#lr-cash{font-size:12px}}
+#rack #kt-page{color:#f0c795;border-color:#977956;background:#352f28;padding:7px 11px}
+#rack #kt-page:hover,#rack #kt-page[aria-pressed=true]{background:#2c403d;border-color:#91c3b5;color:#b6e7d7}
+#kt-body{display:grid;grid-template-columns:1.6fr 1fr;gap:13px;padding:15px 18px}
+#kt-left,#kt-right{display:grid;grid-template-rows:auto 1fr;gap:11px;min-width:0}
+#kt-left{grid-template-rows:1fr auto}
+#rack #kt-visual{display:flex;flex-direction:column;background:linear-gradient(90deg,#678b9d13 1px,transparent 1px) 50% 50%/22px 22px,linear-gradient(#678b9d13 1px,transparent 1px) 50% 50%/22px 22px,radial-gradient(ellipse at 45% 58%,#28434a,#13232d 85%)}
+#kt-machine{display:grid;align-items:center;flex:1}
+#kt-machine svg{display:block;width:100%;max-height:308px}
+#kt-meter{display:block;background:#32454e;height:5px;margin:5px 0 9px}
+#kt-fill{display:block;height:100%;background:#84d6c4}
+#kt-count,#kt-pay,#kt-stock,#kt-tip,#kt-net{color:#a1e4cd}
+#kt-count,#kt-net{font:500 19px var(--font)}
+#kt-cycle,#kt-fee,#kt-missing{color:#e8bd89;font-size:13px}
+#kt-stock{margin:8px 0 4px;font-size:15px}
+#kt-tip{padding-top:8px;border-top:1px solid #3d545d;margin-top:8px;line-height:1.5}
+#kt-menus{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:12px 0 9px}
+#rack #kt-menus button{padding:10px;text-align:left;display:grid;gap:5px}
+#rack #kt-menus button:disabled{opacity:.47}
+#rack #kt-menus button:disabled[aria-pressed=true]{opacity:1}
+#rack #kt-menus button span{color:#9ce5ce;font-size:17px}
+.kt-bill{margin:12px 0;display:grid;grid-template-columns:1fr auto;gap:10px;align-items:center}
+.kt-bill :nth-child(even){text-align:right}
+.kt-bill :nth-last-child(-n+2){border-top:1px solid #4b6668;padding-top:9px}
+#rack #kt-order{display:block;width:100%;margin:15px 0 10px}
+@media(max-width:970px){#kt-body{grid-template-columns:1.26fr 1fr;padding:10px;gap:9px}#rack #kt-menus button{padding:8px}#lr-place{display:none}}
+@media(max-width:790px){#kt-body{grid-template-columns:1fr}#kt-left{grid-template-rows:auto auto}#rack #kt-page{padding:6px;font-size:12px}#kt-machine svg{max-height:none}#rack #kt-name,#rack #kt-count{font-size:14px}}
 </style></head><body>
 <div class="hud panel hit" id="pb-scene">
   <b id="pb-caption"></b><small id="pb-state"></small>
@@ -1016,7 +1042,7 @@ body.side-inspect>:not(#app):not(#side-eye){visibility:hidden!important}
   <span>值班台<em>T</em><small id="sh-brief">全站日程</small></span>
 </button>
 <dialog id="rack" aria-labelledby="lr-title">
-  <header><h2 id="lr-title">培育层　/　双层叶菜架</h2><span id="lr-place"></span><span id="lr-time"></span><span id="lr-cash"></span><button id="lr-exit" aria-label="关闭">×</button></header>
+  <header><h2 id="lr-title">培育层　/　双层叶菜架</h2><button id="kt-page" type="button" aria-controls="kt-body">食堂配餐　›</button><span id="lr-place"></span><span id="lr-time"></span><span id="lr-cash"></span><button id="lr-exit" aria-label="关闭">×</button></header>
   <div id="lr-body">
     <div id="lr-left">
       <div id="lr-view">
@@ -1048,7 +1074,38 @@ body.side-inspect>:not(#app):not(#side-eye){visibility:hidden!important}
       </section>
     </div>
   </div>
-  <footer><span id="lr-msg" role="status"></span><button id="lr-grow">看长势　+3 日</button><button class="lr-go" id="lr-next">快进到交接　›</button><button id="lr-stop" hidden>停止快进</button></footer>
+      <div id="kt-body" hidden>
+      <div id="kt-left">
+        <section id="kt-visual">
+          <div class="lr-row"><b id="kt-name"></b><span id="kt-count"></span></div>
+          <div id="kt-machine"></div>
+          <i id="kt-meter"><u id="kt-fill"></u></i>
+          <small id="kt-stage"></small>
+        </section>
+        <section id="kt-stockbox">
+          <div class="lr-row"><b id="kt-in"></b><span id="kt-missing"></span></div>
+          <div id="kt-stock"></div><small id="kt-lots"></small><div id="kt-tip"></div>
+        </section>
+      </div>
+      <div id="kt-right">
+        <section>
+          <div class="lr-row"><b>本班菜单</b><span id="kt-cycle"></span></div>
+          <div id="kt-menus">
+            <button data-menu="plain"><b>鲜切清装</b><small>鲜叶菜 96 L</small><span>11,600</span></button>
+            <button data-menu="dressed"><b>豆油拌装</b><small>另加豆油 2 kg</small><span>15,000</span></button>
+          </div>
+          <small>只用采后未满 4 日的叶菜，先取最早到期批次。开工时一次收齐原料和服务费，2 日后签收，不能中途撤回。</small>
+        </section>
+        <section>
+          <div class="lr-row"><b>整单收支</b><small>不含种植与榨油成本</small></div>
+          <div class="kt-bill"><span>签收款</span><span id="kt-pay"></span><span>开工服务费</span><span id="kt-fee"></span><span>扣费后回款</span><strong id="kt-net"></strong></div>
+          <small id="kt-value"></small>
+          <button id="kt-order" class="lr-go"></button>
+          <small id="kt-last"></small>
+        </section>
+      </div>
+    </div>
+    <footer><span id="lr-msg" role="status"></span><button id="lr-grow">看长势　+3 日</button><button class="lr-go" id="lr-next">快进到交接　›</button><button id="lr-stop" hidden>停止快进</button></footer>
 </dialog>
 <dialog id="picking" aria-labelledby="pk-title">
   <header><h2 id="pk-title">仓库　/　分批拣货</h2><span id="pk-day"></span><span class="pk-tag">阅览暂停</span><b id="pk-cash"></b>
