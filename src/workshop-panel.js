@@ -120,7 +120,7 @@ export function installWorkshop({clock, site, save, refresh, rate, address, hold
     error='';
     if(expected==='build'){
       const result=startMill(site());
-      if (!result.ok) error=result.reason==='grub'?'此地块有培养槽，请另选田块。':'无法建厂，请检查选址和营收。';
+      if (!result.ok) error=result.reason==='rack'?'此分区已安装叶菜架，请另选田块。':result.reason==='grub'?'此地块有培养槽，请另选田块。':'无法建厂，请检查选址和营收。';
     } else bookProcess(recipe.id);
     update();
   };

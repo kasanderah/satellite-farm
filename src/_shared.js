@@ -2,7 +2,8 @@
 //  环穗 (Ringsheaf) · v3.1 「环带殖民卫星」（轨道制图 × 冷静工业）
 //  _shared.js —— 色板 / 作物参数 / 农场布局 / 自动化模拟（纯数据与逻辑，不含渲染）
 // =====================================================================
-import { clearWatch, validWatch } from './culture.js';
+import { blankRack, validRack, rackPlan, clearTrays, cutLot, plantTray, routePower, TRAY, trayName } from './rack.js';
+import { clearWatch, validWatch, sameCell } from './culture.js';
 import { validRequest, availableSite, validRequests, issueQuote, issueBalance, sourceName } from './requisitions.js';
 import { basalPlan } from './inputs.js';
 import { productById, recipeById, deviceById, shopRows, utilityCost, LOOP_OFFSETS } from './products.js';
@@ -311,6 +312,41 @@ export const compostWatch=()=>compostBoard(compost,worldDay,stores,economy);
 export const loadCompost=()=>chargeCompost(compost,worldDay,stores,economy);
 export const takeCompost=()=>releaseCompost(compost,worldDay,stores,true);
 let fresh=emptyFresh();
+let rack=blankRack();
+export const rackSite=()=>rack.site;
+export function rackWatch(){
+  const rows=rackPlan(rack,worldDay);
+  return {site:rack.site,mode:rack.mode,rows,locked:worldDay<rack.since-1e-9};
+}
+function rackFree(site,slots,sites){
+  if(!slots.every(t=>t&&typeof t==='object')||!sites.every(d=>d&&typeof d==='object'))return false;
+  const occupied=slots.filter(t=>t.species||t.request).map(t=>({...t,...tankSite(t)}));
+  return availableSite(site,null,occupied,sites.find(d=>d.kind==='mill'),PLOT,issueHub);
+}
+export function rackSpot(){
+  if(rack.site)return rack.site;
+  for(let bj=PLOT.bj0;bj<=PLOT.bj1;bj++)for(let bi=PLOT.bi0;bi<=PLOT.bi1;bi++){
+    if(rackFree({bi,bj},tanks,devices))return {bi,bj};
+  }
+  return null;
+}
+export function installRack(){
+  const site=rackSpot();
+  if(!site || rack.site || !(economy.revenue>=TRAY.cost))return false;
+  economy.revenue-=TRAY.cost;
+  rack.site=site;rack.since=worldDay;
+  return true;
+}
+export const powerRack=mode=>routePower(rack,worldDay,mode);
+export const sowRack=i=>plantTray(rack,worldDay,economy,i);
+function harvestRack(){
+  if(!rack.site)return;
+  for(const row of clearTrays(rack,worldDay)){
+    const lot=cutLot(row,nextLot++);
+    warehouse.push(lot);
+    log.push({type:'store',crop:lot.crop,name:lot.name+' · '+trayName(row.i),t:lot.t});
+  }
+}
 let haul=emptyHaul();
 export const haulWatch=()=>haulBoard(haul,worldDay);
 export const haulSupply=b=>returnSupply(b,worldDay,warehouse,suppliedCycle);
@@ -337,7 +373,7 @@ function checkFresh(){
   const sale=settleFresh(fresh,worldDay);
   if(!sale)return;
   economy.revenue+=sale.pay;
-  log.push({type:'sale',crop:'cabbage',name:'鲜菜柜 · 寄售结清',pay:sale.pay,t:sale.start+FRESH.days});
+  log.push({type:'sale',crop:sale.crop||'cabbage',name:'鲜菜柜 · 寄售结清',pay:sale.pay,t:sale.start+FRESH.days});
 }
 export function sendFresh(id){
   checkFresh();
@@ -387,6 +423,7 @@ export function setWorldDay(day) {
   simTime = worldDay;
   collectDuty();
   releaseCompost(compost,worldDay,stores);
+  harvestRack();
   checkFresh();
   checkFreight();
 }
@@ -2320,6 +2357,7 @@ export function millWatch() {
 export function startMill(cell) {
   if (devices.some(d => d.kind === 'mill')) return { ok: false, reason: 'have' };
   if (!cell || cell.hub) return { ok: false, reason: 'hub' };
+  if (sameCell(cell,rack.site)) return { ok: false, reason: 'rack' };
   if (blockCulturing(cell.bi, cell.bj)) return { ok: false, reason: 'grub' };
   const dev = deviceById('mill');
   if (!(economy.revenue >= dev.buildCost)) return { ok: false, reason: 'money', cost: dev.buildCost };
@@ -2511,7 +2549,7 @@ export function requestCulture(slot,species,source,site){
   const r={species,source};
   if(!t || t.request || !validRequest(r,CULTURES))return false;
   const at=t.species?tankSite(t):site;
-  if(!availableSite(at,t,tanks,millWatch().mill,PLOT,issueHub))return false;
+  if(sameCell(at,rack.site) || !availableSite(at,t,tanks,millWatch().mill,PLOT,issueHub))return false;
   t.bi=at.bi;t.bj=at.bj;
   t.request=r;
   settleRequests();
@@ -2546,6 +2584,7 @@ function fillCulture(tankId, speciesId, block, request) {
   if (!tank || !spec) return { ok: false, reason: 'tank' };
   if (tank.species) return { ok: false, reason: 'busy' };
   const site = block || tankSite(tank) || CULTURE_CELLS[tank.id] || CULTURE_CELLS[0];
+  if (sameCell(site,rack.site))return {ok:false,reason:'rack'};
   if (site.hub || (site.bi === L.HUBX && site.bj === L.HUBZ)) return { ok: false, reason: 'hub' };
   const mill = devices.find(d => d.kind === 'mill');
   if (mill && mill.bi === site.bi && mill.bj === site.bj) return { ok: false, reason: 'mill' };
@@ -2647,6 +2686,7 @@ export function resetGame() {
   suppliedCycle = -1;
   compost=emptyCompost();
   fresh=emptyFresh();
+  rack=blankRack();
   haul=emptyHaul();
   freight = emptyFreight();
   simTime = 0;
@@ -2919,6 +2959,7 @@ export function exportSnapshot() {
     simTime: worldDay,
     worldDay, suppliedCycle, freight: structuredClone(freight),
     compost:structuredClone(compost),
+    rack:structuredClone(rack),
     fresh:structuredClone(fresh), haul:structuredClone(haul),
     revenue: economy.revenue,
     modulus: MODULUS_ID,
@@ -3031,6 +3072,8 @@ export function applySnapshot(data) {
       data.tanks.length!==tanks.length || data.tanks.some((t,i)=>t?.id!==i))) return false;
   if (data.freight !== undefined && !validFreight(data.freight, data.warehouse || [])) return false;
   if (data.compost !== undefined && !validCompost(data.compost)) return false;
+  if(data.rack!==undefined && (!Array.isArray(data.tanks)||!Array.isArray(data.devices)||
+    !validRack(data.rack,site=>rackFree(site,data.tanks,data.devices))))return false;
   if (data.fresh !== undefined && !validFresh(data.fresh)) return false;
   if (data.haul !== undefined && !validHaul(data.haul,data)) return false;
   if (data.suppliedCycle != null && (!Number.isSafeInteger(data.suppliedCycle) || data.suppliedCycle < -1)) return false;
@@ -3134,6 +3177,7 @@ export function applySnapshot(data) {
   suppliedCycle = data.suppliedCycle ?? -1;
   freight = structuredClone(data.freight ?? emptyFreight());
   compost=structuredClone(data.compost ?? emptyCompost());
+  rack=structuredClone(data.rack ?? blankRack());
   fresh=structuredClone(data.fresh ?? emptyFresh());
   haul=structuredClone(data.haul ?? emptyHaul());
   for(const l of haul.bins)nextLot=Math.max(nextLot,l.id+1);
@@ -3235,6 +3279,7 @@ export function step(dt, t, scale = 1) {
   settleDevices();
   collectDuty();
   releaseCompost(compost,worldDay,stores);
+  harvestRack();
   checkFresh();
   checkHaul();
   stepHaulers(dt);

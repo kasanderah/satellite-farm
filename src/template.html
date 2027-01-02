@@ -902,11 +902,11 @@ body.side-inspect>:not(#app):not(#side-eye){visibility:hidden!important}
   #sh-haul #ht-actions button{font-size:12px;padding:9px 3px}#sh-haul .hs-row{grid-template-columns:78px auto 1fr auto 62px;gap:4px}
 }
 @media(max-width:590px){#sh-haul .hs-row{grid-template-columns:auto auto 1fr auto auto;gap:4px;font-size:12px}#sh-haul .hs-row button{padding:5px 4px}#hs-ctrl{flex-wrap:wrap}#sh-haul{padding:9px}#ht-actions{grid-template-columns:1fr}#shift header{flex-wrap:wrap}#sh-flag{display:none}}
-#sh-stations{display:grid;gap:7px;grid-template-rows:repeat(5,1fr)}
+#sh-stations{display:grid;gap:6px;grid-template-rows:repeat(6,1fr)}
 #sh-stations button{display:grid;align-items:center;grid-template-columns:24% 1fr auto 10px;gap:10px;text-align:left;border-color:#354950;background:#1b2932;padding:6px 12px 6px 4px;min-height:76px}
 #sh-stations button.attention{border-color:#ac7a51;background:linear-gradient(90deg,#302b29,#212b30)}
 #sh-stations button.attention em{color:#ffc58a}
-#sh-stations svg{display:block;width:100%;max-height:63px}
+#sh-stations svg{display:block;width:100%;max-height:53px}
 #sh-stations b{font-size:16px;font-weight:500;letter-spacing:.07em}
 #sh-stations i{font:11px var(--font);color:#8ecbc2;margin-left:4px}
 #sh-stations small{display:block;font-size:12px;color:#b3c1c4;margin-top:5px;line-height:1.45}
@@ -954,6 +954,57 @@ body.side-inspect>:not(#app):not(#side-eye){visibility:hidden!important}
   #shift header,#shift footer{flex-wrap:wrap;gap:8px}#shift footer>div{flex-basis:100%}
   #sh-cash{display:none}#shift header h2{font-size:15px}#sh-date{font-size:13px}
 }
+#fs-other[hidden],#rack [hidden]{display:none!important}
+#pb-map button[data-use=rack]{color:#bfe5c0;background:#25433f;border-color:#7da99c}
+#sheet #rack-open{width:100%;text-align:left;padding:9px 11px;background:#1e3738;color:#b0e8cc;border:1px solid #577a74;margin-top:5px;cursor:pointer}
+#rack{box-sizing:border-box;position:fixed;margin:auto;width:min(1120px,96vw);max-width:none;max-height:95vh;padding:0;background:#101c24;color:#d9e7e5;border:1px solid #547077;box-shadow:0 19px 90px #0009;font:14px var(--font);font-variant-numeric:tabular-nums;overflow:auto;scrollbar-color:#567077 #16252c}
+#rack::backdrop{background:#040d14c9}
+#rack *{box-sizing:border-box}
+#rack header,#rack footer,#rack .lr-row,#lr-view>div:first-child{display:flex;align-items:center;justify-content:space-between;gap:10px}
+#rack header,#rack footer{background:#182730;padding:12px 18px;gap:16px}
+#rack header{border-bottom:1px solid #425960}
+#rack footer{border-top:1px solid #425960}
+#rack h2{font:500 20px var(--font);margin:0;letter-spacing:.06em}
+#rack #lr-time{margin-left:auto}
+#lr-cash,#lr-msg,#lr-available{color:#f1bf8d}
+#lr-place,#lr-time,#rack small{font-size:12px;color:#afc2c4;line-height:1.55}
+#rack small{display:block}
+#rack button{font:inherit;color:#d3e5e3;background:#1a2c34;border:1px solid #4b656d;cursor:pointer;padding:9px 12px;white-space:nowrap}
+#rack button:enabled:hover,#rack button:focus-visible,#rack button[aria-pressed=true]{background:#274744;color:#acf2da;border-color:#8dceba}
+#rack button.lr-go:enabled{color:#12272b;background:#a0e6ce;border-color:#a0e6ce}
+#rack button.lr-go:enabled:hover{background:#cefbea}
+#rack button:disabled{opacity:.55;cursor:default}
+#rack #lr-exit{font-size:18px;padding:4px 10px}
+#rack b{font-size:16px;font-weight:500}
+#lr-body{display:grid;grid-template-columns:1.6fr 1fr;gap:13px;padding:15px 18px}
+#lr-left,#lr-right{display:grid;gap:11px;min-width:0}
+#lr-left{grid-template-rows:1fr auto}
+#lr-right{grid-auto-rows:min-content}
+#lr-view,#rack section{background:#182932;border:1px solid #394f57;min-width:0;padding:13px 15px}
+#lr-view{position:relative;overflow:hidden;background:linear-gradient(90deg,#65898f15 1px,transparent 1px) 50% 50%/24px 24px,linear-gradient(#65898f15 1px,transparent 1px) 50% 50%/24px 24px,radial-gradient(ellipse,#29444c,#11222b 85%);min-height:332px}
+#lr-view>div:first-child{position:relative;z-index:1}
+#lr-live,#lr-estimate,#lr-load,#lr-trays .lr-row span{color:#a3e9d3}
+#rack #lr-live{font-size:13px;letter-spacing:.08em}
+#lr-views{display:flex;gap:4px}#rack #lr-views button{padding:5px 10px;font-size:12px}
+@media(max-width:520px){#rack #lr-views button{padding:4px 6px}#rack #lr-live{font-size:11px;letter-spacing:0}#lr-view{padding:10px!important}}
+#lr-canvas{position:absolute;inset:33px 0 23px;width:100%;height:calc(100% - 56px);cursor:grab;touch-action:none}
+#lr-canvas:active{cursor:grabbing}
+#lr-caption{position:absolute;bottom:7px;left:15px;pointer-events:none}
+#lr-plan svg{display:block;width:100%;height:87px;margin:3px 0}
+#lr-modes{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin:11px 0 8px}
+#lr-rows article{display:grid;grid-template-columns:1fr auto;align-items:center;gap:13px;border-top:1px solid #344b52;padding:10px 0}
+#lr-rows{margin:9px 0 3px}
+#lr-rows em{font-style:normal;color:#b3cbc8;font-size:12px}
+#lr-rows strong{color:#a5ecd4;font-weight:500;width:105px;text-align:right}
+#lr-rows i{display:block;height:4px;margin-top:8px;background:#354950}
+#lr-rows i u{display:block;height:100%;background:#96d1ad}
+#lr-install p,#lr-inventory{line-height:1.65;color:#c5d4d3;margin:9px 0}
+#lr-build{width:100%}
+#lr-consign{flex:1}
+#lr-bin small,#lr-install small{margin-top:9px}
+#lr-msg{flex:1;font-size:13px}
+@media(max-width:970px){#lr-body{grid-template-columns:1.26fr 1fr;padding:10px;gap:9px}#rack section{padding:11px}#rack button{padding:8px}#rack{font-size:13px}#rack header,#rack footer{gap:9px}}
+@media(max-width:790px){#lr-body{grid-template-columns:1fr}#rack header,#rack footer{flex-wrap:wrap;padding:10px}#lr-place{display:none}#rack h2{font-size:16px}#lr-msg{flex-basis:100%}#rack #lr-time{margin:0}#lr-view{min-height:270px}#rack #lr-exit{order:-1}#lr-chart .lr-row span{font-size:12px}#lr-plan svg{height:76px}#rack footer{position:sticky;bottom:0;z-index:2}#lr-cash{font-size:12px}}
 </style></head><body>
 <div class="hud panel hit" id="pb-scene">
   <b id="pb-caption"></b><small id="pb-state"></small>
@@ -964,6 +1015,41 @@ body.side-inspect>:not(#app):not(#side-eye){visibility:hidden!important}
   <svg viewBox="0 0 28 28" fill="none" stroke="currentColor" stroke-width="1.4"><circle cx="14" cy="14" r="10"/><path d="M14 0v6m0 16v6M0 14h6m16 0h6M14 8v6l5 3"/><circle cx="22" cy="7" r="3" fill="#17232a"/></svg>
   <span>值班台<em>T</em><small id="sh-brief">全站日程</small></span>
 </button>
+<dialog id="rack" aria-labelledby="lr-title">
+  <header><h2 id="lr-title">培育层　/　双层叶菜架</h2><span id="lr-place"></span><span id="lr-time"></span><span id="lr-cash"></span><button id="lr-exit" aria-label="关闭">×</button></header>
+  <div id="lr-body">
+    <div id="lr-left">
+      <div id="lr-view">
+        <div><b id="lr-live"></b><span id="lr-views"><button id="lr-top">上层</button><button id="lr-bottom">下层</button><button id="lr-reset">整架</button></span></div>
+        <canvas id="lr-canvas" aria-label="可拖动旋转的双层栽培架"></canvas>
+        <small id="lr-caption">拖动旋转　/　每盘 48 L　·　独立人工光</small>
+      </div>
+      <section id="lr-chart"><div class="lr-row"><b>采收与柜期</b><span id="lr-estimate"></span></div><div id="lr-plan"></div><small id="lr-rule"></small></section>
+    </div>
+    <div id="lr-right">
+      <section id="lr-install"><div class="lr-row"><b>速生叶菜</b><span>一组灯驱　/　两层托盘</span></div>
+        <p>共用一份照明功率。均分可同时收两盘，集中照一层就能提早收菜，收后自动转供另一层。</p>
+        <button class="lr-go" id="lr-build">安装叶菜架　−6,500</button>
+        <small>占用培育层一处空闲分区，暂限一架，不可拆。</small>
+      </section>
+      <section id="lr-power"><div class="lr-row"><b>人工光分配</b><span id="lr-load"></span></div>
+        <div id="lr-modes"><button data-power="upper">先照上层</button><button data-power="split">均分</button><button data-power="lower">先照下层</button></div>
+        <small>单盘全功率需 9 日。收后自动换层，调灯保留进度。</small>
+      </section>
+      <section id="lr-trays">
+        <div class="lr-row"><b>速生叶菜</b><span>单盘直售 2,700</span></div>
+        <div id="lr-rows"></div><small>每盘外购苗 1,050 ＋ 水电 600　·　成熟自动入仓</small>
+      </section>
+      <section id="lr-bin">
+        <div class="lr-row"><b>鲜菜柜</b><span id="lr-available"></span></div>
+        <div id="lr-inventory"></div>
+        <div class="lr-row"><button id="lr-consign" class="lr-go"></button><button id="lr-store">去仓库　›</button></div>
+        <small>与甘蓝共用一柜。采后未满 4 日可上柜，寄售 12 日到账，不能撤回。超期仍可直售。</small>
+      </section>
+    </div>
+  </div>
+  <footer><span id="lr-msg" role="status"></span><button id="lr-grow">看长势　+3 日</button><button class="lr-go" id="lr-next">快进到交接　›</button><button id="lr-stop" hidden>停止快进</button></footer>
+</dialog>
 <dialog id="picking" aria-labelledby="pk-title">
   <header><h2 id="pk-title">仓库　/　分批拣货</h2><span id="pk-day"></span><span class="pk-tag">阅览暂停</span><b id="pk-cash"></b>
     <button type="button" id="pk-close" aria-label="关闭拣货台">×</button></header>
@@ -1053,7 +1139,7 @@ body.side-inspect>:not(#app):not(#side-eye){visibility:hidden!important}
     </section>
     <div id="sh-watch">
       <section><h3>定时作业<small>未来 72 日</small></h3><div id="sh-chart"></div>
-        <div id="sh-key"><i>●</i> 自动　<b>●</b> 手动或待备　<i>◇</i> 补给换单　·　田间按实收记录</div>
+        <div id="sh-key"><i>●</i> 自动　<b>●</b> 手动或待备　<i>◇</i> 补给换单　<i>▣</i> 叶菜入仓　·　田间按实收记录</div>
       </section>
       <section><h3>交班记录<small id="sh-count"></small></h3><div id="sh-list" tabindex="0"></div></section>
     </div>

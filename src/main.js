@@ -30,7 +30,9 @@ import { sideStation } from './side-art.js';
 import { sidePanel } from './side-panel.js';
 import { installPlotPanel } from './plot-panel.js';
 import { supplyWatch, deliverSupply } from './_shared.js';
-import { freshWatch, sendFresh } from './_shared.js';
+import { installLeafPanel } from './rack-panel.js';
+import { deckRack } from './rack-art.js';
+import { rackSite, rackWatch, freshWatch, sendFresh } from './_shared.js';
 import { freshPanel, paintFresh } from './fresh-panel.js';
 import { cultureDuty } from './_shared.js';
 import { installProtein } from './culture-panel.js';
@@ -2190,7 +2192,22 @@ for (let bj = PLOT.bj0; bj <= PLOT.bj1; bj++) {
   }
 }
 function cultureKey(bi, bj) { return bi + ':' + bj; }
+let deckLeaf;
 function syncCultureArt() {
+  const pos=rackSite();
+  if(pos && !deckLeaf){
+    deckLeaf=deckRack();
+    curveObject(deckLeaf.group);
+    cultRoot.add(deckLeaf.group);
+  }
+  if(deckLeaf){
+    deckLeaf.group.visible=!!pos;
+    if(pos){
+      const c=blockCenter(pos.bi,pos.bj);
+      deckLeaf.group.position.set(c.x,LAYERS[1].floor,c.z);
+      deckLeaf.paint(rackWatch().rows);
+    }
+  }
   const live = new Set();
   for (const t of tanks) {
     if (!t.species) continue;
@@ -2198,7 +2215,7 @@ function syncCultureArt() {
     if (!site || (site.bi === L.HUBX && site.bj === L.HUBZ)) continue;
     live.add(cultureKey(site.bi, site.bj));
   }
-  for (const [key, group] of emptyGroups) group.visible = !live.has(key);
+  for (const [key, group] of emptyGroups) group.visible = !live.has(key) && (!pos||cultureKey(pos.bi,pos.bj)!==key);
   for (const [key, art] of grubInstalled) art.group.visible = live.has(key);
   deckArtInfo.grubs = [];
   for (const key of live) {
@@ -3138,7 +3155,7 @@ function onMapClick(cx, cy) {
       millPlace = false;
       if (!cell) { toast('点在培育层的单元上'); paintSheet(); return; }
       const r = startMill({ ...cell, x: (cell.x0 + cell.x1) / 2, z: (cell.z0 + cell.z1) / 2 });
-      if (!r.ok) toast(r.reason === 'hub' ? '加工厂不建在中枢地块上' : r.reason === 'grub' ? '这块是蛴螬培养槽' : r.reason === 'have' ? '已经有一座加工厂' : r.reason === 'money' ? '营收不够' : '不能建在这里');
+      if (!r.ok) toast(r.reason==='rack'?'这块已安装叶菜架':r.reason === 'hub' ? '加工厂不建在中枢地块上' : r.reason === 'grub' ? '这块是蛴螬培养槽' : r.reason === 'have' ? '已经有一座加工厂' : r.reason === 'money' ? '营收不够' : '不能建在这里');
       else { toast(`<b>−${fmt(r.cost)}</b>加工厂开工`); saveSoon(); }
       paintSheet();
       paintKpi();
@@ -3506,6 +3523,10 @@ R.domElement.addEventListener('wheel', e => {
 const keys = {};
 addEventListener('keydown', e => {
   if(sideEye?.key(e))return;
+  if($('rack').open){
+    if(e.code==='KeyL' && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey)leafPanel.close();
+    return;
+  }
   if($('picking').open){
     if(e.code==='KeyI' && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey)picker.close();
     return;
@@ -3541,6 +3562,9 @@ addEventListener('keydown', e => {
     buildRot = (buildRot + (e.key.toLowerCase() === 'q' ? 3 : 1)) % 4;
     if (tipPtr) updateGhost(tipPtr.x, tipPtr.y);
     return;
+  }
+  if(e.code==='KeyL' && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey){
+    leafPanel.open();return;
   }
   if(e.code==='KeyI' && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey){
     picker.open(mode==='store'?pickedStack:undefined);return;
@@ -3963,7 +3987,7 @@ function paintSheet() {
     const site = millSite();
     el.insertAdjacentHTML('beforeend', millPanel(watch, warehouse, economy.revenue, stores.peel, site && fieldCode(site)));
     $('mill-panel').insertAdjacentHTML('beforeend', returnPanel(returnRoute(watch.mill), secName) +
-      '<button type="button" id="pb-open">蛋白培育　B　·　四槽排期 / 机械臂值守　›</button>');
+      '<button type="button" id="pb-open">蛋白培育　B　·　四槽排期 / 机械臂值守　›</button><button type="button" id="rack-open">双层叶菜架　L　·　人工光与鲜菜柜　›</button>');
     const offer = supplyWatch();
     $('mill-panel').insertAdjacentHTML('beforebegin', freshPanel()+'<button id="freight-reminder" type="button" hidden></button>' + supplyPanel(offer));
     paintFresh(freshWatch(),worldDay);
@@ -4001,7 +4025,7 @@ function paintSheet() {
       : `<button type="button" class="sell" id="mill-run"${mill.state === 'ready' && potatoStock() >= mill.recipe.inputs[0].qty ? '' : ' disabled'}>土豆制淀粉</button><button type="button" class="sell" id="mill-del"${mill.state === 'job' ? ' disabled' : ''}>拆除</button>`;
     const feedLine = `开蛴螬：饲料 ${stockText(feed.fromShop)}（皮最多抵 ${Math.round(feed.cap * 100)}%）· 现有皮 ${stockText(stores.peel)} · 饲料 ${stockText(stores.feed)}`;
     const picked = deckBlock ? secName(deckBlock.bi, deckBlock.bj) : '先点一块非中枢单元';
-    el.innerHTML = `<div class="who"><b>培育层</b><span>${DECK_CLIMATE.temp}°C · 湿度 ${DECK_CLIMATE.rh}%</span></div><button type="button" id="pb-deck">蛋白培育　B　·　查看四槽 ›</button><p class="note">设定值，不是天气。${feedLine}</p><p class="note">养殖装在点中的单元上。当前 ${picked}。中枢不装培养槽。</p><div class="who"><b>加工厂</b><span data-mill>${millLine}</span></div><p class="note">大豆可榨油、大麦可制料、拉斯提卡可制粉或冻干。薯皮可抵部分蛴螬饲料。建造 ${fmt(mill.cost)} · ${mill.days} 日。水电在加工时从营收扣。</p><div class="buyline">${millBtns}</div><button type="button" class="sell" id="mill-open">仓库 · 加工与回料 ›</button>${rows}<div class="buyline"><button type="button" class="sell" data-spawn="grub">养蛴螬</button><button type="button" class="sell" data-spawn="bsf">养黑水虻</button></div><div class="buyline"><button type="button" class="sell" id="tend">照料</button><button type="button" class="sell" id="harvest">收获</button></div>`;
+    el.innerHTML = `<div class="who"><b>培育层</b><span>${DECK_CLIMATE.temp}°C · 湿度 ${DECK_CLIMATE.rh}%</span></div><button type="button" id="pb-deck">蛋白培育　B　·　查看四槽 ›</button><button type="button" id="rack-open">双层叶菜架　L　·　人工光与鲜菜柜　›</button><p class="note">设定值，不是天气。${feedLine}</p><p class="note">养殖装在点中的单元上。当前 ${picked}。中枢不装培养槽。</p><div class="who"><b>加工厂</b><span data-mill>${millLine}</span></div><p class="note">大豆可榨油、大麦可制料、拉斯提卡可制粉或冻干。薯皮可抵部分蛴螬饲料。建造 ${fmt(mill.cost)} · ${mill.days} 日。水电在加工时从营收扣。</p><div class="buyline">${millBtns}</div><button type="button" class="sell" id="mill-open">仓库 · 加工与回料 ›</button>${rows}<div class="buyline"><button type="button" class="sell" data-spawn="grub">养蛴螬</button><button type="button" class="sell" data-spawn="bsf">养黑水虻</button></div><div class="buyline"><button type="button" class="sell" id="tend">照料</button><button type="button" class="sell" id="harvest">收获</button></div>`;
   }
 }
 function returnToLook() {
@@ -4083,6 +4107,7 @@ $('sheet').addEventListener('click', e => {
   }
   const cropId = e.target.closest('[data-cropid]');
   if (cropId) { cropPick = cropId.dataset.cropid; paintSheet(); return; }
+  if(e.target.id==='rack-open'){leafPanel.open();return;}
   if(e.target.id==='pk-open'){picker.open(pickedStack);return;}
   const stack = e.target.closest('[data-stack]');
   if (stack) { pickedStack = stack.dataset.stack; paintSheet(); return; }
@@ -4147,10 +4172,10 @@ $('sheet').addEventListener('click', e => {
     saveNow();paintSheet();paintKpi();
     return;
   }
-  if (e.target.id === 'fs-send') {
+  if (e.target.id === 'fs-send'||e.target.id === 'fs-other') {
     const id=Number(e.target.dataset.lot);
     runClock();
-    if(sendFresh(id)){saveNow();toast('结球甘蓝已上柜，12 日后自动入账');}
+    if(sendFresh(id)){saveNow();toast('鲜菜已上柜，12 日后自动入账');}
     else toast('批次或柜位已变化，请重新确认');
     paintSheet();paintKpi();
     return;
@@ -4192,7 +4217,7 @@ $('sheet').addEventListener('click', e => {
     if (built.ok) {
       toast('<b>−' + fmt(built.cost) + '</b>培育层加工厂开工');
       saveNow();
-    } else toast(built.reason === 'grub' ? '本地块已有培养槽，请改选其他地块' : '无法建厂，请检查营收和选址');
+    } else toast(built.reason==='rack'?'本地块已安装叶菜架，请改选其他地块':built.reason === 'grub' ? '本地块已有培养槽，请改选其他地块' : '无法建厂，请检查营收和选址');
     paintSheet();
     paintKpi();
     return;
@@ -5719,6 +5744,12 @@ const freightPanel = installFreight({
     else { plotPanel.toggle(false); setMode('store'); }
   },
 });
+const leafPanel=installLeafPanel({
+  clock:runClock,save:saveNow,refresh:refreshProduction,
+  address:site=>secName(site.bi,site.bj),
+  advance:days=>shiftBoard.rackStep(days),
+  store(){plotPanel.toggle(false);setMode('store');}
+});
 const picker=installPicking({clock:runClock,save:saveNow,refresh:refreshProduction});
 const drawSide=sideStation(scene,MAT,curved);
 let sideBefore,sidePoint;
@@ -5765,6 +5796,7 @@ shiftBoard=installShift({
   },
   go(dest,slot,field){
     if(dest==='freight')return freightPanel.open();
+    if(dest==='rack')return leafPanel.open();
     if(dest==='workshop')return workshop.open();
     if(dest==='protein')return protein.open(slot);
     if(dest==='fields'){
@@ -5781,7 +5813,7 @@ shiftBoard=installShift({
   }
 });
 function runClock() {
-  clock.tick(performance.now(), economy.timeScale, paused || $('forecast').open || $('freight').open || $('shift').open || $('picking').open);
+  clock.tick(performance.now(), economy.timeScale, paused || $('forecast').open || $('freight').open || $('shift').open || $('picking').open || $('rack').open);
   if ($('workshop').open) workshop.observe();
 }
 document.addEventListener('visibilitychange', () => {
@@ -5799,6 +5831,7 @@ function frame(now) {
   frames++; fpsAcc += raw; if (fpsAcc > 0.5) { fpsShow = frames / fpsAcc; frames = 0; fpsAcc = 0; }
   const dt = Math.min(rdt, 0.1); t += dt; U.uTime.value = t;
   runClock();
+  if ($('rack').open){leafPanel.frame(now);paintKpi();drainLog();requestAnimationFrame(frame);return;}
   if ($('picking').open){requestAnimationFrame(frame);return;}
   if ($('shift').open) {
     shiftBoard.frame(now);
@@ -6060,10 +6093,11 @@ function frame(now) {
     if (cultureSet.light?.instanceColor) cultureSet.light.instanceColor.needsUpdate = true;
   }
   {
-    const sig = tanks.map(t => `${t.species || ''}:${t.bi ?? 'x'}:${t.bj ?? 'x'}`).join('|');
+    const sig = (rackSite()?cultureKey(rackSite().bi,rackSite().bj):'')+'|'+tanks.map(t => `${t.species || ''}:${t.bi ?? 'x'}:${t.bj ?? 'x'}`).join('|');
     if (sig !== cultureSig) { cultureSig = sig; syncCultureArt(); placeTanks(); }
   }
   if (viewLayer === 'grow') {
+    if(deckLeaf?.group.visible)deckLeaf.paint(rackWatch().rows);
     for (const art of grubInstalled.values()) if (art.group.visible) {
       art.seconds=(art.seconds??0)+(paused?0:dt);
       art.motion(0,'job',art.seconds);

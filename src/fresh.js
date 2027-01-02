@@ -1,12 +1,14 @@
 // 鲜菜柜按一批货占位。期限只限制上柜，普通仓储的牌价不随本模块改变。
 export const FRESH=Object.freeze({window:4,days:12,capacity:96,premium:7200});
 const EPS=1e-9;
-const eligible=lot=>lot.crop==='cabbage' && (!lot.unit||lot.unit==='L') && Number.isFinite(lot.t) && lot.liters>1e-8;
+export const freshName=crop=>crop==='greens'?'叶菜':'甘蓝';
+export const isFreshCrop=crop=>crop==='cabbage'||crop==='greens';
+const eligible=lot=>isFreshCrop(lot.crop) && (!lot.unit||lot.unit==='L') && Number.isFinite(lot.t) && lot.liters>1e-8;
 const bonus=qty=>Math.round(FRESH.premium*qty/FRESH.capacity);
 export function emptyFresh(){return {run:null,last:null};}
 export function validFresh(state){
   const valid=r=>r===null || !!r && Number.isSafeInteger(r.id) && r.id>0 &&
-    Number.isFinite(r.start) && Number.isFinite(r.harvest) &&
+    (r.crop===undefined || isFreshCrop(r.crop)) && Number.isFinite(r.start) && Number.isFinite(r.harvest) &&
     r.harvest<=r.start+EPS && r.start<r.harvest+FRESH.window-EPS &&
     Number.isFinite(r.liters) && r.liters>1e-8 && r.liters<=FRESH.capacity &&
     Number.isFinite(r.base) && r.base>=0 && r.pay===Math.round(r.base)+bonus(r.liters);
@@ -21,12 +23,15 @@ export function freshBoard(state,lots,day){
   const retail=batches.filter(l=>l.t+FRESH.window<=day+EPS);
   const fresh=batches.filter(l=>l.t<=day+EPS && l.t+FRESH.window>day+EPS)
     .sort((a,b)=>a.t-b.t||a.id-b.id);
-  const first=fresh[0];
-  const qty=first?Math.min(first.liters,FRESH.capacity):0;
-  const base=first?first.listPrice*(qty/first.liters):0;
-  const closes=first?first.t+FRESH.window:null;
+  const options=fresh.filter((lot,i)=>fresh.findIndex(l=>l.crop===lot.crop)===i).map(lot=>{
+    const qty=Math.min(lot.liters,FRESH.capacity);
+    const base=lot.listPrice*(qty/lot.liters);
+    return {id:lot.id,crop:lot.crop,qty,base,pay:Math.round(base)+bonus(qty),closes:lot.t+FRESH.window};
+  });
+  const first=options[0];
+  const {qty=0,base=0,closes=null}=first||{};
   const back=!!last && last.start+FRESH.days>day+EPS;
-  return {run,last,due,left,closes,back,ready:!!first&&!run&&!back,
+  return {run,last,due,left,closes,back,options,crop:first?.crop,ready:!!first&&!run&&!back,
     qty,base,extra:bonus(qty),pay:Math.round(base)+bonus(qty),
     first:first?.id,old:retail.length,fresh:fresh.length,
     ordinary:retail.map(l=>l.id),direct:retail.reduce((sum,l)=>sum+l.listPrice,0),
@@ -34,12 +39,13 @@ export function freshBoard(state,lots,day){
 }
 export function consignFresh(state,lots,day,id){
   const b=freshBoard(state,lots,day);
-  if(!b.ready || b.first!==id)return false;
+  const offer=b.options.find(o=>o.id===id);
+  if(!b.ready || !offer)return false;
   const i=lots.findIndex(l=>l.id===id);
   const l=lots[i];
-  state.run={id,start:day,harvest:l.t,liters:b.qty,base:b.base,pay:b.pay};
-  if(l.liters<=b.qty)lots.splice(i,1);
-  else {l.liters-=b.qty;l.listPrice-=b.base;}
+  state.run={id,crop:l.crop,start:day,harvest:l.t,liters:offer.qty,base:offer.base,pay:offer.pay};
+  if(l.liters<=offer.qty)lots.splice(i,1);
+  else {l.liters-=offer.qty;l.listPrice-=offer.base;}
   return true;
 }
 export function settleFresh(state,day){

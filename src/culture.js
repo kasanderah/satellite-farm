@@ -16,13 +16,13 @@ export function validWatch(data, tanks, specs) {
 export const sameCell=(a,b)=>!!a && !!b && a.bi===b.bi && a.bj===b.bj;
 
 // 面板显示培育层的整块分区，不把表层单元的产权自动延伸到地下。
-export function deckGrid(bounds,hub,mill,slots) {
+export function deckGrid(bounds,hub,mill,slots,rack=null) {
   const cells=[];
   for(let bj=bounds.bj0;bj<=bounds.bj1;bj++){
     for(let bi=bounds.bi0;bi<=bounds.bi1;bi++){
       const at={bi,bj};
       const slot=slots.find(s=>sameCell(s.site,at));
-      const use=sameCell(hub,at)?'hub':sameCell(mill,at)?'mill':slot?'tank':'free';
+      const use=sameCell(hub,at)?'hub':sameCell(mill,at)?'mill':sameCell(rack,at)?'rack':slot?'tank':'free';
       const distance=Math.abs(bi-(mill||hub).bi)+Math.abs(bj-(mill||hub).bj);
       cells.push({...at,use,slot:slot?.id,distance});
     }

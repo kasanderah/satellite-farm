@@ -1,5 +1,5 @@
 // 仓库只提供邻区转送。培养槽和原有培育层使用同一组位置、库存与时钟。
-import { L, PLOT, tanks, tankSite, cultureWatch, cultureFeedPlan, stores, economy } from './_shared.js';
+import { rackSite, L, PLOT, tanks, tankSite, cultureWatch, cultureFeedPlan, stores, economy } from './_shared.js';
 import { recipeById } from './products.js';
 
 const recipe = recipeById('grub-culture');
@@ -8,6 +8,7 @@ export function vacantNeighbor(mill) {
   for (const [di,dj] of [[1,0],[-1,0],[0,1],[0,-1]]) {
     const bi = mill.bi + di, bj = mill.bj + dj;
     if (!(bi >= PLOT.bi0 && bi <= PLOT.bi1 && bj >= PLOT.bj0 && bj <= PLOT.bj1)) continue;
+    if (rackSite()?.bi===bi && rackSite().bj===bj) continue;
     if (bi === L.HUBX && bj === L.HUBZ) continue;
     if (!tanks.some(t => (t.species||t.request) && tankSite(t)?.bi === bi && tankSite(t)?.bj === bj)) return {bi, bj};
   }

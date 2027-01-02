@@ -2,6 +2,13 @@
 
 环穗 (Ringsheaf) is a browser farm on the inner surface of a colony ring. This slice is one person's plot on the test satellite 农神VIII: about 3.9 km along the ring by the full width of the band. 农神VIII is the satellite, not the title of the game. The rest of the ring is a frozen neighbor backdrop, so the curl, the walls, and the parent planet still read the way the v3.1 art sample does. Nothing here is multiplayer. Your farm is one JSON document that can later be saved or handed over as a neighbor snapshot.
 
+## 平行版 v6.57-gpt.21 · 双层叶菜架
+
+- 按 L 或从生产值班台、仓库、培育层打开。安装占一个空闲分区，排除中枢、加工厂、已用与已预约蛋白槽。架上两层独立上苗，一份灯光功率可均分或优先给其中一层。收完一盘自动转供，切换保留已用的光照工时。设备、叶片及分区远景均参数化生成。
+- 每盘全功率需 9 世界日，采收后自动入库 48 L。两层和地表甘蓝共用鲜菜柜，同种货先取最早到期批次，异种可改选。架上试排计入正在寄售的柜期，不锁柜，不假定其他库存也要上柜。架内「看长势」最多推进 3 日，「快进到交接」与值班台共用生产步。推进后暂停，实际生产会保存。
+- 新档安装 6,500，给两层各上苗 1,650，先照上层。第 9 日手动寄售上层，第 18 日收下层，第 21 日结清第一笔并上第二批，第 33 日收第二笔。一直均分会在第 18 日同时收菜，只有一批能寄售，另一批可直售。首轮收入差 3,600。数值与灯控规则均为经营试验。
+- 本版存档独立写入 v20，兼容 v19 至 v1。node tools/rack-check.mjs 实测灯控、镜头、读档、交接、占柜、到款及错峰与均分的差异。
+
 ## 平行版 v6.56-gpt.20 · 分批拣货
 
 - 按 I 或从仓库打开「分批拣货」。按品类展开批次，核对来源、采收日、挂车到仓日、数量和品质。仓内试排暂停世界钟，退出不保存试排顺序。原仓库的百分比出售仍按各批等比例扣货。

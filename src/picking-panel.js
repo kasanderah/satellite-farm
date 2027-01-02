@@ -14,7 +14,7 @@ export function installPicking({clock,save,refresh}){
   const sorts=[...panel.querySelectorAll('[data-sort]')];
   let req,plan,confirm='',receipt='';
   const source=l=>l.i!=null&&l.j!=null&&Number.isInteger(l.i)&&Number.isInteger(l.j)?
-    plotAddress(l.i,l.j,L.HUBX*L.PER+Math.floor(L.PER/2),L.HUBZ*L.PER+Math.floor(L.PER/2)).code:l.crop==='grub'||l.crop==='bsf'?'蛋白培育':'加工车间';
+    plotAddress(l.i,l.j,L.HUBX*L.PER+Math.floor(L.PER/2),L.HUBZ*L.PER+Math.floor(L.PER/2)).code:l.crop==='greens'?'叶菜架 · '+(l.tray===0?'上层':'下层'):l.crop==='grub'||l.crop==='bsf'?'蛋白培育':'加工车间';
   function batches(){
     const before=lots.scrollTop;
     lots.replaceChildren(...plan.rows.map(r=>{
@@ -51,7 +51,7 @@ export function installPicking({clock,save,refresh}){
         '可供 '+Math.floor((p.target+1e-8)/use.qty)+' 批'+use.name+'。')+
         (p.crop==='tuber'?'留足 80 L 可在这里挑批交付，每班一单。':'加工领用仍按入仓顺序。');
     }
-    if(p.crop==='cabbage')return '鲜菜柜仍按采收时间判断。点新鲜批次优先留用，再回仓库上柜。';
+    if(p.crop==='cabbage'||p.crop==='greens')return '鲜菜柜仍按采收时间判断。点新鲜批次优先留用，再回仓库上柜。';
     if(p.crop==='soy-meal')return '豆粕可在培育层转成饲料。出售前留意已经排好的领料单。';
     return '仅列在仓可用库存。已装入联供舱的货物不参与拣选。';
   }

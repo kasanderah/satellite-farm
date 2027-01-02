@@ -1,4 +1,4 @@
-// 五个等距制图符号共用同一组投影轴和分层笔触。灯数按当时的占用量绘制。
+// 六个等距制图符号共用同一组投影轴和分层笔触。灯数按当时的占用量绘制。
 const repeat=(n,fn)=>Array.from({length:n},(_,i)=>fn(i)).join('');
 export function stationArt(index,count) {
   const ink=['#33484e','#24363d','#1a2a32'];
@@ -27,6 +27,10 @@ export function stationArt(index,count) {
   }else if(index===3){
     g+=repeat(3,j=>repeat(4,i=>box(3+i*8,4+j*10,6,8,6,0,i+j*4<count?warm:ink)));
     g+=box(5,2,1,32,1,9)+box(30,2,1,32,1,9)+box(4,14,28,2,2,10,on);
+  }else if(index===5){
+    g+=box(4,8,28,20,2)+box(31,7,4,22,12,2,warm);
+    g+=repeat(2,k=>box(5,9,25,18,2,3+7*k)+repeat(4,i=>repeat(3,j=>box(6+6*i,10+j*5,5,4,3,5+k*7,k<count?on:ink))));
+    g+=repeat(3,j=>box(5,9+j*7,25,3,1,17,on))+box(5,27,1,1,17)+box(30,27,1,1,17);
   }else{
     g+=box(3,12,30,12,6,1)+box(4,10,3,16,8,1);
     g+=repeat(4,i=>box(8+i*5,13,4,10,6,7,i<count?on:ink));
@@ -57,6 +61,7 @@ export function timeChart(s) {
     const y=height+6;
     marks+=mark(s.compost.due,y,color)+mark(s.compost.first,y,amber);
   }
+  for(const r of s.rack?.rows||[])if(r.due!==null)marks+='<rect x="'+(x(r.due)-3)+'" y="'+(r.i?49:41)+'" width="6" height="6" fill="'+color+'" stroke="#16232b"/>';
   if(s.fresh?.run)marks+=mark(s.fresh.due,69,color);
   if(s.fresh?.ready)marks+=mark(s.fresh.closes,69,amber);
   if(s.mill.job) marks+=mark(s.mill.job.doneAt,27,color);

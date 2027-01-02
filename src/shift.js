@@ -2,7 +2,7 @@
 import { DAY_SECONDS } from './world-clock.js';
 import { productById, recipeById } from './products.js';
 import { routes, FREIGHT_DAYS } from './freight.js';
-import { FRESH } from './fresh.js';
+import { FRESH, freshName } from './fresh.js';
 import { sourceName } from './requisitions.js';
 
 const eps = 1e-9;
@@ -10,7 +10,7 @@ const line = id => recipeById(id || 'starch-mill')?.nameZh || '加工';
 const product = id => productById(id)?.nameZh || '作物';
 const fmt = n => Math.round(n).toLocaleString('en-US');
 export const slotName = id => String(id+1).padStart(2,'0')+' 号槽';
-export const stations = ['fields','workshop','protein','warehouse','freight'];
+export const stations = ['fields','workshop','protein','warehouse','freight','rack'];
 
 export function shiftEvents(a,b) {
   if (!a || b.day < a.day-eps) return [];
@@ -90,16 +90,20 @@ export function shiftEvents(a,b) {
   if(b.offer.ready && (!a.offer.ready || b.offer.cycle!==a.offer.cycle))
     add('warehouse','鲜薯补给可交付  +'+fmt(b.offer.price),true);
   if(!a.offer.filled && b.offer.filled) add('warehouse','鲜薯补给已交付  +'+fmt(a.offer.price));
+  for(const row of a.rack?.rows||[]){
+    if(row.due!==null && row.due>a.day+eps && row.due<=b.day+eps)
+      add('rack',(row.i===0?'上层':'下层')+'叶菜入仓 · 48 L',true,row.due);
+  }
   const f=b.fresh, prevFresh=a.fresh;
   if(f && prevFresh){
     if(f.run && f.run!==prevFresh.run)
-      add('warehouse','甘蓝上柜 '+f.run.liters+' L · 寄售中',false,f.run.start);
+      add('warehouse',freshName(f.run.crop)+'上柜 '+f.run.liters+' L · 寄售中',false,f.run.start);
     if(f.last && f.last!==prevFresh.last)
       add('warehouse','鲜菜柜结款 +'+fmt(f.last.pay),true,f.last.start+FRESH.days);
     if(f.ready && f.first===prevFresh.first && prevFresh.closes-a.day>1+eps && f.closes-b.day<=1+eps)
-      add('warehouse','甘蓝上柜剩最后一日',true,f.closes-1);
+      add('warehouse',freshName(f.crop)+'上柜剩最后一日',true,f.closes-1);
     if(prevFresh.ready && !f.run && prevFresh.closes<=b.day+eps)
-      add('warehouse','甘蓝已过上柜期 · 可直售',false,prevFresh.closes);
+      add('warehouse',freshName(prevFresh.crop)+'已过上柜期 · 可直售',false,prevFresh.closes);
   }
   const ship=b.ship, prev=a.ship;
   if (prev.chosen && ship.chosen && !prev.ready && ship.ready)
@@ -125,6 +129,7 @@ export function shiftSeconds(s,until) {
   const times=[until,s.ship.due,s.offer.next];
   if(s.compost?.busy)times.push(s.compost.first,s.compost.due);
   if(s.haul?.due!=null)times.push(s.haul.due);
+  for(const row of s.rack?.rows||[])if(row.due!==null)times.push(row.due);
   if(s.fresh?.run)times.push(s.fresh.due);
   if(s.fresh?.ready)times.push(s.fresh.closes-1,s.fresh.closes);
   if(s.ship.chosen && !s.ship.ready) times.push(s.ship.due-1);
@@ -137,8 +142,8 @@ export function shiftSeconds(s,until) {
 }
 
 // 单次最多推进一个船期。每帧分批调用，允许随时中断。已提醒的旧待办不重复拦停。
-export function runShift(initial,decisionsOnly) {
-  const until=initial.day+FREIGHT_DAYS;
+export function runShift(initial,decisionsOnly,limit=Infinity) {
+  const until=Math.min(initial.day+FREIGHT_DAYS,limit);
   let state=initial;
   return {
     until,
@@ -151,7 +156,7 @@ export function runShift(initial,decisionsOnly) {
       const stop=departure || events.find(e=>e.stop) || (!decisionsOnly && events[0]);
       const boundary=next.ship.cycle!==state.ship.cycle && !state.ship.chosen;
       state=next;
-      const end=stop?.label || (boundary?'新船期开放':next.day>=until-eps?'已推进一个船期':'');
+      const end=stop?.label || (boundary?'新船期开放':next.day>=until-eps?(Number.isFinite(limit)?'已推进到观察日':'已推进一个船期'):'');
       return {events,end};
     },
   };

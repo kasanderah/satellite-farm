@@ -7,7 +7,8 @@ import { stationArt, timeChart } from './shift-art.js';
 import { haulWatch, requestHaul, dispatchHaul } from './_shared.js';
 import { installHaul } from './haul-panel.js';
 import { installCompost } from './compost-panel.js';
-import { compostWatch, loadCompost, takeCompost, freshWatch } from './_shared.js';
+import { freshName } from './fresh.js';
+import { rackWatch, compostWatch, loadCompost, takeCompost, freshWatch } from './_shared.js';
 import { requestText } from './requisitions.js';
 
 const $=id=>document.getElementById(id);
@@ -18,8 +19,8 @@ const stamp=day=>{
   return Math.floor(minutes/1440)+' 日 '+[Math.floor(minutes/60)%24,minutes%60].map(i=>String(i).padStart(2,'0')).join(':');
 };
 const line=id=>recipeById(id||'starch-mill')?.nameZh || '加工';
-const names=['田间图','加工车间','蛋白培育','仓库','联供货舱'];
-const keys=['G','K','B','','J'];
+const names=['田间图','加工车间','蛋白培育','仓库','联供货舱','双层叶菜架'];
+const keys=['G','K','B','','J','L'];
 
 function read() {
   const mill=millWatch(), plant=mill.mill;
@@ -32,7 +33,7 @@ function read() {
   const stock={};
   for(const l of warehouse) stock[l.crop]=(stock[l.crop]||0)+l.liters;
   const issues=tanks.filter(t=>t.request).map(t=>({slot:t.id,...t.request,waiting:!t.species}));
-  return {day:worldDay,haul:haulWatch(),fields:shiftFields(),stock,slots,issues,duty:cultureDuty().slot,
+  return {day:worldDay,rack:rackWatch(),haul:haulWatch(),fields:shiftFields(),stock,slots,issues,duty:cultureDuty().slot,
     mill:{state:mill.state,readyAt:plant?.readyAt,job:plant?.job,next:plant?.next,left:mill.left},
     ship:freightWatch(),offer:supplyWatch(),fresh:freshWatch(),compost:compostWatch()};
 }
@@ -42,7 +43,7 @@ function describe(s) {
   const heads=s.fields.find(f=>f.heading);
   const supply=offer.ready;
   const f=s.fresh;
-  const cabinet=f.ready?'甘蓝可上柜 · 剩 '+days(f.closes-s.day):f.run?'鲜菜柜 · '+days(f.left)+' 后结款':f.old?'甘蓝已过上柜期 · 可直售':'';
+  const cabinet=f.ready?freshName(f.crop)+'可上柜 · 剩 '+days(f.closes-s.day):f.run?'鲜菜柜 · '+days(f.left)+' 后结款':f.old?'鲜菜已过上柜期 · 可直售':'';
   const c=slots[0], task=slots.find(t=>t.ready);
   const waiting=s.issues.find(t=>t.waiting);
   const protein=task?slotName(task.slot)+' '+task.name+' 可手动收获':
@@ -59,15 +60,18 @@ function describe(s) {
     process='已约'+next.nameZh+' · '+(need>1e-8?'缺'+productById(input.id).nameZh+' '+Math.ceil(need)+' L':
       economy.revenue<utilityCost(next.utilities)?'缺水电款':'等开机');
   }else if(m.state==='ready') process='工位空闲 · 制粉、冻干、制料、榨油';
+  const trays=s.rack.rows.filter(t=>t.due!==null).sort((a,b)=>a.due-b.due);
   const rows=[
     [active,heads?heads.plot+(heads.heading==='soy'?' · 大豆结荚':' · 甘蓝结球'):active?active+' 个单元 · 农机按排期作业':'选择田块 · 可先推演收成与交期',heads?(heads.heading==='soy'?'近看豆荚':'近看甘蓝'):active?'作业中':'去排种'],
     [m.state==='none'?0:1,process,m.job||m.state==='build'?(next?'已约下批':'可预约'):next?'待投料':m.state==='none'?'建厂':'选产线'],
     [slots.length,protein,task?'待收获':s.issues.length?s.issues.length+' 张领料单':slots.length+' / 4 槽',!!task],
     [warehouse.length,supply&&f.ready?'鲜薯可交 · '+cabinet:supply?'鲜薯补给可交付  +'+fmt(offer.price):cabinet||'在仓 '+warehouse.length+' 批 · 鲜薯补给'+(offer.filled?'已交':'缺 '+Math.ceil(offer.input.missing)+' L'),f.ready?'去上柜':supply?'去交付':'查库存',supply||f.ready],
     [cargo?cargo.items.filter(i=>i.missing<1e-8).length*2:0,cargo?cargo.name+' · '+(ship.ready?'已装齐':'缺'+missing):'一舱两选 · 第 '+ship.due+' 日开航',cargo?'剩 '+days(ship.remaining):'选货单',!!late],
+    [trays.length,trays.length?days(trays[0].due-s.day)+' 后采收 · 自动入仓':s.rack.site?'上苗 · 共用鲜菜柜':'培育层 · 调配两层人工光',s.rack.site?trays.length+' / 2 层':'装架'],
   ];
-  const alert=late?'联供缺货':s.haul.ready?'挂车待发':task?slotName(task.slot)+'待收':f.ready?'甘蓝可上柜':supply?'鲜薯可交':s.compost.early?'回肥可早取':null;
+  const alert=late?'联供缺货':s.haul.ready?'挂车待发':task?slotName(task.slot)+'待收':f.ready?freshName(f.crop)+'可上柜':supply?'鲜薯可交':s.compost.early?'回肥可早取':null;
   const soonest=[
+    trays.length?[trays[0].due-s.day,'叶菜入仓']:null,
     s.compost.busy?[s.compost.due-s.day,'肥料入库']:null,
     s.haul.due!=null?[s.haul.due-s.day,'挂车交接']:null,
     m.job||m.state==='build'?[m.left,m.job?'车间完工':'建厂完成']:null,
@@ -253,6 +257,16 @@ export function installShift({clock,step,hold,go,save,refresh,history,side}) {
     }
     paint(now);
   }
+  // 从叶菜架推进时继续使用全站的生产步和交班记录。
+  function rackStep(days){
+    observe();hold();
+    const timer=runShift(state,true,state.day+days);
+    return ()=>{
+      const result=timer.advance(seconds=>{step(seconds);state=read();return state;});
+      remember(result.events);
+      return result.end;
+    };
+  }
   function open(){
     if(document.querySelector('dialog[open]'))return;
     clock();
@@ -279,7 +293,7 @@ export function installShift({clock,step,hold,go,save,refresh,history,side}) {
   $('sh-skip').onclick=()=>start(true);
   $('sh-stop').onclick=()=>finish('已手动停止');
   panel.oncancel=e=>{e.preventDefault();close();};
-  return {open,close,paint,frame,advanceSide,returnTruck,reset(){state=read();ledger=[];},history(){
+  return {open,close,paint,frame,rackStep,advanceSide,returnTruck,reset(){state=read();ledger=[];},history(){
     if(!run)observe();
     return ledger.slice();
   }};

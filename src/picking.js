@@ -39,7 +39,7 @@ export function pickPlan(lots,day,filled,request){
     left-=keep;
     const sell=lot.liters-keep;
     const price=sell===lot.liters?lot.listPrice:lot.listPrice*(sell/lot.liters);
-    return {lot,keep,sell,price,stale:crop==='cabbage'&&day+1e-9>=lot.t+FRESH.window};
+    return {lot,keep,sell,price,stale:(crop==='cabbage'||crop==='greens')&&day+1e-9>=lot.t+FRESH.window};
   });
   const parts=rows.filter(r=>r.sell>0).map(({lot,sell,price})=>({lot,liters:sell,price}));
   const pay=parts.reduce((n,l)=>n+l.price,0);

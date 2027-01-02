@@ -2,7 +2,7 @@ import { mealStock } from './mill.js';
 import { requestCulture, cancelRequest, issueWatch, sellExtraMeal } from './_shared.js';
 import { requestText, sourceName, issueQuote, nextHarvest } from './requisitions.js';
 import { issueDiagram } from './issue-art.js';
-import { warehouse, claimMeal, CULTURES, L, PLOT, worldDay, paused, economy, tanks, tankSite, millWatch, stores, buyItem,
+import { rackSite, warehouse, claimMeal, CULTURES, L, PLOT, worldDay, paused, economy, tanks, tankSite, millWatch, stores, buyItem,
   cultureWatch, cultureFeedPlan, startCulture, harvestCulture, cultureDuty, assignDuty, freightWatch } from './_shared.js';
 import { productById } from './products.js';
 import { FREIGHT_DAYS } from './freight.js';
@@ -99,16 +99,16 @@ export function installProtein({clock,save,refresh,rate,visit}) {
       return {id,w,site:loc,time};
     });
     const item=watched[selected], w=item.w;
-    const grid=deckGrid(PLOT,hub,mill,watched);
+    const grid=deckGrid(PLOT,hub,mill,watched,rackSite());
     site=w||order?item.site:suggestCell(grid,site);
     grid.forEach((c,i)=>{
       const b=cells[i];
       b.dataset.use=c.use;
       b.dataset.picked=String(sameCell(c,site));
       b.disabled=c.use!=='tank' && (c.use!=='free' || !!w || !!order);
-      b.title=at(c)+' · '+(c.use==='tank'?slot(c.slot):c.use==='hub'?'中枢':c.use==='mill'?'加工厂':'空闲');
+      b.title=at(c)+' · '+(c.use==='tank'?slot(c.slot):c.use==='hub'?'中枢':c.use==='mill'?'加工厂':c.use==='rack'?'双层叶菜架':'空闲');
       b.setAttribute('aria-label',b.title);
-      txt(b,c.use==='tank'?no(c.slot):c.use==='hub'?'◇':c.use==='mill'?'K':'');
+      txt(b,c.use==='tank'?no(c.slot):c.use==='hub'?'◇':c.use==='mill'?'K':c.use==='rack'?'L':'');
     });
     set('pb-place',at(site));
     const booked=CULTURES.find(s=>s.id===order?.species);

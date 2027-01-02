@@ -2,6 +2,7 @@
 // 土豆牌价 29701 = round(1.6384 ha × 44000 L/ha × 412 / 1000)，和田块 quote 是同一个数。
 
 export const PRODUCTS = [
+  { id:'greens', nameZh:'速生叶菜', tier:1, tag:'鲜货', sellPrice:2700, unit:'L', note:'培育层双层叶菜架，每批 48 L' },
   { id:'soy', nameZh:'大豆', tier:1, tag:'原料', sellPrice:12000, unit:'L' },
   { id:'soy-oil', nameZh:'豆油', tier:2, tag:'商品', sellPrice:5400, unit:'kg' },
   { id:'soy-meal', nameZh:'豆粕', tier:2, tag:'副产物', sellPrice:1000, unit:'份', note:'每批牌价。可在培育层按份调作饲料，调入后不可转售' },
