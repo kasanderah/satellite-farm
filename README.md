@@ -2,6 +2,13 @@
 
 环穗 (Ringsheaf) is a browser farm on the inner surface of a colony ring. This slice is one person's plot on the test satellite 农神VIII: about 3.9 km along the ring by the full width of the band. 农神VIII is the satellite, not the title of the game. The rest of the ring is a frozen neighbor backdrop, so the curl, the walls, and the parent planet still read the way the v3.1 art sample does. Nothing here is multiplayer. Your farm is one JSON document that can later be saved or handed over as a neighbor snapshot.
 
+## 平行版 v6.56-gpt.20 · 分批拣货
+
+- 按 I 或从仓库打开「分批拣货」。按品类展开批次，核对来源、采收日、挂车到仓日、数量和品质。仓内试排暂停世界钟，退出不保存试排顺序。原仓库的百分比出售仍按各批等比例扣货。
+- 选入仓顺序、高品质优先或低品质优先，也能点一个批次作为首选。拖动滑杆或输入数量，设置留下多少。短季薯、拉斯提卡、大豆和饲料大麦可一键留出补给或加工的一批原料。确认卖余货后，留仓部分保留原批号、品质和时间，不额外锁库存。
+- 短季薯留 80 L 时可只交选中部分，仍按本班一次和加权品质计价。拉斯提卡留 100 L 可看冻干口粮加价。比较项按相同留量从所有批次等比分配。未签收货物和已装舱份额不参与。
+- 新档 G 给 05 与 06 同时排短季薯，T 快进至两次收获。比较整格出售 50% 与保留高品质 80 L 后交付补给的总回款。存档独立写入 v19，兼容 v18 至 v1。node tools/picking-check.mjs 验证拣货、重载、确认与留料冻干。
+
 ## 平行版 v6.55-gpt.19 · 薯皮回肥
 
 - 值班台 T 新增「回肥仓」。分离制粉得到的 4 份薯皮可留给蛋白培育，或支付水电 120 投入回肥仓。两条线从同一份库存领料。回肥仓一次一批，独立计时，不占用加工厂。

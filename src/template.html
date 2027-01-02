@@ -756,6 +756,65 @@ body.pb-scene #pb-scene{display:block}
 #shift .ht-tabs button,#shift #ht-filters button{font-size:13px;padding:7px 10px;color:#b3c5c7;border-color:#394f57}
 #shift .ht-tabs [aria-pressed=true],#shift #ht-filters [aria-pressed=true]{color:#acf0dc;background:#203c3c;border-color:#629d93}
 #shift .ht-tabs #sh-truck.loaded{color:#ffc486;border-color:#bd8754;background:#3a3129}
+#sheet #pk-open{font:inherit;font-size:13px;padding:5px 10px;background:#244742;border:1px solid #608f85;color:#b5e9da;cursor:pointer}
+#picking{box-sizing:border-box;position:fixed;margin:auto;padding:0;width:min(1080px,96vw);max-width:none;max-height:95vh;background:#121f28;color:#d5e5e4;border:1px solid #587079;box-shadow:0 20px 90px #0009;font-size:14px;font-variant-numeric:tabular-nums;overflow:auto;scrollbar-color:#567077 #16252c}
+#picking::backdrop{background:#050d15bd}
+#picking *{box-sizing:border-box}
+#picking [hidden]{display:none!important}
+#picking button{font:inherit;color:#c8dbdd;background:#172730;border:1px solid #486169;cursor:pointer;padding:9px 12px}
+#picking button:hover:not(:disabled),#picking button:focus-visible,#picking button[aria-pressed=true]{background:#25413f;color:#acf1dc;border-color:#86cbb8}
+#picking button:disabled{opacity:.53;cursor:default}
+#picking header,#picking footer,#pk-stock,.pk-head,#pk-sort,#pk-values,#pk-actions,#pk-lots button{display:flex;align-items:center;gap:10px}
+#picking header,#picking footer{background:#172630;padding:13px 18px;flex-wrap:wrap}
+#picking h2,#picking h3,#picking b{margin:0;font-weight:500}
+#picking h2{font-size:19px;letter-spacing:.08em;margin-right:10px}
+#picking h3{font-size:16px}
+#pk-day,#pk-count,#pk-use,#picking small{font-size:13px;color:#a6bdc0}
+#picking #pk-cash{margin-left:auto;color:#efbf8b}
+#picking #pk-close{font-size:18px!important;padding:5px 10px!important}
+.pk-tag{color:#8cd9c5;font-size:12px}
+#pk-stock{padding:10px 18px;overflow:auto;gap:6px;border-top:1px solid #394e56;border-bottom:1px solid #394e56;scrollbar-width:thin}
+#pk-stock button{white-space:nowrap;flex:none;font-size:13px;padding:7px 11px}
+#pk-main{display:grid;grid-template-columns:1.17fr 1fr;padding:15px 18px;gap:15px}
+#pk-main section{border:1px solid #354f59;min-width:0;padding:14px;background:#15252d;display:flex;flex-direction:column}
+.pk-head,#pk-values,#pk-actions{justify-content:space-between;flex-wrap:wrap}
+#pk-empty{padding:70px 20px;color:#aec4c5;text-align:center}
+#pk-sort,#pk-actions{gap:5px;font-size:13px}
+#pk-sort{margin:14px 0}
+#pk-actions button,#pk-sort button{flex:auto;padding:7px 8px}
+#pk-lots{min-height:170px;height:230px;flex:auto;overflow:auto;scrollbar-width:thin}
+#pk-lots button{width:100%;margin-bottom:6px;text-align:left;gap:11px;min-height:78px;padding:9px}
+#pk-lots button>span{display:grid;gap:6px}
+#pk-lots button>span:first-child{width:60px;color:#8fb1b3;justify-items:center;font-size:12px}
+#pk-lots button>span:nth-child(2){flex:1;min-width:0}
+#pk-lots button>span:last-child{text-align:right}
+#pk-lots .pk-code{font-size:12px;color:#aec1c6}
+#pk-lots i{height:4px;background:linear-gradient(to right,#83d8bf var(--kept),#d69a62 var(--kept))}
+#pk-lots b,#pk-keep,#pk-supply{color:#9ae6d2}
+#pk-lots em,#pk-cut{font-style:normal;color:#edb680}
+#pk-lots svg{width:49px;height:32px}
+#pk-art{background:#101d24;margin-top:12px}
+#pk-art svg{width:100%;height:auto;max-height:154px;display:block}
+#pk-values{margin:9px 0 3px;font-size:16px}
+.pk-volume{display:flex;align-items:center;gap:12px;margin:5px 0 9px}
+#pk-exact{color:#ade5d5;background:#101f26;border:1px solid #4f7975;width:104px;padding:5px 6px;text-align:right;font:inherit}
+#pk-exact:invalid{border-color:#fbac66;color:#ffc790}
+#pk-range{flex:1;min-width:0;margin:0;cursor:ew-resize;accent-color:#8cdac7;height:16px}
+#pk-main p{font-size:13px;color:#b0c4c7;line-height:1.6;margin:11px 0 0}
+#pk-main #pk-result{min-height:56px;background:#1c3036;padding:8px 10px;color:#cce5df;border-left:2px solid #69988e}
+#picking footer{border-top:1px solid #3b565e;position:sticky;bottom:0}
+#picking footer>div{flex:1;min-width:230px}
+#picking footer small{display:block;line-height:1.55;margin-top:5px}
+#picking #pk-sell{background:#9ddfcf;border-color:#9ddfcf;color:#122927}
+#picking #pk-supply{border-color:#d6a876;color:#ffcb91}
+#picking #pk-sell:hover:not(:disabled){background:#ccf6e9}
+#picking #pk-supply:hover:not(:disabled){background:#4a3729}
+@media(max-width:920px){
+#pk-main{grid-template-columns:1fr 1fr;padding:10px;gap:9px}#pk-main section{padding:9px}#pk-lots button{gap:6px;font-size:13px}#pk-lots button>span:first-child{width:45px}
+#pk-lots .pk-code,#pk-lots small,#pk-sort button,#pk-actions button{font-size:12px}#pk-sort button,#pk-actions button{padding:7px 5px}}
+@media(max-width:760px){
+#pk-main{grid-template-columns:1fr}#pk-lots{height:175px}#picking header,#picking footer{padding:9px}#picking h2{font-size:16px;margin:0}#picking footer>div{flex-basis:100%}#picking footer button{padding:7px;font-size:13px}#pk-cash,.pk-tag{display:none}#picking #pk-close{margin-left:auto}#pk-stock{padding:9px}
+#pk-lots button>span:first-child{width:37px}#pk-lots svg{width:36px}#pk-main h3{font-size:14px}#pk-lots button{padding:6px}#pk-lots button .pk-code{font-size:11px}}
 #sh-bin{background:#15232b;border:1px solid #415a61;padding:14px;min-width:0}
 #sh-bin[hidden],#sh-bin button[hidden],#sh-stations[hidden]{display:none}
 #shift #sh-bin h3{font-size:15px;color:#c6e7e0;gap:5px;flex-wrap:wrap}
@@ -905,6 +964,31 @@ body.side-inspect>:not(#app):not(#side-eye){visibility:hidden!important}
   <svg viewBox="0 0 28 28" fill="none" stroke="currentColor" stroke-width="1.4"><circle cx="14" cy="14" r="10"/><path d="M14 0v6m0 16v6M0 14h6m16 0h6M14 8v6l5 3"/><circle cx="22" cy="7" r="3" fill="#17232a"/></svg>
   <span>值班台<em>T</em><small id="sh-brief">全站日程</small></span>
 </button>
+<dialog id="picking" aria-labelledby="pk-title">
+  <header><h2 id="pk-title">仓库　/　分批拣货</h2><span id="pk-day"></span><span class="pk-tag">阅览暂停</span><b id="pk-cash"></b>
+    <button type="button" id="pk-close" aria-label="关闭拣货台">×</button></header>
+  <nav id="pk-stock" aria-label="在库货物"></nav>
+  <div id="pk-empty" hidden>仓内暂无货物。收获入库后，按 I 打开拣货台。</div>
+  <div id="pk-main">
+    <section>
+      <div class="pk-head"><h3 id="pk-name"></h3><small id="pk-count"></small></div>
+      <div id="pk-sort" aria-label="留料顺序"><button data-sort="fifo">入仓顺序</button><button data-sort="high">优先留高品质</button><button data-sort="low">优先留低品质</button></div>
+      <div id="pk-lots" aria-label="点击批次优先留用"></div>
+      <p id="pk-tip"></p>
+    </section>
+    <section>
+      <div class="pk-head"><h3>留多少，卖多少</h3><small id="pk-use"></small></div>
+      <div id="pk-art"></div>
+      <div id="pk-values"><span id="pk-keep"></span><span id="pk-cut"></span></div>
+      <div class="pk-volume"><input id="pk-range" type="range" min="0" step="any" aria-label="留仓数量"><input id="pk-exact" type="number" min="0" step="any" inputmode="decimal" aria-label="输入准确留仓量" title="输入要保留的数量"></div>
+      <div id="pk-actions"><button id="pk-none">全卖</button><button id="pk-goal"></button><button id="pk-all">全留</button></div>
+      <p id="pk-result"></p>
+    </section>
+  </div>
+  <footer><div><b id="pk-notice" role="status"></b><small id="pk-note"></small></div>
+    <button id="pk-cancel" hidden>返回试排</button>
+    <button id="pk-supply" hidden></button><button id="pk-sell" hidden></button></footer>
+</dialog>
 <dialog id="side-eye" aria-labelledby="se-title">
   <header>
     <div><div id="se-bay"></div><b id="se-title"></b></div>

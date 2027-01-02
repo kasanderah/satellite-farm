@@ -36,6 +36,7 @@ import { cultureDuty } from './_shared.js';
 import { installProtein } from './culture-panel.js';
 import { installWorkshop } from './workshop-panel.js';
 import { installFreight } from './freight-panel.js';
+import { installPicking } from './picking-panel.js';
 import { installShift } from './shift-panel.js';
 import { supplyPanel, updateSupply } from './supply-panel.js';
 import { sellSpareGrain } from './_shared.js';
@@ -3505,6 +3506,10 @@ R.domElement.addEventListener('wheel', e => {
 const keys = {};
 addEventListener('keydown', e => {
   if(sideEye?.key(e))return;
+  if($('picking').open){
+    if(e.code==='KeyI' && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey)picker.close();
+    return;
+  }
   if ($('shift').open) {
     if(e.code==='KeyT' && !e.repeat && !e.ctrlKey && !e.altKey && !e.metaKey) shiftBoard.close();
     return;
@@ -3536,6 +3541,9 @@ addEventListener('keydown', e => {
     buildRot = (buildRot + (e.key.toLowerCase() === 'q' ? 3 : 1)) % 4;
     if (tipPtr) updateGhost(tipPtr.x, tipPtr.y);
     return;
+  }
+  if(e.code==='KeyI' && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey){
+    picker.open(mode==='store'?pickedStack:undefined);return;
   }
   keys[e.key.toLowerCase()] = true;
   if (e.code === 'KeyT' && !e.repeat && !e.ctrlKey && !e.altKey && !e.metaKey) { shiftBoard.open(); return; }
@@ -3950,7 +3958,7 @@ function paintSheet() {
     const right = cur
       ? `<div class="who"><b>${cur.name}</b><span>${quantity(cur)} ${cur.unit}${gradeText(cur)} · 牌价 ${fmt(cur.listPrice)}</span></div><p class="note">${cur.crop==='soy-meal'?'按 B 调入饲料。已调入的部分不能再卖。':cur.crop==='soy'?'按 K 榨油，预约不会锁料。':cur.n+' 批叠在这一格。拖百分比，按这个比例出售。'}</p><input id="sell-pct" type="range" min="1" max="100" value="100" aria-label="出售比例"><div class="who"><span id="sell-pct-lab">100%</span></div><button type="button" class="sell" id="sell">出售</button>`
       : `<p class="note">原料和加工成品入仓后，点左侧货物出售。</p>`;
-    el.innerHTML = `<div class="split"><div><div class="who"><b>仓库</b><span>${capLine}</span></div>${stackSlots(slots, pickedStack, 'data-stack')}</div><div>${right}</div></div>`;
+    el.innerHTML = `<div class="split"><div><div class="who"><b>仓库</b><button id="pk-open" type="button">分批拣货　I</button><span>${capLine}</span></div>${stackSlots(slots, pickedStack, 'data-stack')}</div><div>${right}</div></div>`;
     const watch = millWatch();
     const site = millSite();
     el.insertAdjacentHTML('beforeend', millPanel(watch, warehouse, economy.revenue, stores.peel, site && fieldCode(site)));
@@ -4075,6 +4083,7 @@ $('sheet').addEventListener('click', e => {
   }
   const cropId = e.target.closest('[data-cropid]');
   if (cropId) { cropPick = cropId.dataset.cropid; paintSheet(); return; }
+  if(e.target.id==='pk-open'){picker.open(pickedStack);return;}
   const stack = e.target.closest('[data-stack]');
   if (stack) { pickedStack = stack.dataset.stack; paintSheet(); return; }
   if (e.target.dataset.flag) { readPlanFlags($('sheet')); return; }
@@ -5710,6 +5719,7 @@ const freightPanel = installFreight({
     else { plotPanel.toggle(false); setMode('store'); }
   },
 });
+const picker=installPicking({clock:runClock,save:saveNow,refresh:refreshProduction});
 const drawSide=sideStation(scene,MAT,curved);
 let sideBefore,sidePoint;
 sideEye=sidePanel({
@@ -5771,7 +5781,7 @@ shiftBoard=installShift({
   }
 });
 function runClock() {
-  clock.tick(performance.now(), economy.timeScale, paused || $('forecast').open || $('freight').open || $('shift').open);
+  clock.tick(performance.now(), economy.timeScale, paused || $('forecast').open || $('freight').open || $('shift').open || $('picking').open);
   if ($('workshop').open) workshop.observe();
 }
 document.addEventListener('visibilitychange', () => {
@@ -5789,6 +5799,7 @@ function frame(now) {
   frames++; fpsAcc += raw; if (fpsAcc > 0.5) { fpsShow = frames / fpsAcc; frames = 0; fpsAcc = 0; }
   const dt = Math.min(rdt, 0.1); t += dt; U.uTime.value = t;
   runClock();
+  if ($('picking').open){requestAnimationFrame(frame);return;}
   if ($('shift').open) {
     shiftBoard.frame(now);
     paintKpi();

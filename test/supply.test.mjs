@@ -129,11 +129,11 @@ test('避让保留间隔，最多试五次，跳过其他田失收和未完成�
   assert.equal(seen.length,5);
 });
 
-test('v18 独立保存，按 v17 至 v1 顺序读取旧平行版',()=>{
+test('v19 独立保存，按 v18 至 v1 顺序读取旧平行版',()=>{
   const docs=new Map();
-  for(let i=1;i<=18;i++) {
+  for(let i=1;i<=19;i++) {
     docs.set('ringsheaf.gpt.parallel.farm.v'+i,String(i));
     assert.equal(readFarmSave({getItem:k=>docs.get(k)}),String(i));
   }
-  assert.equal(docs.get(SAVE_KEY),'18');
+  assert.equal(docs.get(SAVE_KEY),'19');
 });

@@ -7,6 +7,7 @@ import { validRequest, availableSite, validRequests, issueQuote, issueBalance, s
 import { basalPlan } from './inputs.js';
 import { productById, recipeById, deviceById, shopRows, utilityCost, LOOP_OFFSETS } from './products.js';
 import { emptyFreight, validFreight, freightBoard, bookFreight, unloadFreight, advanceFreight } from './freight.js';
+import { pickPlan } from './picking.js';
 import { emptyCompost, validCompost, compostBoard, chargeCompost, releaseCompost } from './compost.js';
 import { emptyFresh, validFresh, freshBoard, consignFresh, settleFresh, FRESH } from './fresh.js';
 import { splitNeeds } from './split-needs.js';
@@ -361,8 +362,19 @@ export function cancelFreight() {
   return unloadFreight(freight,warehouse);
 }
 export function supplyWatch() { return supplyOffer(warehouse, worldDay, suppliedCycle); }
-export function deliverSupply() {
-  const offer = supplyWatch();
+export function deliverSupply() { return shipSupply(supplyWatch()); }
+export const previewPick=request=>pickPlan(warehouse,worldDay,suppliedCycle,request);
+export function commitPick(request,token,action){
+  const p=previewPick(request);
+  if(!p || p.token!==token)return {ok:false,reason:'changed'};
+  if(action==='supply' && p.offer)return shipSupply(p.offer);
+  if(action!=='sell'||!p.canSell)return {ok:false,reason:'empty'};
+  takeStock(warehouse,p.sale);
+  economy.revenue+=p.pay;
+  log.push({type:'sale',name:p.name+' · 拣货直售',pay:p.pay,crop:p.crop,t:worldDay});
+  return {ok:true,pay:p.pay,retained:p.target};
+}
+function shipSupply(offer){
   if (!offer.ready) return { ok: false, reason: offer.filled ? 'filled' : 'stock' };
   takeStock(warehouse, offer.input);
   suppliedCycle = offer.cycle;

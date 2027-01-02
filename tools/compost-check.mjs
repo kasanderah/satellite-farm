@@ -42,7 +42,7 @@ try {
   const shot=async name=>{await page.mouse.move(6,6);await cap(name+'19');};
   const restore=async s=>{
     await page.goto(new URL('flow.html',url).href);
-    await page.evaluate(save=>localStorage.setItem('ringsheaf.gpt.parallel.farm.v18',JSON.stringify(save)),s);
+    await page.evaluate(save=>localStorage.setItem('ringsheaf.gpt.parallel.farm.v19',JSON.stringify(save)),s);
     await page.goto(url);await ready();await enter();await click('#sh-reclaim');
   };
   const tab=async()=>{await click('#sh-reclaim');await wait('#sh-bin:not([hidden])');};
