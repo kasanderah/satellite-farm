@@ -2,6 +2,13 @@
 
 环穗 (Ringsheaf) is a browser farm on the inner surface of a colony ring. This slice is one person's plot on the test satellite 农神VIII: about 3.9 km along the ring by the full width of the band. 农神VIII is the satellite, not the title of the game. The rest of the ring is a frozen neighbor backdrop, so the curl, the walls, and the parent planet still read the way the v3.1 art sample does. Nothing here is multiplayer. Your farm is one JSON document that can later be saved or handed over as a neighbor snapshot.
 
+## 平行版 v6.61-gpt.25 · 接料斗与双早取
+
+- 值班台回肥仓加了一个接料斗。当前批处理中，可以预装 4 份薯皮或 1 捆麦秸。原料和 120 水电会从可用库存与余额扣除，接班前可一起退回。首批手动早取或满期时自动换料，第二批沿用已经预付的水电。
+- 首批满 8 日前可以选「开启双早取」，第 8、16 日各出半份。第二批在仓时可改等整份。等满两批共需 36 日，产出两份。若第二批用麦秸，赶早两天凑一份比只等第一批出满、再卖余下一捆少留 560。接料斗与自动交接都属于平行版玩法试验。
+- 新档选 05、06 饲料大麦，开后挂打捆。两捆入库后投入一捆，预装另一捆即可比较。点「快进到交接」跨过船期，留意交接记录中的两次出仓。存档独立写入 v24，读取旧平行版 v23 至 v1，既有在制批次保持原计划。
+- 新增 test/hopper.test.mjs 和 tools/hopper-check.mjs。需要重载现场的浏览器测试统一从 season.js 读取当前存档键。
+
 ## 平行版 v6.60-gpt.24 · 麦秸打捆
 
 - G 田间图选饲料大麦，可给这批田增加「后挂打捆」。收获后把清田改为半速打捆，使用同一机队的工时和道路。失收仍普通清田。推演计入新工时，收成先按麦粒记，整格清田后再交一捆秸秆。

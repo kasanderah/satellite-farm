@@ -10,7 +10,7 @@ import { STRAW } from './straw.js';
 import { installCompost } from './compost-panel.js';
 import { freshName } from './fresh.js';
 import { menu } from './kitchen.js';
-import { mealWatch, rackWatch, compostWatch, loadCompost, sellStraw, takeCompost, freshWatch } from './_shared.js';
+import { mealWatch, rackWatch, compostWatch, loadCompost, holdCompost, dropCompost, rushCompost, sellStraw, takeCompost, freshWatch } from './_shared.js';
 import { requestText } from './requisitions.js';
 
 const $=id=>document.getElementById(id);
@@ -112,7 +112,12 @@ export function installShift({clock,step,hold,go,save,refresh,history,side}) {
     if(op==='straw' && loadCompost('straw'))report='麦秸投料 1 捆 · 薯皮仍可领用';
     else if(op==='pack' && sellStraw())report='包装点签收 1 捆 · 到账 +'+STRAW.pack;
     else if(op==='start' && loadCompost())report='薯皮已投料 · 可快进到早取日';
-    else if(op==='take' && takeCompost())report='已提前出仓 · 肥料入库 0.5 份';
+    else if(op==='take' && takeCompost())report='提前入库 0.5 份'+(compostWatch().busy?' · 下批已接班':' · 已清仓');
+    else if(op==='holdPeel' && holdCompost('peel'))report='薯皮已预装 · 接班前可退';
+    else if(op==='holdStraw' && holdCompost('straw'))report='麦秸已预装 · 接班前可退';
+    else if(op==='drop' && dropCompost())report='预装原料与水电款已退 · 当前批照常运行';
+    else if(op==='rush' && rushCompost(!state.compost.rush))
+      report=state.compost.rush?'已改为等满 · 仍可手动早取':'双早取已开启 · 每批只取半份';
     else return;
     paint();save();
   });
@@ -284,7 +289,7 @@ export function installShift({clock,step,hold,go,save,refresh,history,side}) {
     if(document.querySelector('dialog[open]'))return;
     clock();
     report='';
-    tab(haulWatch().ready?'sh-truck':compostWatch().early?'sh-reclaim':'sh-home');
+    tab(haulWatch().ready?'sh-truck':(compostWatch().early||compostWatch().hopper||compostWatch().rush)?'sh-reclaim':'sh-home');
     panel.showModal();
     paint();
     $('sh-list').scrollTop=0;

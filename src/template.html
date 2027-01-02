@@ -839,6 +839,26 @@ body.bale-view #plot-service{margin:6px 0 0;padding:3px 7px}
 body.bale-view #plot-spot{font-size:12px}
 #plot-map #ba-return{color:#9bdfd0}
 @media(max-width:570px){#ba-views span{display:none}#plot-map #ba-views button{padding:7px 4px;font-size:11px;flex:1;white-space:nowrap}}
+#rc-hold:not([hidden]){display:grid;grid-template-columns:1fr auto;align-items:center;gap:4px 8px;padding:8px 10px;margin:9px 0 3px;background:#192e35;border:1px solid #54777a;font-size:13px}
+#rc-hold.wired{border-color:#9d815d;background:#2c2e2b}
+#rc-hold .rc-dev{display:flex;align-items:center;gap:10px}
+#rc-tray{flex:none;width:62px}
+#rc-tray svg{display:block;width:100%}
+#rc-hold small{display:block;margin-top:3px;color:#bccdcc;font-size:12px}
+#rc-hold #rc-reserve{font-size:13px;color:#bde3df}
+#rc-hold.wired #rc-reserve{color:#ffca8e}
+#rc-preset{display:flex;gap:6px;flex-wrap:wrap}
+#shift #rc-hold button{padding:9px 8px;font-size:13px;letter-spacing:0}
+#shift #rc-hold button:disabled{opacity:.45}
+#shift #rc-hold #rc-rush[aria-pressed=true]{background:#efba80;border-color:#ffcd9b;color:#182525}
+#rc-lines{grid-column:1/-1}
+#rc-lines svg{display:block;width:100%;max-height:52px}
+#rc-hold:not([hidden])~#rc-note{margin:6px 0;min-height:0}
+#sh-bin:has(#rc-hold:not([hidden])) #rc-art svg{max-height:139px}
+#sh-bin:has(#rc-hold:not([hidden])) #rc-straw{padding:6px;margin:0 0 7px}
+#sh-bin:has(#rc-hold:not([hidden])) #rc-count{padding:6px 0}
+@media(max-width:900px){#rc-hold:not([hidden]){grid-template-columns:1fr}#rc-preset button{flex:1}}
+@media(max-width:520px){#rc-tray{width:51px}#rc-lines svg{min-height:44px}#rc-hold:not([hidden]){padding:7px}}
 #rc-art{background:#101d24}
 #rc-art svg{width:100%;max-height:172px;display:block}
 #rc-count,#rc-schedule,#rc-ctrl{display:flex;gap:9px;align-items:center}
@@ -1217,7 +1237,7 @@ body.side-inspect>:not(#app):not(#side-eye){visibility:hidden!important}
         <p id="ht-note"></p><div id="ht-alt" hidden></div>
       </div>
     </section>
-    <section id="sh-bin" hidden aria-label="薯皮回肥仓">
+    <section id="sh-bin" hidden aria-label="有机余料回肥仓">
       <h3><span id="rc-name"></span><small id="rc-date"></small></h3>
       <div id="rc-art"></div>
       <div id="rc-count"><span>薯皮库存 <b id="rc-peel"></b></span><span>肥料库存 <b id="rc-fert"></b></span><span id="rc-state"></span></div>
@@ -1231,8 +1251,21 @@ body.side-inspect>:not(#app):not(#side-eye){visibility:hidden!important}
         <button id="rc-pack"></button><button id="rc-bale"></button>
       </div>
       <div id="rc-schedule">
-        <div><b>提前出仓　0.5 份</b><span id="rc-half"></span></div>
-        <div><b>自动入库　1 份</b><span id="rc-all"></span></div>
+        <div><b id="rc-first-title">提前出仓　0.5 份</b><span id="rc-half"></span></div>
+        <div><b id="rc-full-title">自动入库　1 份</b><span id="rc-all"></span></div>
+      </div>
+      <div id="rc-hold" hidden>
+        <div class="rc-dev">
+          <div id="rc-tray"></div>
+          <div><b id="rc-reserve"></b><small id="rc-when"></small></div>
+        </div>
+        <div id="rc-preset">
+          <button id="rc-queue-peel">预装薯皮</button>
+          <button id="rc-queue-straw">预装麦秸</button>
+          <button id="rc-rush" aria-pressed="false">双早取</button>
+          <button id="rc-unload">退料</button>
+        </div>
+        <div id="rc-lines"></div>
       </div>
       <p id="rc-note"></p>
       <div id="rc-ctrl">

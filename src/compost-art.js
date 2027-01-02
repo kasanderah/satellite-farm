@@ -62,3 +62,38 @@ export function drumArt(b){
     <text x="471" y="152" text-anchor="end" fill="${stroke}">${active?(p*c.full).toFixed(1)+' / '+c.full+' 日':'—'}</text>
   </g></svg>`;
 }
+
+// 接料斗与两条排程共用回肥配方。图中刻度随世界日推进，不另起动画时钟。
+export function trayArt(b){
+  const h=b.hopper, tone=h?warm:b.rush?mint:steel;
+  const material=!h?'':h.source==='straw'?
+    '<path d="M14 7h35v18H14Z" fill="#ca914f"/><path d="M15 12h33M15 16h33M15 21h33" stroke="#efc387"/><path d="M21 6v19m20-19v19" stroke="#242e32" stroke-width="3"/>':
+    repeat(14,i=>'<path d="M'+(14+(i*17%28))+' '+(15+i%9)+'q7-9 8 0" stroke="'+(i%3?'#da985a':'#ffca84')+'" stroke-width="2.3" fill="none"/>');
+  return `<svg viewBox="0 0 64 48" role="img" aria-label="${h?h.source==='straw'?'麦捆待投':'薯皮待投':b.rush?'第二批已投料':'空料斗'}">
+    <g stroke="${steel}" fill="#23383e" stroke-linejoin="round">
+      <path d="M8 12h46v14L39 38H25L8 26Z"/><path d="M12 16h38v9l-13 9H27L12 25Z" fill="${ink}"/>
+      <path d="M4 12h54v4H4ZM10 27v17m42-17v17M6 44h10m31 0h10M25 38v6h14v-6" stroke-width="1.6"/>
+      <path d="M23 38h18" stroke="${tone}" stroke-width="3"/>${material}
+      <path d="M16 29l9 7m22-7-9 7" stroke-width="2"/>
+      <circle cx="57" cy="6" r="2.8" fill="${tone}" stroke="none"/>
+    </g></svg>`;
+}
+export function timingArt(b,day){
+  if(!b.hopper)return '';
+  const unit=248/(c.full*2), x=d=>84+d*unit;
+  const lane=(y,d,label,q,on,color)=>{
+    const end=x(d*2),mid=x(d),tone=on?color:steel;
+    return `<g fill="${tone}">
+      <text x="0" y="${y+4}">${label}</text>
+      <path d="M84 ${y}H332" stroke="#34464b" stroke-width="6"/>
+      <path d="M84 ${y}H${end}" stroke="${tone}" stroke-width="6" stroke-opacity=".55"/>
+      <path d="M84 ${y}H${x(Math.min(d*2,day-b.start))}" stroke="${tone}" stroke-width="6"/>
+      <path d="M${mid} ${y-6}v12" stroke="${ink}" stroke-width="3"/>
+      <path d="M${end-4} ${y}l4 -5 4 5-4 5Z"/>
+      <text x="350" y="${y+4}">${d*2} 日　共 ${q*2} 份</text></g>`;
+  };
+  return `<svg viewBox="0 0 467 45" role="img" aria-label="从首批投料算起，双早取十六日得一份，两批等满三十六日得两份" font-size="13">
+    ${lane(12,c.first,'双早取',c.half,b.rush,warm)}
+    ${lane(34,c.full,'两批等满',c.yield,!b.rush,mint)}
+  </svg>`;
+}

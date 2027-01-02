@@ -43,12 +43,19 @@ export function shiftEvents(a,b) {
   }
   const bin=b.compost, prevBin=a.compost;
   if(bin && prevBin){
-    if(bin.busy && bin.start!==prevBin.start)add('warehouse',(bin.source==='straw'?'麦秸':'薯皮')+'送回肥仓 · 开始处理',false,bin.start);
+    const handoff=bin.busy && bin.start!==prevBin.start && prevBin.hopper;
+    if(bin.busy && bin.start===prevBin.start && !!bin.rush!==!!prevBin.rush && (bin.hopper||!prevBin.hopper))
+      add('warehouse',bin.rush?'双早取 · 两批各出半份':'取消定时早取 · 改等整份');
+    if(bin.hopper && !prevBin.hopper)add('warehouse','预装'+(bin.hopper.source==='straw'?'麦秸':'薯皮')+' · 已预付水电');
+    if(!bin.hopper && prevBin.hopper && bin.start===prevBin.start)add('warehouse','接料斗已退料退款');
+    if(bin.busy && bin.start!==prevBin.start && !handoff)add('warehouse',(bin.source==='straw'?'麦秸':'薯皮')+'送回肥仓 · 开始处理',false,bin.start);
     if(bin.early && (!prevBin.early || bin.start!==prevBin.start))
       add('warehouse','回肥仓 · 可早取半份或等待整份',true,bin.first);
     if(bin.last && bin.last!==prevBin.last){
       const half=bin.last.qty<1;
-      add('warehouse',half?'回肥仓 · 已早取 0.5 份肥料':'回肥仓 · 1 份肥料已入库',!half,bin.last.at);
+      const result=bin.last.rush?'定时早取 0.5 份肥料':half?'已早取 0.5 份肥料':'1 份肥料已入库';
+      const next=handoff?' · '+(bin.source==='straw'?'麦秸':'薯皮')+'已接班':'';
+      add('warehouse','回肥仓 · '+result+next,!half||!!bin.last.rush,bin.last.at);
     }
   }
   const truck=b.haul, old=a.haul;

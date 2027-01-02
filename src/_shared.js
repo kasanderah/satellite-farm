@@ -11,7 +11,7 @@ import { productById, recipeById, deviceById, shopRows, utilityCost, LOOP_OFFSET
 import { emptyFreight, validFreight, freightBoard, bookFreight, unloadFreight, advanceFreight } from './freight.js';
 import { pickPlan } from './picking.js';
 import { supplyPacking, validStraw } from './straw.js';
-import { emptyCompost, validCompost, compostBoard, chargeCompost, releaseCompost } from './compost.js';
+import { emptyCompost, validCompost, compostBoard, chargeCompost, releaseCompost, reserveCompost, unreserveCompost, setRush } from './compost.js';
 import { validCooling, chillBin, coldQuote } from './cold.js';
 import { emptyFresh, validFresh, freshBoard, consignFresh, settleFresh, COLD, FRESH } from './fresh.js';
 import { splitNeeds } from './split-needs.js';
@@ -314,6 +314,9 @@ let compost=emptyCompost();
 export const compostWatch=()=>compostBoard(compost,worldDay,stores,economy);
 export const loadCompost=source=>chargeCompost(compost,worldDay,stores,economy,source);
 export const sellStraw=()=>supplyPacking(stores,economy);
+export const holdCompost=source=>reserveCompost(compost,worldDay,stores,economy,source);
+export const dropCompost=()=>unreserveCompost(compost,worldDay,stores,economy);
+export const rushCompost=on=>setRush(compost,worldDay,on);
 export const takeCompost=()=>releaseCompost(compost,worldDay,stores,true);
 let fresh=emptyFresh();
 let rack=blankRack();
@@ -3106,7 +3109,7 @@ export function applySnapshot(data) {
       data.tanks.length!==tanks.length || data.tanks.some((t,i)=>t?.id!==i))) return false;
   if (data.freight !== undefined && !validFreight(data.freight, data.warehouse || [])) return false;
   if (data.stores?.straw !== undefined && !validStraw(data.stores.straw)) return false;
-  if (data.compost !== undefined && !validCompost(data.compost)) return false;
+  if (data.compost !== undefined && !validCompost(data.compost, +(data.worldDay ?? data.simTime) || 0)) return false;
   if(data.kitchen!==undefined&&!validKitchen(data.kitchen))return false;
   if(data.rack!==undefined && (!Array.isArray(data.tanks)||!Array.isArray(data.devices)||
     !validRack(data.rack,site=>rackFree(site,data.tanks,data.devices))))return false;

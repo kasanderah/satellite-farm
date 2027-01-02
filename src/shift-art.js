@@ -59,7 +59,10 @@ export function timeChart(s) {
   if(truck)marks+=mark(s.haul.due,111,s.haul.phase==='load'?amber:color);
   if(reclaim){
     const y=height+6;
-    marks+=mark(s.compost.due,y,color)+mark(s.compost.first,y,amber);
+    const bin=s.compost;
+    if(bin.hopper)marks+=mark(bin.finish,y,color);
+    marks+=mark(bin.due,y,color);
+    if(!bin.rush)marks+=mark(bin.first,y,amber);
   }
   for(const r of s.rack?.rows||[])if(r.due!==null)marks+='<rect x="'+(x(r.due)-3)+'" y="'+(r.i?49:41)+'" width="6" height="6" fill="'+color+'" stroke="#16232b"/>';
   if(s.meal?.job)marks+=mark(s.meal.job.at,54,color);

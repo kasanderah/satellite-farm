@@ -1,4 +1,5 @@
 import puppeteer from 'puppeteer-core';
+import { SAVE_KEY } from '../src/season.js';
 import assert from 'node:assert/strict';
 import { pathToFileURL } from 'node:url';
 
@@ -98,7 +99,7 @@ try {
   console.log('supply + direct',both.revenue-cash);
   await cap('split16');
   await page.goto(new URL('flow.html',url).href);
-  await page.evaluate(save=>localStorage.setItem('ringsheaf.gpt.parallel.farm.v23',JSON.stringify(save)),fork);
+  await page.evaluate((key,save)=>localStorage.setItem(key,JSON.stringify(save)),SAVE_KEY,fork);
   await page.goto(url);await ready();await enter();
   assert.deepEqual((await read()).haul,fork.haul);
   s=await run();

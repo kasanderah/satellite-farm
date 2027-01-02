@@ -5,10 +5,11 @@ import { canBale } from './straw.js';
 import { validReceipt } from './inputs.js';
 import { CONTRACT, makeContractRig } from './contract.js';
 
-export const SAVE_KEY = 'ringsheaf.gpt.parallel.farm.v23';
-export const PREVIOUS_SAVE = 'ringsheaf.gpt.parallel.farm.v22';
+export const SAVE_KEY = 'ringsheaf.gpt.parallel.farm.v24';
+export const PREVIOUS_SAVE = 'ringsheaf.gpt.parallel.farm.v23';
 export function readFarmSave(storage) {
   return storage.getItem(SAVE_KEY) ?? storage.getItem(PREVIOUS_SAVE) ??
+    storage.getItem('ringsheaf.gpt.parallel.farm.v22') ??
     storage.getItem('ringsheaf.gpt.parallel.farm.v21') ??
     storage.getItem('ringsheaf.gpt.parallel.farm.v20') ??
     storage.getItem('ringsheaf.gpt.parallel.farm.v19') ??
